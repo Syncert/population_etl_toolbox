@@ -128,6 +128,7 @@ INSERT INTO control.ingestion_run (run_id, source_code, status) VALUES
     ('00000000-0000-4000-8000-00000000044b', 'HHS_HOSPITAL_CAPACITY', 'success'),
     ('00000000-0000-4000-8000-000000000c19', 'CDC_COVID_CASES', 'success'),
     ('00000000-0000-4000-8000-00000000f1e7', 'CDC_ILINET', 'success'),
+    ('00000000-0000-4000-8000-000000000ec5', 'RELIGION_CENSUS', 'success'),
     ('00000000-0000-4000-8000-000000000e17', 'VEHICLE_REGISTRATIONS', 'success')
 ON CONFLICT (run_id) DO NOTHING;
 
@@ -207,6 +208,8 @@ INSERT INTO control.ingestion_request (
      'CDC_COVID_CASES', 'smoke://seed', '{}'::JSONB, '4282adb525d6e1b6157c4d22daff4f0b913d6f5c232b17382e93c01a7bc279b2', 'captured'),
     ('00000000-0000-4000-9000-00000000f1e7', '00000000-0000-4000-8000-00000000f1e7',
      'CDC_ILINET', 'smoke://seed', '{}'::JSONB, 'c52b9d174262440b590513fbae0cf804fa1c33767f6d28d42243e18b56be65a1', 'captured'),
+    ('00000000-0000-4000-9000-000000000ec5', '00000000-0000-4000-8000-000000000ec5',
+     'RELIGION_CENSUS', 'smoke://seed', '{}'::JSONB, '5f0c3a9e7d1b4c68a2e0f9d3b7c5a1e84d6f2b0a9c7e5d3f1b8a6c4e2d0f9b7a', 'captured'),
     ('00000000-0000-4000-9000-000000000e17', '00000000-0000-4000-8000-000000000e17',
      'VEHICLE_REGISTRATIONS', 'smoke://seed', '{}'::JSONB, 'e4a1d2c3b5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90', 'captured')
 ON CONFLICT (request_id) DO NOTHING;
@@ -351,6 +354,10 @@ INSERT INTO raw_capture.response_capture (
     ('00000000-0000-4000-a000-00000000f1e7', '00000000-0000-4000-9000-00000000f1e7',
      '00000000-0000-4000-8000-00000000f1e7', 'CDC_ILINET', 'smoke://seed', '{}'::JSONB,
      'c52b9d174262440b590513fbae0cf804fa1c33767f6d28d42243e18b56be65a1', '2098-12-31 00:00:00+00', 200, '{}'::JSONB, 'application/json',
+     '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'),
+    ('00000000-0000-4000-a000-000000000ec5', '00000000-0000-4000-9000-000000000ec5',
+     '00000000-0000-4000-8000-000000000ec5', 'RELIGION_CENSUS', 'smoke://seed', '{}'::JSONB,
+     '5f0c3a9e7d1b4c68a2e0f9d3b7c5a1e84d6f2b0a9c7e5d3f1b8a6c4e2d0f9b7a', '2098-12-31 00:00:00+00', 200, '{}'::JSONB, 'application/octet-stream',
      '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'),
     ('00000000-0000-4000-a000-000000000e17', '00000000-0000-4000-9000-000000000e17',
      '00000000-0000-4000-8000-000000000e17', 'VEHICLE_REGISTRATIONS', 'smoke://seed', '{}'::JSONB,
@@ -1706,6 +1713,53 @@ INSERT INTO silver_cdc_ilinet.week_value (
 ) ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- Religious congregations and membership studies -- one county's congregations
+-- in the 1990 study (a served study), as its own total of every reporting group.
+-- ---------------------------------------------------------------------------
+
+INSERT INTO control.religion_census_release (
+    release_id, run_id, area_row_count, figure_count, changed_value_count,
+    status, published_at
+) VALUES (
+    '00000000-0000-4000-b000-000000000ec5', '00000000-0000-4000-8000-000000000ec5', 1, 1, 1, 'published', '2098-12-31 00:00:00+00'
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_religion_census.dim_measure (
+    measure_id, measure_label, unit, basis, parser_contract_version
+) VALUES (
+    'congregations', 'Congregations', 'congregations',
+    'congregations (churches, in the 1952-1990 studies) the reporting groups counted in the area',
+    'religion_census:smoke'
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_religion_census.study (
+    study_key, study_year, title, publisher, publication, participation_note,
+    group_count, adherent_group_count, parser_contract_version
+) VALUES (
+    'cms1990_county', 1990, 'Churches and Church Membership in the United States, 1990 (Counties)',
+    'smoke seed', 'served', 'smoke seed: one county, one figure', 1, 1, 'religion_census:smoke'
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_religion_census.study_group (
+    study_key, group_key, group_label, group_kind
+) VALUES ('cms1990_county', 'all', 'All reporting groups', 'all')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_religion_census.area (
+    study_key, geo_level, source_area, area_name, geo_id, geography_status
+) VALUES (
+    'cms1990_county', 'county', '55025', 'Dane County', 'state:55|county:025', 'resolved'
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_religion_census.figure (
+    study_key, geo_level, source_area, group_key, measure_id, release_id,
+    capture_id, source_row_index, source_variable, value_source, value, value_status
+) VALUES (
+    'cms1990_county', 'county', '55025', 'all', 'congregations', '00000000-0000-4000-b000-000000000ec5',
+    '00000000-0000-4000-a000-000000000ec5', 1, 'TOTCNG', '540', 540, 'valid'
+) ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- Vehicle registrations -- one county's registered automobiles (Report 28).
 -- ---------------------------------------------------------------------------
 
@@ -1801,7 +1855,8 @@ UNION ALL SELECT source_code, publisher_contract_version, source_object_key, sou
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_hhs_hospital_capacity.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_cdc_covid_cases.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_cdc_ilinet.metric_publisher
-UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_vehicle_registrations.metric_publisher;
+UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_vehicle_registrations.metric_publisher
+UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_religion_census.metric_publisher;
 
 INSERT INTO gold_glossary.dim_source_system (
     source_code, source_name, source_type, reference_url
