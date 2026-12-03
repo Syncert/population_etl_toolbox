@@ -71,15 +71,28 @@ WHERE release.status = 'published'
   -- geography could not place is refused (DB-035).
   AND area.geography_status NOT IN ('unsupported', 'ambiguous');
 
--- The newest published revision of each served figure.
+-- The newest published revision of each served figure: a revision no later
+-- published release of the same figure replaces. Written as NOT EXISTS, not
+-- DISTINCT ON, so a read of one place filters before it looks for newer
+-- revisions (the figure's primary key serves the probe); DISTINCT ON sorted
+-- every served figure in the country before the place filter applied.
 CREATE OR REPLACE VIEW gold_religion_census.observation_latest AS
-SELECT DISTINCT ON (revision.study_key, revision.geo_type, revision.source_area,
-                    revision.group_key, revision.measure_id)
-       revision.*
+SELECT revision.*
 FROM gold_religion_census.observation_revision AS revision
-ORDER BY revision.study_key, revision.geo_type, revision.source_area,
-         revision.group_key, revision.measure_id,
-         revision.published_at DESC, revision.release_id DESC;
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM silver_religion_census.figure AS newer
+    JOIN control.religion_census_release AS newer_release
+      ON newer_release.release_id = newer.release_id
+    WHERE newer.study_key = revision.study_key
+      AND newer.geo_level = revision.geo_type
+      AND newer.source_area = revision.source_area
+      AND newer.group_key = revision.group_key
+      AND newer.measure_id = revision.measure_id
+      AND newer_release.status = 'published'
+      AND (newer_release.published_at, newer_release.release_id)
+          > (revision.published_at, revision.release_id)
+);
 
 -- What each study holds and why it is or is not served, for the coverage note
 -- a page shows beside the figures.
