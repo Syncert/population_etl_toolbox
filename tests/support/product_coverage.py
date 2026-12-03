@@ -682,6 +682,51 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="religion_census.congregations_and_membership",
+        source="RELIGION_CENSUS",
+        publisher_schema="gold_religion_census",
+        datasets=(
+            "cms1952_county",
+            "cms1952_state",
+            "cms1971_county",
+            "cms1971_state",
+            "cms1980_county",
+            "cms1980_state",
+            "cms1990_county",
+            "cms1990_state",
+            "usrc2020",
+        ),
+        fixtures=(
+            "tests/fixtures/religion_census/CMS90CNT.dta",
+            "tests/fixtures/religion_census/CMS90CNT_codebook.txt",
+            "tests/fixtures/religion_census/CMS52ST.dta",
+            "tests/fixtures/religion_census/CMS52ST_codebook.txt",
+            "tests/fixtures/religion_census/CMS90ST.dta",
+            "tests/fixtures/religion_census/CMS90ST_codebook.txt",
+        ),
+        serving_relations=(
+            "gold_religion_census.observation_revision",
+            "gold_religion_census.observation_latest",
+            "gold_religion_census.study_coverage",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/metrics",
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_religion_census_pipeline.py::"
+            "test_dane_county_membership_reaches_the_neutral_api_and_unpermitted_studies_do_not"
+        ),
+        api_absence_reason=(
+            "The religion census studies publish no source-specific HTTP "
+            "route: each figure is the neutral observation shape with the "
+            "study, the group and the study's own cell text as dimensions, so "
+            "`/api/v1/observations` serves it through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="vehicle_registrations.by_type",
         source="VEHICLE_REGISTRATIONS",
         publisher_schema="gold_vehicle_registrations",

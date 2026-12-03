@@ -19,10 +19,14 @@ tract to nation, as far back as possible. Nick chose the U.S. Religion
 Census (ASARB) line of studies as the source (2026-12-03 03:10Z). The
 1906-1936 federal Census of Religious Bodies and Pew are held until he asks.
 
-Open question to Nick (decision card, 2026-12-03): publishing on the site and
-API while ASARB's terms say "no redistribution or reposting without
-permission" (2000, 2010, 2020 studies). Recommended: load now, keep the
-2000-2020 measures out of the API and site until ASARB grants permission.
+Decided by Nick (2026-12-03 03:34Z): **load now, publish after permission.**
+The 2000, 2010 and 2020 studies (ASARB's terms: "no redistribution or
+reposting without permission") are loaded into silver and kept out of gold,
+the API and the site until ASARB's permission is recorded. Nick is emailing
+ASARB. 1952-1990 are served. Serving a held study later is a one-line
+registry change (`publication` to `served`) and a redeploy.
+
+Slices 1 and 2 are built in one PR (ETL-139). Slice 3 (the site card) follows.
 
 ## Why there is nothing below county
 
@@ -57,8 +61,13 @@ Not used:
 - ARDA longitudinal file 1980-2010 (RCMSMGCY). It re-codes groups across
   years, and ARDA warns against using it without reading its documentation.
   The standalone files are the as-published figures.
-- USRC 2020 Excel summaries. These are used only for the published national 2020 totals,
-  which are not in the ARDA files.
+- ARDA's 2020 Stata files (RCMSCY20, RCMSST20). Their rates are labelled
+  "per 1,000 population" but hold per-100 values (Dane County's total rate
+  reads about 40, where adherents divided by population gives about 400 per
+  1,000), and the state file's national row is empty. 2020 is read from
+  ASARB's own two workbooks instead (summaries: nation, state and county;
+  group detail: each group by nation, state and county), as the publisher
+  printed them. ASARB stores shares as fractions; they are kept as fractions.
 - PRRI county figures, because they are modelled.
 
 ## Rules that shape the design
@@ -77,34 +86,37 @@ Not used:
   or Alaska boroughs) keep their published geo id. Where that id no longer
   exists, the figure is still served, with a note.
 
-## Slice 1: Adapter `religion_census` (capture, silver)
+## Slices 1 and 2 as built (ETL-139)
 
-- `config.py`: the 14 ARDA file ids with their OSF ids for Stata and codebook,
-  plus the USRC 2020 summaries URL. Toolbox UA, 1 s pacing.
-- Capture: GET OSF metadata, then the `.dta` and the codebook, and keep the raw bytes with a
-  checksum. A rerun with the same OSF hash skips the file (churn rule).
-- Silver, wide to long, non-null cells only:
-  - `silver_religion_census.study_group`: (study_year, group_code, group_name,
-    reports_adherents, reports_congregations, family where the file publishes one).
-    It is read from Stata variable labels.
-  - `silver_religion_census.county_group`: (study_year, geo_id, group_code,
-    congregations, adherents, members) plus the file's own published county totals and
-    rates (TOTCNG, TOTADH, TOTRATE and the family totals EVAN/MPRT/BPRT/CATH/ORTH/OTH
-    where present).
-  - `silver_religion_census.state_group`: the same at state level.
-  - `silver_religion_census.nation_total`: the 2020 USRC national totals.
-- Fixtures: one trimmed `.dta` per era (1952, 1990, 2020) from the probe files.
-
-## Slice 2: Gold and DQ
-
-- Measures, as published only: `congregations_total`, `adherents_total`,
-  `adherents_per_1000_residents` (the file's own rate, not recomputed),
-  family adherents and congregations (2000+ only), and per-group congregations
-  and adherents.
-- DQ: row counts per year equal the file's case count. County group adherents sum
-  to the published TOTADH within rounding (WARN if not, shown as published).
-  No negatives. Every geo id resolves to a current or historical county.
-- Lineage row per fact. Glossary publisher with the coverage text per year.
+- `religion_census/registry.py`: 13 studies (county and state files for
+  1952-2010, and 2020 from ASARB's workbooks), 26 files, each with its area
+  columns, family variables, participation note and `publication`.
+- Capture: every file every run, 1 s apart, toolbox UA; a body that is not the
+  registered kind is refused; a release that repeats the published bytes is
+  `unchanged` (CHURN RULE).
+- `utility/stata.py`: a dependency-free reader for Stata formats 114/115.
+  Missing codes are no value; text is strict UTF-8 then Windows-1252.
+- Silver: `study`, `study_group` (each study's own codes and names, family or
+  body), `area` (resolved to the shared geography or kept `unmapped`),
+  `figure` (one row per study, area, group, measure and release, with the
+  study's own cell text), `quarantine`. Variables are classified from the
+  codebook's full labels (the `.dta` cuts labels at 80 characters). A
+  codebook that disagrees with its file sets the file aside and quarantines
+  the release.
+- Measures, as published only: congregations, members, adherents,
+  adherents per 1,000 (the file's own rate), 2020 shares of population and of
+  all adherents (fractions), congregations per 100,000 and the study's
+  population. Nothing is recomputed.
+- Gold: `observation_revision` / `observation_latest` (served studies only),
+  `study_coverage`, `measure_export`, and the glossary publisher with
+  `religion:<measure>:all` and `religion:<measure>:group` metrics.
+- DQ: DQ-RELIGION-001 (grain), -002 (value present iff valid), -003 (rows set
+  aside, WARN).
+- Fixtures: 1952-1990 cut to Wisconsin, Adams and Dane with published
+  values. Nothing of the 2000-2020 files is checked in (Nick, 2026-12-03:
+  the repository is public). Tests register a held stand-in study (the 1990
+  state file again) and build two 2020-layout workbooks in code with made-up
+  groups and figures. The 2000 and 2010 files are parsed only on OFFICE_LAB.
 
 ## Slice 3: API and site (gated on the licence decision)
 
@@ -118,15 +130,18 @@ Not used:
 
 ## Order and size
 
-Slices 1 and 2 are one PR, and Slice 3 is a second one. The load is 14 files. Using the measured
+Slices 1 and 2 are one PR, and Slice 3 is a second one. The load is 26 files. Using the measured
 ~1,300 bytes per silver fact, about 1 to 2 million non-null group cells means
 roughly 2 GB in silver. That estimate is checked after the first load.
 
 ## Acceptance criteria
 
-- All seven study years load at county and state from OSF on OFFICE_LAB, with
-  the national 2020 totals.
-- A rerun with unchanged OSF hashes writes no rows.
-- Dane County (55025) 2020 adherents total equals the value in the 2020 file.
+- All seven study years load at county and state on OFFICE_LAB, with the
+  national 2020 totals.
+- A rerun with unchanged files writes no rows.
+- Dane County (55025) 2020 adherents total equals the value in ASARB's 2020
+  county summary.
+- No 2000-2020 figure is reachable through gold or the API until permission is
+  recorded.
 - Coverage note present for every year. No figure below county, and no harmonised
   group series.

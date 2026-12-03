@@ -118,7 +118,7 @@ make test-compose-smoke    # the Compose stack
 make test-web-smoke        # the live-stack frontend smoke
 ```
 
-**25 plans.**
+**26 plans.**
 
 | Plan | Complexity | Verification beyond the base tiers | Depends on |
 | --- | --- | --- | --- |
@@ -140,6 +140,7 @@ make test-web-smoke        # the live-stack frontend smoke
 | [`outbreak-calibration-sets`](to_do/OUTBREAK_CALIBRATION_SETS_PLAN.md) | high | `postgres` | `nursing-home-locations` |
 | [`places-tract-release`](to_do/PLACES_TRACT_RELEASE_PLAN.md) | low | `postgres` | -- |
 | [`publishing-approval-path`](to_do/THE_PUBLISHING_APPROVAL_PATH_PLAN.md) | high | `browser`, `postgres` | `self-service-accounts` |
+| [`religious-congregations-and-membership`](to_do/RELIGIOUS_CONGREGATIONS_AND_MEMBERSHIP_PLAN.md) | high | `postgres` | -- |
 | [`remote-warehouse-catches-up`](to_do/THE_REMOTE_WAREHOUSE_CATCHES_UP_WITH_THE_INTERNAL_STACK_PLAN.md) | high | `postgres` | -- |
 | [`self-service-accounts`](in_progress/SELF_SERVICE_ACCOUNTS_PLAN.md) | high | `browser`, `postgres` | `self-service-identity` |
 | [`taxes-and-public-money`](to_do/TAXES_AND_PUBLIC_MONEY_PLAN.md) | high | `browser`, `postgres` | `elections-and-economic-performance` |

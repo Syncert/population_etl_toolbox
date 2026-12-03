@@ -1353,6 +1353,41 @@ r control.publisher_ready_event
     index publisher_ready_event_pkey CREATE UNIQUE INDEX publisher_ready_event_pkey ON control.publisher_ready_event USING btree (event_id)
     index publisher_ready_event_source_code_publisher_contract_versio_key CREATE UNIQUE INDEX publisher_ready_event_source_code_publisher_contract_versio_key ON control.publisher_ready_event USING btree (source_code, publisher_contract_version, source_watermark)
 
+r control.religion_census_file
+    column release_id uuid NOT NULL
+    column file_key text NOT NULL
+    column study_key text NOT NULL
+    column capture_id uuid NOT NULL
+    column payload_checksum text NOT NULL
+    column text_encoding text
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint religion_census_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint religion_census_file_payload_checksum_check CHECK ((payload_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint religion_census_file_pkey PRIMARY KEY (release_id, file_key)
+    constraint religion_census_file_release_id_fkey FOREIGN KEY (release_id) REFERENCES control.religion_census_release(release_id)
+    index religion_census_file_capture_idx CREATE INDEX religion_census_file_capture_idx ON control.religion_census_file USING btree (capture_id)
+    index religion_census_file_pkey CREATE UNIQUE INDEX religion_census_file_pkey ON control.religion_census_file USING btree (release_id, file_key)
+
+r control.religion_census_release
+    column release_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column area_row_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column changed_value_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint religion_census_release_area_row_count_check CHECK ((area_row_count >= 0))
+    constraint religion_census_release_changed_value_count_check CHECK ((changed_value_count >= 0))
+    constraint religion_census_release_figure_count_check CHECK ((figure_count >= 0))
+    constraint religion_census_release_pkey PRIMARY KEY (release_id)
+    constraint religion_census_release_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint religion_census_release_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint religion_census_release_status_check CHECK ((status = ANY (ARRAY['capturing'::text, 'failed'::text, 'captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    index religion_census_release_pkey CREATE UNIQUE INDEX religion_census_release_pkey ON control.religion_census_release USING btree (release_id)
+    index religion_census_release_status_idx CREATE INDEX religion_census_release_status_idx ON control.religion_census_release USING btree (status, created_at)
+
 r control.schema_migration_state
     column component_name text NOT NULL
     column ddl_hash text NOT NULL
@@ -14446,6 +14481,258 @@ v gold_pep.rpt_pep_observations
     body      LEFT JOIN silver_ref.dim_geo_current current USING (geo_sk)
     body      LEFT JOIN silver_ref.dim_time "time" ON "time".date_key = revision.estimate_date;
 
+v gold_religion_census.measure_export
+    column source_dataset text
+    column source_measure_code text
+    column display_name text
+    column unit text
+    column basis text
+    column schema_version text
+    body SELECT 'religion_census'::text AS source_dataset,
+    body     measure_id AS source_measure_code,
+    body     measure_label AS display_name,
+    body     unit,
+    body     basis,
+    body     parser_contract_version AS schema_version
+    body    FROM silver_religion_census.dim_measure measure;
+
+v gold_religion_census.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'RELIGION_CENSUS'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     (('religion:'::text || measure.measure_id) || ':'::text) || scope.scope AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     measure.measure_label ||
+    body         CASE
+    body             WHEN scope.scope = 'all'::text THEN ', all reporting groups'::text
+    body             ELSE ', by religious group'::text
+    body         END AS metric_display_name,
+    body     measure.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_religion_census', 'relation', 'observation_revision', 'key', (('religion:'::text || measure.measure_id) || ':'::text) || scope.scope) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Religious Congregations and Membership Studies (ASARB, with ARDA files for 1952-2010)'::text AS source_name,
+    body     'academic-data-archive'::text AS source_type,
+    body     'https://www.usreligioncensus.org/'::text AS reference_url
+    body    FROM silver_religion_census.dim_measure measure
+    body      CROSS JOIN ( VALUES ('all'::text), ('group'::text)) scope(scope)
+    body      JOIN LATERAL ( SELECT max(served_row.period_start)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(served_row.geo_type) ORDER BY (gold_glossary.geo_grain(served_row.geo_type))) FILTER (WHERE served_row.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(served_row.run_id ORDER BY served_row.published_at DESC))[1] AS source_run_id,
+    body             max(served_row.published_at) AS publication_time
+    body            FROM gold_religion_census.observation_revision served_row
+    body           WHERE served_row.measure_id = measure.measure_id AND (served_row.group_kind = 'all'::text) = (scope.scope = 'all'::text)) served ON served.publication_time IS NOT NULL;
+
+v gold_religion_census.observation_latest
+    column measure_id text
+    column metric_key text
+    column metric_family text
+    column metric_scope text
+    column measure_label text
+    column unit text
+    column basis text
+    column period_start date
+    column period_end date
+    column study_year smallint
+    column study_key text
+    column study_title text
+    column publisher text
+    column coverage_note text
+    column group_key text
+    column group_label text
+    column group_kind text
+    column group_note text
+    column denomination_code text
+    column source_area text
+    column area_name text
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column geography_status text
+    column value numeric
+    column value_status text
+    column value_source text
+    column source_variable text
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    column release_id uuid
+    column published_at timestamp with time zone
+    body SELECT DISTINCT ON (study_key, geo_type, source_area, group_key, measure_id) measure_id,
+    body     metric_key,
+    body     metric_family,
+    body     metric_scope,
+    body     measure_label,
+    body     unit,
+    body     basis,
+    body     period_start,
+    body     period_end,
+    body     study_year,
+    body     study_key,
+    body     study_title,
+    body     publisher,
+    body     coverage_note,
+    body     group_key,
+    body     group_label,
+    body     group_kind,
+    body     group_note,
+    body     denomination_code,
+    body     source_area,
+    body     area_name,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     geography_status,
+    body     value,
+    body     value_status,
+    body     value_source,
+    body     source_variable,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id,
+    body     release_id,
+    body     published_at
+    body    FROM gold_religion_census.observation_revision revision
+    body   ORDER BY study_key, geo_type, source_area, group_key, measure_id, published_at DESC, release_id DESC;
+
+v gold_religion_census.observation_revision
+    column measure_id text
+    column metric_key text
+    column metric_family text
+    column metric_scope text
+    column measure_label text
+    column unit text
+    column basis text
+    column period_start date
+    column period_end date
+    column study_year smallint
+    column study_key text
+    column study_title text
+    column publisher text
+    column coverage_note text
+    column group_key text
+    column group_label text
+    column group_kind text
+    column group_note text
+    column denomination_code text
+    column source_area text
+    column area_name text
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column geography_status text
+    column value numeric
+    column value_status text
+    column value_source text
+    column source_variable text
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    column release_id uuid
+    column published_at timestamp with time zone
+    body SELECT figure.measure_id,
+    body     (('religion:'::text || figure.measure_id) || ':'::text) ||
+    body         CASE
+    body             WHEN study_group.group_kind = 'all'::text THEN 'all'::text
+    body             ELSE 'group'::text
+    body         END AS metric_key,
+    body     'religion'::text AS metric_family,
+    body         CASE
+    body             WHEN study_group.group_kind = 'all'::text THEN 'all'::text
+    body             ELSE 'group'::text
+    body         END AS metric_scope,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.basis,
+    body     make_date(study.study_year::integer, 1, 1) AS period_start,
+    body     make_date(study.study_year::integer, 12, 31) AS period_end,
+    body     study.study_year,
+    body     study.study_key,
+    body     study.title AS study_title,
+    body     study.publisher,
+    body     study.participation_note AS coverage_note,
+    body     figure.group_key,
+    body     study_group.group_label,
+    body     study_group.group_kind,
+    body     study_group.group_note,
+    body     study_group.denomination_code,
+    body     area.source_area,
+    body     area.area_name,
+    body     area.geo_id,
+    body     entity.geo_sk,
+    body     area.geo_level AS geo_type,
+    body     gold_glossary.geo_grain(area.geo_level) AS geo_level,
+    body     area.geography_status,
+    body     figure.value,
+    body     figure.value_status,
+    body     figure.value_source,
+    body     figure.source_variable,
+    body     capture.retrieved_at,
+    body     to_char((capture.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     md5((((((((figure.study_key || '|'::text) || figure.geo_level) || '|'::text) || figure.source_area) || '|'::text) || figure.group_key) || '|'::text) || figure.measure_id) AS source_record_id,
+    body     figure.capture_id,
+    body     release.run_id,
+    body     release.release_id,
+    body     release.published_at
+    body    FROM silver_religion_census.figure figure
+    body      JOIN control.religion_census_release release ON release.release_id = figure.release_id
+    body      JOIN silver_religion_census.study study ON study.study_key = figure.study_key
+    body      JOIN silver_religion_census.study_group study_group ON study_group.study_key = figure.study_key AND study_group.group_key = figure.group_key
+    body      JOIN silver_religion_census.area area ON area.study_key = figure.study_key AND area.geo_level = figure.geo_level AND area.source_area = figure.source_area
+    body      JOIN raw_capture.response_capture capture ON capture.capture_id = figure.capture_id
+    body      JOIN silver_religion_census.dim_measure measure ON measure.measure_id = figure.measure_id
+    body      LEFT JOIN silver_ref.dim_geo_entity entity ON entity.geo_id = area.geo_id
+    body   WHERE release.status = 'published'::text AND study.publication = 'served'::text AND (area.geography_status <> ALL (ARRAY['unsupported'::text, 'ambiguous'::text]));
+
+v gold_religion_census.study_coverage
+    column study_key text
+    column study_year smallint
+    column title text
+    column publisher text
+    column publication text
+    column participation_note text
+    column group_count integer
+    column adherent_group_count integer
+    body SELECT study_key,
+    body     study_year,
+    body     title,
+    body     publisher,
+    body     publication,
+    body     participation_note,
+    body     group_count,
+    body     adherent_group_count
+    body    FROM silver_religion_census.study study;
+
 v gold_treasury_mts.line_definition
     column line_code text
     column metric_key text
@@ -20253,6 +20540,107 @@ r silver_ref.tract_decade_crosswalk
     constraint tract_decade_crosswalk_total_area_part_m2_check CHECK ((total_area_part_m2 >= (0)::numeric))
     index tract_decade_crosswalk_later_idx CREATE INDEX tract_decade_crosswalk_later_idx ON silver_ref.tract_decade_crosswalk USING btree (later_vintage, later_geo_sk)
     index tract_decade_crosswalk_pkey CREATE UNIQUE INDEX tract_decade_crosswalk_pkey ON silver_ref.tract_decade_crosswalk USING btree (earlier_vintage, earlier_geo_sk, later_geo_sk)
+
+r silver_religion_census.area
+    column study_key text NOT NULL
+    column geo_level text NOT NULL
+    column source_area text NOT NULL
+    column area_name text
+    column geo_id text NOT NULL
+    column geography_status text NOT NULL
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint area_geo_level_check CHECK ((geo_level = ANY (ARRAY['nation'::text, 'state'::text, 'county'::text])))
+    constraint area_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint area_pkey PRIMARY KEY (study_key, geo_level, source_area)
+    constraint area_study_key_fkey FOREIGN KEY (study_key) REFERENCES silver_religion_census.study(study_key)
+    index area_pkey CREATE UNIQUE INDEX area_pkey ON silver_religion_census.area USING btree (study_key, geo_level, source_area)
+    index religion_census_area_geo_idx CREATE INDEX religion_census_area_geo_idx ON silver_religion_census.area USING btree (geo_id)
+
+r silver_religion_census.dim_measure
+    column measure_id text NOT NULL
+    column measure_label text NOT NULL
+    column unit text NOT NULL
+    column basis text NOT NULL
+    column parser_contract_version text NOT NULL
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint dim_measure_pkey PRIMARY KEY (measure_id)
+    index dim_measure_pkey CREATE UNIQUE INDEX dim_measure_pkey ON silver_religion_census.dim_measure USING btree (measure_id)
+
+r silver_religion_census.figure
+    column study_key text NOT NULL
+    column geo_level text NOT NULL
+    column source_area text NOT NULL
+    column group_key text NOT NULL
+    column measure_id text NOT NULL
+    column release_id uuid NOT NULL
+    column capture_id uuid NOT NULL
+    column source_row_index integer NOT NULL
+    column source_variable text NOT NULL
+    column value_source text
+    column value numeric
+    column value_status text NOT NULL
+    constraint figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint figure_measure_id_fkey FOREIGN KEY (measure_id) REFERENCES silver_religion_census.dim_measure(measure_id)
+    constraint figure_pkey PRIMARY KEY (study_key, geo_level, source_area, group_key, measure_id, release_id)
+    constraint figure_release_id_fkey FOREIGN KEY (release_id) REFERENCES control.religion_census_release(release_id)
+    constraint figure_source_row_index_check CHECK ((source_row_index > 0))
+    constraint figure_study_key_geo_level_source_area_fkey FOREIGN KEY (study_key, geo_level, source_area) REFERENCES silver_religion_census.area(study_key, geo_level, source_area)
+    constraint figure_study_key_group_key_fkey FOREIGN KEY (study_key, group_key) REFERENCES silver_religion_census.study_group(study_key, group_key)
+    constraint figure_value_check CHECK ((value >= (0)::numeric))
+    constraint figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'not_reported'::text])))
+    constraint religion_census_figure_other_value_absent CHECK (((value_status = 'valid'::text) OR (value IS NULL)))
+    constraint religion_census_figure_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    index figure_pkey CREATE UNIQUE INDEX figure_pkey ON silver_religion_census.figure USING btree (study_key, geo_level, source_area, group_key, measure_id, release_id)
+    index religion_census_figure_capture_idx CREATE INDEX religion_census_figure_capture_idx ON silver_religion_census.figure USING btree (capture_id)
+    index religion_census_figure_measure_idx CREATE INDEX religion_census_figure_measure_idx ON silver_religion_census.figure USING btree (measure_id, group_key)
+    index religion_census_figure_release_idx CREATE INDEX religion_census_figure_release_idx ON silver_religion_census.figure USING btree (release_id)
+
+r silver_religion_census.quarantine
+    column quarantine_sk bigint NOT NULL DEFAULT nextval('silver_religion_census.quarantine_quarantine_sk_seq'::regclass)
+    column release_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column study_key text NOT NULL
+    column file_key text NOT NULL
+    column source_row_index integer NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_pkey PRIMARY KEY (quarantine_sk)
+    constraint quarantine_release_id_file_key_source_row_index_error_code_key UNIQUE (release_id, file_key, source_row_index, error_code)
+    constraint quarantine_release_id_fkey FOREIGN KEY (release_id) REFERENCES control.religion_census_release(release_id)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint quarantine_source_row_index_check CHECK ((source_row_index >= 0))
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_religion_census.quarantine USING btree (quarantine_sk)
+    index quarantine_release_id_file_key_source_row_index_error_code_key CREATE UNIQUE INDEX quarantine_release_id_file_key_source_row_index_error_code_key ON silver_religion_census.quarantine USING btree (release_id, file_key, source_row_index, error_code)
+
+r silver_religion_census.study
+    column study_key text NOT NULL
+    column study_year smallint NOT NULL
+    column title text NOT NULL
+    column publisher text NOT NULL
+    column publication text NOT NULL
+    column participation_note text NOT NULL
+    column group_count integer
+    column adherent_group_count integer
+    column parser_contract_version text NOT NULL
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint study_pkey PRIMARY KEY (study_key)
+    constraint study_publication_check CHECK ((publication = ANY (ARRAY['served'::text, 'awaiting_permission'::text])))
+    constraint study_study_year_check CHECK (((study_year >= 1900) AND (study_year <= 2100)))
+    index study_pkey CREATE UNIQUE INDEX study_pkey ON silver_religion_census.study USING btree (study_key)
+
+r silver_religion_census.study_group
+    column study_key text NOT NULL
+    column group_key text NOT NULL
+    column group_label text NOT NULL
+    column group_kind text NOT NULL
+    column group_note text
+    column denomination_code text
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint study_group_group_kind_check CHECK ((group_kind = ANY (ARRAY['all'::text, 'family'::text, 'body'::text])))
+    constraint study_group_pkey PRIMARY KEY (study_key, group_key)
+    constraint study_group_study_key_fkey FOREIGN KEY (study_key) REFERENCES silver_religion_census.study(study_key)
+    index study_group_pkey CREATE UNIQUE INDEX study_group_pkey ON silver_religion_census.study_group USING btree (study_key, group_key)
 
 r silver_treasury_mts.quarantine
     column quarantine_sk bigint NOT NULL DEFAULT nextval('silver_treasury_mts.quarantine_quarantine_sk_seq'::regclass)

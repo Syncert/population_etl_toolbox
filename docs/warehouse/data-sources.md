@@ -28,6 +28,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [American Community Survey](#census_acs) | U.S. Census Bureau | ● | ● | ● | ● | ● | ● |  | 2005–2024 | Monthly check | Partly loaded |
 | [Census 2000 and 1990](#census_acs_decennial) | U.S. Census Bureau | ● | ● | ● |  | ● | ● |  | 1990–2000 | One-time history load | Partly loaded |
 | [Population Estimates Program](#census_pep) | U.S. Census Bureau | ● | ● | ● |  | ● |  | ● | 1970–2025 | Monthly check | Loaded |
+| [Religious congregations and membership studies](#religion_census) | ASARB (ARDA files 1952–2010) | ◌ | ● | ● |  |  |  |  | 1952, 1971, 1980, 1990 served; 2000–2020 held | Operator-triggered | Not loaded yet |
 | [SOI county-to-county migration](#irs_migration) | IRS Statistics of Income |  |  | ● |  |  |  |  | 1990–2023 | Monthly | Loaded |
 | [BLS labor and prices (LAUS, CPS, CES, CPI, JOLTS, average prices, Consumer Expenditure)](#bls) | Bureau of Labor Statistics | ● | ● | ● | ● | ◌ |  | ◌ | 1990–2026 | Monthly | Loaded |
 | [SOI individual income tax statistics by county and state](#irs_soi) | IRS Statistics of Income | ● | ● | ● |  |  |  |  | 1989–2023 | Monthly | Loaded |
@@ -131,6 +132,21 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Gold:** `gold_irs_migration.flow_revision`, `gold_irs_migration.flow_latest`, `gold_irs_migration.total_observation_revision`, `gold_irs_migration.total_observation_latest`
 - **Status (operator checks 2026-11-07):** Loaded. Every filing-year pair from 1990-1991 to 2022-2023 is served (66 inflow and outflow files published); `fact_flow` holds 6,803,025 rows after the superseded first-parser rows were cleaned. 81 rows from 2009–2011 stay quarantined.
 - **Shown on:** county pages, People chapter: where people came from and went (`MigrationFlows`).
+
+<a id="religion_census"></a>
+### Religious congregations and membership studies (`RELIGION_CENSUS`)
+
+- **Publishers:** Association of Statisticians of American Religious Bodies (ASARB), with Glenmary and the National Council of Churches for the earlier studies; files for 1952-2010 from the Association of Religion Data Archives (ARDA), served from OSF
+- **Code:** `src/data_ingestion_toolbox/religion_census` · DAG `religion_census_ingest` · Operator-triggered ([operations](../user-guides/RELIGION_CENSUS_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** a study once a decade: 1952, 1971, 1980, 1990 (Churches and Church Membership), 2000, 2010 (Religious Congregations and Membership), 2020 (U.S. Religion Census)
+- **Credential:** none
+- **Years:** 1952, 1971, 1980 and 1990 are served. 2000, 2010 and 2020 are loaded into silver and kept out of gold and the API until ASARB grants permission to repost them (its terms: no redistribution or reposting without permission).
+- **Measures:** Per county and state (and the nation in 2020), for all reporting groups and each religious body or family: congregations, members, adherents, adherents per 1,000 population (the file's own rate), 2020 shares of population and of all adherents (fractions), congregations per 100,000 and the study's population, as each study published them. Only the groups that took part in a study are in it, and every figure carries that study's participation note. Groups keep each study's own codes and names; they are not joined across studies. No religion figure is published below county.
+- **Placement:** A county by its FIPS code, a state by its code or name; an area the shared geography no longer holds is kept on its published code as `unmapped`.
+- **Capture and control:** `control.religion_census_release`, `control.religion_census_file` (26 files per release; a release repeating the published bytes is `unchanged`)
+- **Silver:** `silver_religion_census.figure`, `silver_religion_census.area`, `silver_religion_census.study_group`, `silver_religion_census.study`, `silver_religion_census.dim_measure`, `silver_religion_census.quarantine`
+- **Gold:** `gold_religion_census.observation_revision`, `gold_religion_census.observation_latest`, `gold_religion_census.study_coverage`
+- **Status:** Not loaded yet (added 2026-12-03, plan `RELIGIOUS_CONGREGATIONS_AND_MEMBERSHIP_PLAN`).
 
 ## Work, income and business
 
