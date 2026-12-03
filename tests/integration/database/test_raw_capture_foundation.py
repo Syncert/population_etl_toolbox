@@ -154,6 +154,8 @@ def test_capture_and_control_foundation_bootstraps(
         ("control", "cdc_ilinet_download"),
         ("control", "vehicle_registrations_release"),
         ("control", "vehicle_registrations_document"),
+        ("control", "religion_census_release"),
+        ("control", "religion_census_file"),
         ("control", "census_bps_slice"),
         ("control", "bls_qcew_slice"),
         ("control", "bea_table_capture"),

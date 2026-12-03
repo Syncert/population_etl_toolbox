@@ -42,6 +42,7 @@ from data_ingestion_toolbox.hhs_hospital_capacity import schema as hhs_schema
 from data_ingestion_toolbox.cdc_covid_cases import schema as covid_schema
 from data_ingestion_toolbox.cdc_ilinet import schema as ilinet_schema
 from data_ingestion_toolbox.vehicle_registrations import schema as vehicle_schema
+from data_ingestion_toolbox.religion_census import schema as religion_schema
 from data_ingestion_toolbox.census_saipe_sahie import schema as sae_schema
 from data_ingestion_toolbox.census_govfin import schema as govfin_schema
 from data_ingestion_toolbox.bea import schema as bea_schema
@@ -137,6 +138,13 @@ SOURCES = [
         "ingest_vehicle_registrations",
         vehicle_schema,
         "VEHICLE_REGISTRATIONS",
+    ),
+    (
+        "religion_census_ingest",
+        "ensure_religion_census_schema",
+        "ingest_religion_census_",
+        religion_schema,
+        "RELIGION_CENSUS",
     ),
     (
         "census_govfin_ingest",

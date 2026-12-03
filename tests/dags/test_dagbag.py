@@ -52,6 +52,7 @@ EXPECTED_DAG_IDS = {
     "cdc_covid_cases_ingest",
     "cdc_ilinet_ingest",
     "vehicle_registrations_ingest",
+    "religion_census_ingest",
     "census_govfin_ingest",
     "irs_migration_ingest",
     "irs_soi_ingest",
@@ -120,6 +121,8 @@ EXPECTED_SCHEDULES = {
     # Fridays after CDC's weekly FluView update.
     "cdc_ilinet_ingest": "0 20 * * 5",
     "vehicle_registrations_ingest": "0 15 5 * *",
+    # Operator-triggered: the religion census studies come once a decade.
+    "religion_census_ingest": None,
     # Monthly: annual finances publish each autumn, QTAX a quarter after the
     # quarter, the unit files every five years; a run captures its revision
     # window and every registered period never answered.
@@ -217,6 +220,7 @@ EXPECTED_DEFAULT_RETRIES = {
     "cdc_covid_cases_ingest": 2,
     "cdc_ilinet_ingest": 2,
     "vehicle_registrations_ingest": 2,
+    "religion_census_ingest": 2,
     "census_govfin_ingest": 2,
     "irs_migration_ingest": 2,
     "irs_soi_ingest": 2,

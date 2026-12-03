@@ -290,6 +290,14 @@ FACTS = [
         "silver_vehicle_registrations.wisdot_count",
         "valid",
     ),
+    # A 2020 group that reported congregations only is `not_reported` for its
+    # adherent figures, with no number.
+    FactContract(
+        "RELIGION_CENSUS",
+        SRC / "religion_census/DDL/silver_religion_census.sql",
+        "silver_religion_census.figure",
+        "valid",
+    ),
     FactContract(
         "VEHICLE_REGISTRATIONS_MV1",
         SRC / "vehicle_registrations/DDL/silver_vehicle_registrations.sql",

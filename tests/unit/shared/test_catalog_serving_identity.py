@@ -142,6 +142,7 @@ def test_publisher_source_codes_are_discovered_for_every_published_schema() -> N
         "gold_cdc_covid_cases": "CDC_COVID_CASES",
         "gold_cdc_ilinet": "CDC_ILINET",
         "gold_vehicle_registrations": "VEHICLE_REGISTRATIONS",
+        "gold_religion_census": "RELIGION_CENSUS",
         "gold_cdc": "CDC",
         "gold_census": "CENSUS_ACS",
         "gold_census_bps": "CENSUS_BPS",

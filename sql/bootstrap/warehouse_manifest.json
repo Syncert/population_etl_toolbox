@@ -162,6 +162,11 @@
       "path": "src/data_ingestion_toolbox/vehicle_registrations/DDL/silver_vehicle_registrations.sql"
     },
     {
+      "id": "silver-religion-census",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/religion_census/DDL/silver_religion_census.sql"
+    },
+    {
       "id": "silver-bls-qcew",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/bls_qcew/DDL/silver_bls_qcew.sql"
@@ -417,6 +422,11 @@
       "path": "src/data_ingestion_toolbox/vehicle_registrations/gold_vehicle_registrations/DDL/gold_vehicle_registrations.sql"
     },
     {
+      "id": "gold-religion-census",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/religion_census/gold_religion_census/DDL/gold_religion_census.sql"
+    },
+    {
       "id": "gold-bls-qcew",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/bls_qcew/gold_bls_qcew/DDL/gold_bls_qcew.sql"
@@ -620,6 +630,11 @@
       "id": "publisher-vehicle-registrations",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/vehicle_registrations/gold_vehicle_registrations/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-religion-census",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/religion_census/gold_religion_census/DDL/publisher.sql"
     },
     {
       "id": "publisher-bls-qcew",

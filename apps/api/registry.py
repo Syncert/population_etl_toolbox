@@ -1501,6 +1501,67 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="RELIGION_CENSUS",
+            latest_relation="gold_religion_census.observation_latest",
+            released_relation="gold_religion_census.observation_revision",
+            lineage_schema="gold_religion_census",
+            lineage_relation="observation_revision",
+            # The publisher's lineage key is `religion:<measure>:<all|group>`,
+            # the same text the relations carry as `metric_key`. Only studies
+            # whose publisher allows serving reach these relations.
+            lineage_key_column="metric_key",
+            lineage_key_columns=("metric_family", "measure_id", "metric_scope"),
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                ("measure_label", "measure_label"),
+                ("basis", "basis"),
+                ("study_year", "study_year::TEXT"),
+                ("study_key", "study_key"),
+                ("study_title", "study_title"),
+                ("publisher", "publisher"),
+                # Each study's own group codes and names: a group's series
+                # across studies is not joined, only the all-groups total.
+                ("group_key", "group_key"),
+                ("group_label", "group_label"),
+                ("group_kind", "group_kind"),
+                ("group_note", "group_note"),
+                ("denomination_code", "denomination_code"),
+                # Which bodies took part in the study: its coverage limits.
+                ("coverage_note", "coverage_note"),
+                ("source_area", "source_area"),
+                ("area_name", "area_name"),
+                ("geography_status", "geography_status"),
+                # The study's own cell text and variable or column.
+                ("value_source", "value_source"),
+                ("source_variable", "source_variable"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "period_start >= make_date(:year_from, 1, 1)"),
+                ("year_to", "period_start <= make_date(:year_to, 12, 31)"),
+            ),
+            latest_order=("geo_id", "period_start", "group_key"),
+            released_order=(
+                "period_start",
+                "geo_id",
+                "group_key",
+                "retrieved_at",
+                "capture_id",
+            ),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="IRS_MIGRATION",
             latest_relation="gold_irs_migration.total_observation_latest",
             released_relation="gold_irs_migration.total_observation_revision",
@@ -2543,6 +2604,12 @@ def _vehicle_registrations_datasets() -> tuple[str, ...]:
     return ("wisdot_rpt28", "fhwa_mv1")
 
 
+def _religion_census_datasets() -> tuple[str, ...]:
+    from data_ingestion_toolbox.religion_census.registry import STUDIES
+
+    return tuple(study.study_key for study in STUDIES)
+
+
 def _cdc_covid_cases_datasets() -> tuple[str, ...]:
     from data_ingestion_toolbox.cdc_covid_cases.config import DATASET_ID
 
@@ -2698,6 +2765,13 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
             dataset_provider=_vehicle_registrations_datasets,
+        ),
+        SourceDiscovery(
+            source_code="RELIGION_CENSUS",
+            display_name="Religious congregations and membership studies (1952-2020)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+            dataset_provider=_religion_census_datasets,
         ),
         SourceDiscovery(
             source_code=SERVING_CONTRACTS["fred"].source_code,

@@ -91,6 +91,7 @@ SOURCES: tuple[str, ...] = (
     "CDC_COVID_CASES",
     "CDC_ILINET",
     "VEHICLE_REGISTRATIONS",
+    "RELIGION_CENSUS",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
     "BLS_QCEW",
@@ -3173,6 +3174,141 @@ _CDC_ILINET_OBJECTS: tuple[WarehouseObject, ...] = (
 )
 
 # ---------------------------------------------------------------------------
+# Religious congregations and membership studies (ARDA 1952-2010, ASARB 2020).
+# ---------------------------------------------------------------------------
+
+_RELIGION_CENSUS_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.religion_census_release",
+        "control",
+        "RELIGION_CENSUS",
+        grain="release_id (one read of every registered study file)",
+        lineage="control.ingestion_run",
+        scope_method="every file in religion_census/registry.py",
+        cadence="operator-triggered",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "control.religion_census_file",
+        "control",
+        "RELIGION_CENSUS",
+        grain="release_id, file_key",
+        lineage="raw_capture.response_capture",
+        scope_method="each study file a release captured, with its checksum",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_religion_census.dim_measure",
+        "silver",
+        "RELIGION_CENSUS",
+        grain="measure_id",
+        scope_method="registered measures in religion_census/registry.py",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_religion_census.study",
+        "silver",
+        "RELIGION_CENSUS",
+        grain="study_key",
+        scope_method="registered studies, each with whether it may be served",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_religion_census.study_group",
+        "silver",
+        "RELIGION_CENSUS",
+        grain="study_key, group_key",
+        lineage="raw_capture.response_capture",
+        scope_method="each religious body or family a study reports",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_religion_census.area",
+        "silver",
+        "RELIGION_CENSUS",
+        grain="study_key, geo_level, source_area",
+        lineage="raw_capture.response_capture",
+        scope_method="each county, state or nation a study reports, resolved to a geo_id or marked unmapped",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_religion_census.quarantine",
+        "silver",
+        "RELIGION_CENSUS",
+        grain="release_id, file_key, source_row_index, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="one row per row or file set aside; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every row conformed",
+    ),
+    _obj(
+        "silver_religion_census.figure",
+        "silver",
+        "RELIGION_CENSUS",
+        grain="study_key, geo_level, source_area, group_key, measure_id, release_id",
+        lineage="raw_capture.response_capture",
+        scope_method="each published figure as the release that first carried or changed it",
+        cadence="per replay",
+        empty_behavior="an empty cell is retained as not_reported, never zero",
+    ),
+    _obj(
+        "gold_religion_census.observation_revision",
+        "gold",
+        "RELIGION_CENSUS",
+        grain="release_id, metric_key, geo_type, source_area, group_key (published releases only)",
+        lineage="silver_religion_census.figure, silver_religion_census.area, silver_religion_census.study_group",
+        scope_method="published revisions of studies whose publisher allows serving",
+        cadence="per publication",
+        empty_behavior="empty only before the first published release",
+    ),
+    _obj(
+        "gold_religion_census.observation_latest",
+        "gold",
+        "RELIGION_CENSUS",
+        grain="study_key, geo_type, source_area, group_key, measure_id (newest published)",
+        lineage="gold_religion_census.observation_revision",
+        scope_method="newest-revision projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published release",
+    ),
+    _obj(
+        "gold_religion_census.study_coverage",
+        "gold",
+        "RELIGION_CENSUS",
+        grain="study_key",
+        lineage="silver_religion_census.study",
+        scope_method="each served study with its participation note",
+        cadence="per publication",
+        empty_behavior="empty only before the first published release",
+    ),
+    _obj(
+        "gold_religion_census.measure_export",
+        "publisher",
+        "RELIGION_CENSUS",
+        grain="source_dataset, source_measure_code",
+        lineage="silver_religion_census.dim_measure",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "gold_religion_census.metric_publisher",
+        "publisher",
+        "RELIGION_CENSUS",
+        grain="source_object_key (measure_id, all or group)",
+        lineage="gold_religion_census.observation_revision, silver_religion_census.dim_measure",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published release",
+    ),
+)
+
+# ---------------------------------------------------------------------------
 # Vehicle registrations by type (WisDOT Report 28, FHWA MV-1).
 # ---------------------------------------------------------------------------
 
@@ -6097,6 +6233,7 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _CDC_COVID_CASES_OBJECTS
     + _CDC_ILINET_OBJECTS
     + _VEHICLE_REGISTRATIONS_OBJECTS
+    + _RELIGION_CENSUS_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
     + _BEA_OBJECTS
@@ -6492,6 +6629,7 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_cdc_covid_cases.metric_publisher",
             "gold_cdc_ilinet.metric_publisher",
             "gold_vehicle_registrations.metric_publisher",
+            "gold_religion_census.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
             "gold_census_bps.metric_publisher",
@@ -8820,6 +8958,94 @@ ALL_RULES: tuple[QualityRule, ...] = (
         (
             "silver_vehicle_registrations.quarantine",
             "control.vehicle_registrations_release",
+        ),
+    ),
+    # -- Religious congregations and membership (ARDA, ASARB) ---------------
+    _rule(
+        "DQ-RELIGION-001",
+        "BLOCK",
+        "uniqueness",
+        "A religion census figure has one row per study, area, religious "
+        "group, measure and the release that first carried or changed it; an "
+        "unchanged figure is never written again.",
+        (
+            "control.religion_census_file",
+            "silver_religion_census.study_group",
+            "silver_religion_census.area",
+            "silver_religion_census.figure",
+            "gold_religion_census.observation_revision",
+            "gold_religion_census.observation_latest",
+            "gold_religion_census.study_coverage",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the parser sets a file with a repeated figure aside before insert."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_religion_census.figure",
+                (
+                    "study_key",
+                    "geo_level",
+                    "source_area",
+                    "group_key",
+                    "measure_id",
+                    "release_id",
+                ),
+            ),
+            EnforcedGrain(
+                "silver_religion_census.study_group",
+                ("study_key", "group_key"),
+            ),
+            EnforcedGrain(
+                "silver_religion_census.area",
+                ("study_key", "geo_level", "source_area"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-RELIGION-002",
+        "BLOCK",
+        "conformance",
+        "A valid religion census figure carries a value; a cell the study "
+        "left empty carries none and is never stored as zero.",
+        (
+            "silver_religion_census.figure",
+            "silver_religion_census.dim_measure",
+            "gold_religion_census.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_religion_census.figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="religion_census_figure_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_religion_census.figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="religion_census_figure_other_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-RELIGION-003",
+        "WARN",
+        "completeness",
+        "Rows and files of the newest published religion census release that "
+        "were set aside (a variable not in the registry, a repeated figure, a "
+        "codebook that disagrees with its data file) are counted. They are in "
+        "no published figure.",
+        (
+            "silver_religion_census.quarantine",
+            "control.religion_census_release",
         ),
     ),
     # -- 2020 Census redistricting data (group quarters) ---------------------

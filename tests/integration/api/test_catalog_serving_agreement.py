@@ -43,6 +43,7 @@ from tests.support import cms_ltc as cms_support
 from tests.support import nces_ipeds as ipeds_support
 from tests.support import cdc_covid_cases as covid_support
 from tests.support import cdc_ilinet as ilinet_support
+from tests.support import religion_census as religion_support
 from tests.support import vehicle_registrations as vehicle_support
 from tests.support import hhs_hospital_capacity as hhs_support
 from tests.support import census_sae as sae_support
@@ -1016,6 +1017,18 @@ def published_ilinet_metric(
 
 
 @pytest.fixture
+def published_religion_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish the religion census studies through their real pipeline."""
+    factory = religion_support.reviewed_warehouse(postgres_connection_factory, request)
+    religion_support.load_release(factory)
+    harvest_publisher(factory, Publisher("gold_religion_census"))
+    return _one_published_code(factory, "RELIGION_CENSUS")
+
+
+@pytest.fixture
 def published_vehicle_metric(
     postgres_connection_factory: Callable[[], connection],
     request: pytest.FixtureRequest,
@@ -1371,6 +1384,7 @@ def test_every_registered_source_answers_each_current_catalog_code(
     published_covid_metric: str,
     published_ilinet_metric: str,
     published_vehicle_metric: str,
+    published_religion_metric: str,
     published_bps_metric: str,
     published_qcew_metric: str,
     published_bea_metric: str,
@@ -1444,6 +1458,7 @@ def test_every_registered_source_answers_each_current_catalog_code(
         ("CDC_COVID_CASES", published_covid_metric),
         ("CDC_ILINET", published_ilinet_metric),
         ("VEHICLE_REGISTRATIONS", published_vehicle_metric),
+        ("RELIGION_CENSUS", published_religion_metric),
         ("BLS", published_bls_metric),
         ("CENSUS_BPS", published_bps_metric),
         ("FBI_UCR", published_fbi_metric),
@@ -1613,6 +1628,7 @@ def test_every_source_fixture_corpus_reaches_every_grain_its_pipeline_publishes(
     published_covid_metric: str,
     published_ilinet_metric: str,
     published_vehicle_metric: str,
+    published_religion_metric: str,
     published_cdc_county_metric: str,
     published_cdc_tract_metric: str,
     published_fred_metric: str,

@@ -1,0 +1,658 @@
+Data File: CMS71ST(Description Only Codebook)
+
+1) NAME
+State Name
+
+
+2) CHTOTAL
+Total Number of Churches 1971 (ALL DENOMINATIONS)
+
+
+3) TOTMEM
+Total Members 1971 (ALL DENOMINATIONS)
+
+
+4) TOTADH
+Total Adherents 1971 (ALL DENOMINATIONS)
+
+
+5) TOTPOP
+Total Population 1971
+
+
+6) AMBAPT_C
+Number of Churches (1971)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+7) AMBAPT_M
+Number of Members (1971)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+8) AMBAPT_A
+Number of Adherents (1971)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+9) ALC_C
+Number of Churches (1971)--AMERICAN LUTHERAN CHURCH--Denomination Code 29
+
+
+10) ALC_M
+Number of Members (1971)-- AMERICAN LUTHERAN CHURCH--Denomination Code 29
+
+
+11) ALC_A
+Number of Adherents (1971)-- AMERICAN LUTHERAN CHURCH--Denomination Code 29
+
+
+12) ARPRES_C
+Number of Churches (1971)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+13) ARPRES_M
+Number of Members (1971)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+14) ARPRES_A
+Number of Adherents (1971)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+15) BAPMA_C
+Number of Churches (1971)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+16) BAPMA_M
+Number of Members (1971)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+17) BAPMA_A
+Number of Adherents (1971)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+18) BRETCC_C
+Number of Churches (1971)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+19) BRETCC_M
+Number of Members (1971)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+20) BRETCC_A
+Number of Adherents (1971)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+21) CATHOL_C
+Number of Churches (1971)--CATHOLIC CHURCH--Denomination Code 81
+
+
+22) CATHOL_M
+Number of Members (1971)--CATHOLIC CHURCH--Denomination Code 81; (Note: This denomination reports churches and adherents only)
+
+
+23) CATHOL_A
+Number of Adherents (1971)--CATHOLIC CHURCH--Denomination Code 81
+
+
+24) CRCATH_C
+Number of Churches (1971)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+25) CRCATH_M
+Number of Members (1971)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+26) CRCATH_A
+Number of Adherents (1971)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+27) DISCPL_C
+Number of Churches (1971)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+28) DISCPL_M
+Number of Members (1971)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+29) DISCPL_A
+Number of Adherents (1971)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+30) CCCC_C
+Number of Churches (1971)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+31) CCCC_M
+Number of Members (1971)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+32) CCCC_A
+Number of Adherents (1971)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+33) CRC_C
+Number of Churches (1971)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+34) CRC_M
+Number of Members (1971)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+35) CRC_A
+Number of Adherents (1971)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+36) CUNION_C
+Number of Churches (1971)--CHRISTIAN UNION--Denomination Code 107
+
+
+37) CUNION_M
+Number of Members (1971)--CHRISTIAN UNION--Denomination Code 107
+
+
+38) CUNION_A
+Number of Adherents (1971)--CHRISTIAN UNION--Denomination Code 107
+
+
+39) CGODGL_C
+Number of Churches (1971)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH)--Denomination Code 121
+
+
+40) CGODGL_M
+Number of Members (1971)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH)--Denomination Code 121
+
+
+41) CGODGL_A
+Number of Adherents (1971)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH)--Denomination Code 121
+
+
+42) CGODAN_C
+Number of Churches (1971)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+43) CGODAN_M
+Number of Members (1971)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+44) CGODAN_A
+Number of Adherents (1971)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+45) CGODCL_C
+Number of Churches (1971)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+46) CGODCL_M
+Number of Members (1971)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+47) CGODCL_A
+Number of Adherents (1971)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+48) LDS_C
+Number of Churches (1971)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS THE--Denomination Code 151; (Note: This denomination reports adherents only)
+
+
+49) LDS_M
+Number of Members (1971)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS THE--Denomination Code 151; (Note: This denomination reports adherents only)
+
+
+50) LDS_A
+Number of Adherents (1971)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS THE--Denomination Code 151
+
+
+51) BRETHN_C
+Number of Churches (1971)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+52) BRETHN_M
+Number of Members (1971)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+53) BRETHN_A
+Number of Adherents (1971)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+54) NAZARN_C
+Number of Churches (1971)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+55) NAZARN_M
+Number of Members (1971)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+56) NAZARN_A
+Number of Adherents (1971)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+57) CONGCC_C
+Number of Churches (1971)--CONGREGATIONAL CHRISTIAN CHURCHES NATIONAL ASSOC OF--Denomination Code 175
+
+
+58) CONGCC_M
+Number of Members (1971)--CONGREGATIONAL CHRISTIAN CHURCHES NATIONAL ASSOC OF--Denomination Code 175
+
+
+59) CONGCC_A
+Number of Adherents (1971)--CONGREGATIONAL CHRISTIAN CHURCHES NATIONAL ASSOC OF--Denomination Code 175
+
+
+60) CUMBPR_C
+Number of Churches (1971)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+61) CUMBPR_M
+Number of Members (1971)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+62) CUMBPR_A
+Number of Adherents (1971)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+63) EPISC_C
+Number of Churches (1971)--EPISCOPAL CHURCH THE--Denomination Code 193
+
+
+64) EPISC_M
+Number of Members (1971)--EPISCOPAL CHURCH THE--Denomination Code 193
+
+
+65) EPISC_A
+Number of Adherents (1971)--EPISCOPAL CHURCH THE--Denomination Code 193
+
+
+66) EVCHNA_C
+Number of Churches (1971)--EVANGELICAL CHURCH OF NORTH AMERICA THE--Denomination Code 197
+
+
+67) EVCHNA_M
+Number of Members (1971)--EVANGELICAL CHURCH OF NORTH AMERICA THE--Denomination Code 197
+
+
+68) EVCHNA_A
+Number of Adherents (1971)--EVANGELICAL CHURCH OF NORTH AMERICA THE--Denomination Code 197
+
+
+69) EVCONG_C
+Number of Churches (1971)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+70) EVCONG_M
+Number of Members (1971)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+71) EVCONG_A
+Number of Adherents (1971)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+72) EVCOV_C
+Number of Churches (1971)--EVANGELICAL COVENANT CHURCH OF AMERICA THE--Denomination Code 201
+
+
+73) EVCOV_M
+Number of Members (1971)--EVANGELICAL COVENANT CHURCH OF AMERICA THE--Denomination Code 201
+
+
+74) EVCOV_A
+Number of Adherents (1971)--EVANGELICAL COVENANT CHURCH OF AMERICA THE--Denomination Code 201
+
+
+75) EVMENN_C
+Number of Churches (1971)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+76) EVMENN_M
+Number of Members (1971)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+77) EVMENN_A
+Number of Adherents (1971)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+78) FREEME_C
+Number of Churches (1971)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+79) FREEME_M
+Number of Members (1971)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+80) FREEME_A
+Number of Adherents (1971)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+81) FWBAPT_C
+Number of Churches (1971)--FREE WILL BAPTISTS--Denomination Code 223
+
+
+82) FWBAPT_M
+Number of Members (1971)-- FREE WILL BAPTISTS--Denomination Code 223
+
+
+83) FWBAPT_A
+Number of Adherents (1971)-- FREE WILL BAPTISTS--Denomination Code 223
+
+
+84) FRIEND_C
+Number of Churches (1971)--FRIENDS--Denomination Code 226
+
+
+85) FRIEND_M
+Number of Members (1971)--FRIENDS--Denomination Code 226
+
+
+86) FRIEND_A
+Number of Adherents (1971)--FRIENDS--Denomination Code 226
+
+
+87) GLBAPT_C
+Number of Churches (1971)--GENERAL BAPTISTS (GENERAL ASSOCIATION OF)--Denomination Code 231
+
+
+88) GLBAPT_M
+Number of Members (1971)--GENERAL BAPTISTS (GENERAL ASSOCIATION OF)--Denomination Code 231
+
+
+89) GLBAPT_A
+Number of Adherents (1971)--GENERAL BAPTISTS (GENERAL ASSOCIATION OF)--Denomination Code 231
+
+
+90) LCA_C
+Number of Churches (1971)--LUTHERAN CHURCH IN AMERICA--Denomination Code 281
+
+
+91) LCA_M
+Number of Members (1971)--LUTHERAN CHURCH IN AMERICA--Denomination Code 281
+
+
+92) LCA_A
+Number of Adherents (1971)--LUTHERAN CHURCH IN AMERICA--Denomination Code 281
+
+
+93) LCMS_C
+Number of Churches (1971)--LUTHERAN CHURCH - MISSOURI SYNOD THE--Denomination Code 283
+
+
+94) LCMS_M
+Number of Members (1971)--LUTHERAN CHURCH - MISSOURI SYNOD THE--Denomination Code 283
+
+
+95) LCMS_A
+Number of Adherents (1971)--LUTHERAN CHURCH - MISSOURI SYNOD THE--Denomination Code 283
+
+
+96) MENNCH_C
+Number of Churches (1971)--MENNONITE CHURCH--Denomination Code 285
+
+
+97) MENNCH_M
+Number of Members (1971)--MENNONITE CHURCH--Denomination Code 285
+
+
+98) MENNCH_A
+Number of Adherents (1971)--MENNONITE CHURCH--Denomination Code 285
+
+
+99) MENNGL_C
+Number of Churches (1971)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+100) MENNGL_M
+Number of Members (1971)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+101) MENNGL_A
+Number of Adherents (1971)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+102) MORV-N_C
+Number of Churches (1971)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+103) MORV-N_M
+Number of Members (1971)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+104) MORV-N_A
+Number of Adherents (1971)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+105) MORV-S_C
+Number of Churches (1971)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+106) MORV-S_M
+Number of Members (1971)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+107) MORV-S_A
+Number of Adherents (1971)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+108) NABAPT_C
+Number of Churches (1971)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+109) NABAPT_M
+Number of Members (1971)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+110) NABAPT_A
+Number of Adherents (1971)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+111) OLDRC_C
+Number of Churches (1971)--NORTH AMERICAN OLD ROMAN CATHOLIC CHURCH--Denomination Code 315
+
+
+112) OLDRC_M
+Number of Members (1971)--NORTH AMERICAN OLD ROMAN CATHOLIC CHURCH--Denomination Code 315
+
+
+113) OLDRC_A
+Number of Adherents (1971)--NORTH AMERICAN OLD ROMAN CATHOLIC CHURCH--Denomination Code 315
+
+
+114) ORPRES_C
+Number of Churches (1971)--ORTHODOX PRESBYTERIAN CHURCH THE--Denomination Code 335
+
+
+115) ORPRES_M
+Number of Members (1971)--ORTHODOX PRESBYTERIAN CHURCH THE--Denomination Code 335
+
+
+116) ORPRES_A
+Number of Adherents (1971)--ORTHODOX PRESBYTERIAN CHURCH THE--Denomination Code 335
+
+
+117) PENHOL_C
+Number of Churches (1971)--PENTECOSTAL HOLINESS CHURCH INC.--Denomination Code 349
+
+
+118) PENHOL_M
+Number of Members (1971)--PENTECOSTAL HOLINESS CHURCH INC.--Denomination Code 349
+
+
+119) PENHOL_A
+Number of Adherents (1971)--PENTECOSTAL HOLINESS CHURCH INC.--Denomination Code 349
+
+
+120) PLBRET_C
+Number of Churches (1971)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+121) PLBRET_M
+Number of Members (1971)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+122) PLBRET_A
+Number of Adherents (1971)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+123) PRESUS_C
+Number of Churches (1971)--PRESBYTERIAN CHURCH IN THE US--Denomination Code 357
+
+
+124) PRESUS_M
+Number of Members (1971)--PRESBYTERIAN CHURCH IN THE US--Denomination Code 357
+
+
+125) PRESUS_A
+Number of Adherents (1971)--PRESBYTERIAN CHURCH IN THE US--Denomination Code 357
+
+
+126) RCA_C
+Number of Churches (1971)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+127) RCA_M
+Number of Members (1971)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+128) RCA_A
+Number of Adherents (1971)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+129) REFP-E_C
+Number of Churches (1971)--REFORMED PRESBYTERIAN CHURCH EVANGELICAL SYNOD--Denomination Code 381
+
+
+130) REFP-E_M
+Number of Members (1971)--REFORMED PRESBYTERIAN CHURCH EVANGELICAL SYNOD--Denomination Code 381
+
+
+131) REFP-E_A
+Number of Adherents (1971)--REFORMED PRESBYTERIAN CHURCH EVANGELICAL SYNOD--Denomination Code 381
+
+
+132) SARMY_C
+Number of Churches (1971)--SALVATION ARMY THE--Denomination Code 403
+
+
+133) SARMY_M
+Number of Members (1971)--SALVATION ARMY THE--Denomination Code 403
+
+
+134) SARMY_A
+Number of Adherents (1971)--SALVATION ARMY THE--Denomination Code 403
+
+
+135) S-DADV_C
+Number of Churches (1971)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+136) S-DADV_M
+Number of Members (1971)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+137) S-DADV_A
+Number of Adherents (1971)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+138) S-DBAP_C
+Number of Churches (1971)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+139) S-DBAP_M
+Number of Members (1971)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+140) S-DBAP_A
+Number of Adherents (1971)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+141) SBC_C
+Number of Churches (1971)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+142) SBC_M
+Number of Members (1971)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+143) SBC_A
+Number of Adherents (1971)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+144) UNITAR_C
+Number of Churches (1971)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+145) UNITAR_M
+Number of Members (1971)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+146) UNITAR_A
+Number of Adherents (1971)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+147) UCC_C
+Number of Churches (1971)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+148) UCC_M
+Number of Members (1971)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+149) UCC_A
+Number of Adherents (1971)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+150) UMETH_C
+Number of Churches (1971)--UNITED METHODIST CHURCH THE--Denomination Code 449
+
+
+151) UMETH_M
+Number of Members (1971)--UNITED METHODIST CHURCH THE--Denomination Code 449
+
+
+152) UMETH_A
+Number of Adherents (1971)--UNITED METHODIST CHURCH THE--Denomination Code 449
+
+
+153) UPCUSA_C
+Number of Churches (1971)--UNITED PRESBYTERIAN CHURCH IN THE USA THE--Denomination Code 453
+
+
+154) UPCUSA_M
+Number of Members (1971)--UNITED PRESBYTERIAN CHURCH IN THE USA THE--Denomination Code 453
+
+
+155) UPCUSA_A
+Number of Adherents (1971)--UNITED PRESBYTERIAN CHURCH IN THE USA THE--Denomination Code 453
+
+
+156) UNBRET_C
+Number of Churches (1971)--UNITY OF THE BRETHREN--Denomination Code 461
+
+
+157) UNBRET_M
+Number of Members (1971)--UNITY OF THE BRETHREN--Denomination Code 461
+
+
+158) UNBRET_A
+Number of Adherents (1971)--UNITY OF THE BRETHREN--Denomination Code 461
+
+
+159) WESLEY_C
+Number of Churches (1971)--WESLEYAN CHURCH THE--Denomination Code 467
+
+
+160) WESLEY_M
+Number of Members (1971)--WESLEYAN CHURCH THE--Denomination Code 467
+
+
+161) WESLEY_A
+Number of Adherents (1971)--WESLEYAN CHURCH THE--Denomination Code 467
+
+
+162) WELS_C
+Number of Churches (1971)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+163) WELS_M
+Number of Members (1971)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+164) WELS_A
+Number of Adherents (1971)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+

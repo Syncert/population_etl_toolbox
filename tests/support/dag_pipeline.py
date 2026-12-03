@@ -1170,6 +1170,22 @@ def stub_vehicle_registrations(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(vehicle_capture, "fetch_document", document)
 
 
+def stub_religion_census(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the test studies: 1952-1990 cut files, a held stand-in and a
+    made-up 2020 workbook pair (no 2000-2020 file is checked in)."""
+    from data_ingestion_toolbox.religion_census import capture as religion_capture
+    from data_ingestion_toolbox.religion_census.client import fetch_file
+    from tests.support.religion_census import FixtureClient, use_test_studies
+
+    use_test_studies(monkeypatch)
+
+    def one_file(*args: Any, **kwargs: Any):  # noqa: ANN202
+        kwargs["client"] = FixtureClient()
+        return fetch_file(*args, **kwargs)
+
+    monkeypatch.setattr(religion_capture, "fetch_file", one_file)
+
+
 def stub_cdc_covid_cases(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve the two fixture state-months, their index and the view document."""
     from data_ingestion_toolbox.cdc_covid_cases import capture as covid_capture
@@ -2183,6 +2199,7 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("cdc_covid_cases", stub_cdc_covid_cases),
         ("cdc_ilinet", stub_cdc_ilinet),
         ("vehicle_registrations", stub_vehicle_registrations),
+        ("religion_census", stub_religion_census),
         ("census_govfin", stub_census_govfin),
         ("census_bps", stub_census_building_permits),
         ("bls_qcew", stub_bls_qcew),

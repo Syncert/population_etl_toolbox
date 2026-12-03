@@ -729,6 +729,57 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         catalog_source_code="VEHICLE_REGISTRATIONS",
     ),
     WarehouseSource(
+        code="RELIGION_CENSUS",
+        name="Religious congregations and membership studies",
+        publisher=(
+            "Association of Statisticians of American Religious Bodies; files "
+            "1952-2010 from the Association of Religion Data Archives"
+        ),
+        topic="People and population",
+        module="religion_census",
+        dag="religion_census_ingest",
+        cadence="Operator-triggered (a study once a decade)",
+        release="A study once a decade: 1952, 1971, 1980, 1990, 2000, 2010, 2020",
+        grains={"nation": "n", "state": "n", "county": "n"},
+        years=[
+            (1952, 1952),
+            (1971, 1971),
+            (1980, 1980),
+            (1990, 1990),
+            (2000, 2000),
+            (2010, 2010),
+            (2020, 2020),
+        ],
+        years_note=(
+            "1952-1990 served; 2000, 2010 and 2020 loaded but not served until "
+            "ASARB grants permission to repost them"
+        ),
+        datasets=[
+            "ARDA Stata files and codebooks, Churches and Church Membership 1952-1990 and RCMS 2000-2010 (OSF)",
+            "U.S. Religion Census 2020 summary and group detail workbooks (ASARB)",
+        ],
+        measures=(
+            "Per county and state (and the nation in 2020), for every reporting "
+            "religious body and the study's families: congregations, members, "
+            "adherents, adherents per 1,000 population and as shares, as each study "
+            "published them; only the groups that took part in each study, with "
+            "that study's participation note."
+        ),
+        raw=[],
+        control=["control.religion_census_release", "control.religion_census_file"],
+        silver=[
+            "silver_religion_census.figure",
+            "silver_religion_census.area",
+            "silver_religion_census.study_group",
+        ],
+        gold=[
+            "gold_religion_census.observation_revision",
+            "gold_religion_census.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="RELIGION_CENSUS",
+    ),
+    WarehouseSource(
         code="CENSUS_GOVFIN",
         name="State and local government finances",
         publisher="U.S. Census Bureau",
