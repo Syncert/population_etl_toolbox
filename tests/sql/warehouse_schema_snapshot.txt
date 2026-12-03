@@ -14582,7 +14582,7 @@ v gold_religion_census.observation_latest
     column run_id uuid
     column release_id uuid
     column published_at timestamp with time zone
-    body SELECT DISTINCT ON (study_key, geo_type, source_area, group_key, measure_id) measure_id,
+    body SELECT measure_id,
     body     metric_key,
     body     metric_family,
     body     metric_scope,
@@ -14620,7 +14620,10 @@ v gold_religion_census.observation_latest
     body     release_id,
     body     published_at
     body    FROM gold_religion_census.observation_revision revision
-    body   ORDER BY study_key, geo_type, source_area, group_key, measure_id, published_at DESC, release_id DESC;
+    body   WHERE NOT (EXISTS ( SELECT 1
+    body            FROM silver_religion_census.figure newer
+    body              JOIN control.religion_census_release newer_release ON newer_release.release_id = newer.release_id
+    body           WHERE newer.study_key = revision.study_key AND newer.geo_level = revision.geo_type AND newer.source_area = revision.source_area AND newer.group_key = revision.group_key AND newer.measure_id = revision.measure_id AND newer_release.status = 'published'::text AND ((ROW(newer_release.published_at, newer_release.release_id) > ROW(revision.published_at, revision.release_id)))));
 
 v gold_religion_census.observation_revision
     column measure_id text
