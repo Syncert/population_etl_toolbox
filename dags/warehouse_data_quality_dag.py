@@ -126,22 +126,60 @@ def _log_assessment_report(connection: Any, record: Any, cadence: str) -> None:
         )
 
 
+def _live_dag_run_starts(own_dag_id: str) -> list[datetime] | None:
+    """When each other DAG run still running began; ``None`` if unknown.
+
+    A capture run is started by a task inside some DAG run, so a run whose
+    every possible owner has ended was left behind by a stopped process.
+    """
+    try:
+        from airflow.models import DagRun
+        from airflow.utils.session import create_session
+        from airflow.utils.state import DagRunState
+
+        with create_session() as session:
+            rows = (
+                session.query(DagRun.start_date)
+                .filter(DagRun.state == DagRunState.RUNNING)
+                .filter(DagRun.dag_id != own_dag_id)
+                .all()
+            )
+    except Exception:  # noqa: BLE001 - without Airflow only the timeout applies
+        logging.getLogger("airflow.task").warning(
+            "Could not read running DAG runs; only the idle timeout applies",
+            exc_info=True,
+        )
+        return None
+    # A running DAG run without a start date may own anything: treat it as
+    # having started at the beginning of time.
+    floor = datetime.min.replace(tzinfo=timezone.utc)
+    return [row[0] or floor for row in rows]
+
+
 def _finalize_aborted_runs(**context: Any) -> dict[str, Any]:
     """Bring aborted runs' control rows to a terminal state before assessment.
 
     A run that stopped without finishing leaves requests and slice-ledger rows
     that the completeness rules cannot distinguish from work the warehouse
     still owes, so a re-driven backfill can publish the full registered window
-    and the sweep still reports red. Runs still in flight are never touched.
+    and the sweep still reports red. A run left ``running`` by a stopped
+    process (no DAG run that could own it is alive, or idle past the timeout)
+    is first marked abandoned; runs still in flight are never touched.
     """
     from data_ingestion_toolbox.quality.finalization import finalize_aborted_runs
 
     logger = logging.getLogger("airflow.task")
     conf = dict(context["dag_run"].conf or {})
+    live_starts = _live_dag_run_starts(context["dag_run"].dag_id)
     hook = _get_postgres_hook()
     connection = hook.get_conn()
     try:
-        report = finalize_aborted_runs(connection, source_code=conf.get("source_code"))
+        report = finalize_aborted_runs(
+            connection,
+            source_code=conf.get("source_code"),
+            abandon_stale=True,
+            live_dag_run_starts=live_starts,
+        )
         connection.commit()
     except BaseException:
         connection.rollback()
