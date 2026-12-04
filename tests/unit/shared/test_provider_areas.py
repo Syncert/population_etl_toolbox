@@ -119,3 +119,100 @@ def test_bea_portions_ignore_the_price_deflator_file_beside_the_parities() -> No
         "Delaware (Metropolitan Portion)",
         "Delaware (Nonmetropolitan Portion)",
     ]
+
+
+class _Control:
+    """Records the capture control transitions a sync makes."""
+
+    def __init__(self, *_args, **_kwargs) -> None:
+        self.runs: list[tuple[str, object]] = []
+        self.requests: list[str] = []
+
+    def start_run(self, **_kwargs):
+        return "run-1"
+
+    def start_request(self, **_kwargs):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(request_id="request-1")
+
+    def finish_request(self, _request_id, *, status, error=None):
+        self.requests.append(status)
+
+    def finish_run(self, _run_id, *, status, error=None):
+        self.runs.append((status, error))
+
+
+def _refusing_sync(monkeypatch, status_code: int, stored: int):
+    import httpx
+
+    from data_ingestion_toolbox.silver_ref import provider_areas
+
+    controls: list[_Control] = []
+
+    def control_factory(*args, **kwargs):
+        controls.append(_Control())
+        return controls[-1]
+
+    def refuse(_client, url, **_kwargs):
+        request = httpx.Request("GET", url)
+        response = httpx.Response(status_code, request=request)
+        raise httpx.HTTPStatusError("refused", request=request, response=response)
+
+    class _Hook:
+        def get_conn(self):  # pragma: no cover - never reached
+            raise AssertionError("no database in this test")
+
+    monkeypatch.setattr(provider_areas, "CaptureControl", control_factory)
+    monkeypatch.setattr(provider_areas.geography_pipeline, "_get_hook", _Hook)
+    monkeypatch.setattr(
+        provider_areas.geography_pipeline, "_download_with_retry", refuse
+    )
+    monkeypatch.setattr(
+        provider_areas, "stored_provider_area_count", lambda *_args: stored
+    )
+    return provider_areas, controls
+
+
+def test_a_refused_bls_area_list_keeps_the_stored_areas(monkeypatch, caplog) -> None:
+    """Covers: ETL-076 — download.bls.gov's 403 keeps October's list, with a WARN."""
+    provider_areas, controls = _refusing_sync(monkeypatch, 403, stored=23)
+    with caplog.at_level("WARNING"):
+        result = provider_areas.sync_provider_areas("bls_cpi")
+    assert result == {"provider_areas": 0, "kept_stored": 23}
+    [control] = controls
+    assert control.requests == ["failed"]
+    [(status, error)] = control.runs
+    assert status == "failed" and "kept the 23 areas" in str(error)
+    assert any(
+        record.levelname == "WARNING" and "kept the 23 areas" in record.message
+        for record in caplog.records
+    )
+
+
+def test_a_refused_bls_area_list_with_nothing_stored_fails(monkeypatch) -> None:
+    """Covers: ETL-076 — a first load has nothing to fall back on."""
+    import httpx
+
+    provider_areas, _controls = _refusing_sync(monkeypatch, 403, stored=0)
+    with pytest.raises(httpx.HTTPStatusError):
+        provider_areas.sync_provider_areas("bls_cpi")
+
+
+def test_a_missing_bls_area_list_is_not_a_refusal(monkeypatch) -> None:
+    """Covers: ETL-076 — a 404 means the list moved: it fails, never kept."""
+    import httpx
+
+    provider_areas, _controls = _refusing_sync(monkeypatch, 404, stored=23)
+    with pytest.raises(httpx.HTTPStatusError):
+        provider_areas.sync_provider_areas("bls_cpi")
+
+
+def test_only_the_bls_list_keeps_its_stored_areas_when_refused() -> None:
+    """Covers: ETL-076 — other providers' lists still fail loudly."""
+    keeps = {
+        name
+        for name, area_list in PROVIDER_AREA_LISTS.items()
+        if area_list.keep_stored_when_refused
+    }
+    assert keeps == {"bls_cpi"}

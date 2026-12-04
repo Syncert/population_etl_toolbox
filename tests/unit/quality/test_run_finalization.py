@@ -9,6 +9,7 @@ statements and the decision boundaries without a warehouse.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -21,7 +22,11 @@ from data_ingestion_toolbox.capture import (
     finalize_run_requests,
 )
 from data_ingestion_toolbox.quality.finalization import (
+    DEAD_OWNER_GRACE,
     LEDGER_FINALIZERS,
+    STALE_RUN_TIMEOUT,
+    abandon_stale_runs,
+    abandonment_reason,
     FinalizationReport,
     finalize_aborted_runs,
 )
@@ -204,3 +209,94 @@ def test_the_nass_finalizer_is_a_no_op_without_aborted_runs() -> None:
     cursor = RecordingCursor(rowcounts=[3])
     assert LEDGER_FINALIZERS["control.usda_nass_slice"](cursor, []) == 0
     assert cursor.statements == []
+
+
+# ---------------------------------------------------------------------------
+# Abandoned runs: left ``running`` by a process that no longer exists.
+# ---------------------------------------------------------------------------
+
+_T0 = datetime(2026, 12, 3, 18, 0, tzinfo=timezone.utc)
+
+
+def test_a_run_with_a_live_possible_owner_is_left_alone() -> None:
+    """Covers: DQ-002 — a DAG run that began before the capture run may own it."""
+    assert (
+        abandonment_reason(
+            run_started_at=_T0,
+            idle=timedelta(hours=30),
+            live_dag_run_starts=[_T0 - timedelta(minutes=1)],
+        )
+        is None
+    )
+
+
+def test_a_run_no_live_dag_run_could_own_is_abandoned_after_the_grace() -> None:
+    """Covers: DQ-002 — every possible owner ended: abandoned once idle past grace."""
+    later = [_T0 + timedelta(hours=1)]
+    assert (
+        abandonment_reason(
+            run_started_at=_T0,
+            idle=DEAD_OWNER_GRACE - timedelta(seconds=1),
+            live_dag_run_starts=later,
+        )
+        is None
+    )
+    reason = abandonment_reason(
+        run_started_at=_T0, idle=DEAD_OWNER_GRACE, live_dag_run_starts=later
+    )
+    assert reason and reason.startswith("abandoned:")
+
+
+def test_without_airflow_only_the_timeout_abandons() -> None:
+    """Covers: DQ-002 — unknown liveness waits for the idle timeout."""
+    assert (
+        abandonment_reason(
+            run_started_at=_T0,
+            idle=STALE_RUN_TIMEOUT - timedelta(seconds=1),
+            live_dag_run_starts=None,
+        )
+        is None
+    )
+    assert abandonment_reason(
+        run_started_at=_T0, idle=STALE_RUN_TIMEOUT, live_dag_run_starts=None
+    )
+    # The timeout outlasts the BLS quota pause, the longest quiet live wait.
+    assert STALE_RUN_TIMEOUT > timedelta(hours=24, minutes=15)
+
+
+def test_abandoning_marks_the_run_cancelled_only_if_unchanged() -> None:
+    """Covers: DQ-002 — the write guards on the status and updated_at read."""
+    run_id = uuid4()
+    updated = _T0
+    observed = _T0 + timedelta(hours=3)
+    cursor = RecordingCursor(
+        rowcounts=[0, 1],
+        rows=[[(run_id, "BEA", _T0, _T0, updated, updated, observed)]],
+    )
+    abandoned = abandon_stale_runs(cursor, live_dag_run_starts=[])
+    assert [run.run_id for run in abandoned] == [run_id]
+    assert abandoned[0].source_code == "BEA"
+    statement, parameters = cursor.statements[1]
+    assert "SET status = 'cancelled'" in statement
+    assert "AND updated_at = %s" in statement
+    assert parameters[1:] == (str(run_id), "BEA", ["planned", "running"], updated)
+
+
+def test_a_run_that_moved_on_meanwhile_is_not_reported() -> None:
+    """Covers: DQ-002 — a guarded write that matched nothing changes nothing."""
+    run_id = uuid4()
+    cursor = RecordingCursor(
+        rowcounts=[0, 0],
+        rows=[[(run_id, "BEA", _T0, _T0, _T0, _T0, _T0 + timedelta(hours=3))]],
+    )
+    assert abandon_stale_runs(cursor, live_dag_run_starts=[]) == ()
+
+
+def test_the_sweep_abandons_only_when_asked() -> None:
+    """Covers: DQ-002 — the default sweep reads no unfinished runs."""
+    cursor = RecordingCursor()
+    finalize_aborted_runs(RecordingConnection(cursor))
+    assert not any(
+        "status = ANY(%s)" in s and "GROUP BY run.run_id" in s
+        for s, _ in cursor.statements
+    )

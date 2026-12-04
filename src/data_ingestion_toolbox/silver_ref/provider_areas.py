@@ -18,6 +18,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import re
 import zipfile
 from collections.abc import Callable, Mapping
@@ -41,7 +42,14 @@ from data_ingestion_toolbox.silver_ref.geography_pipeline import (
     GeographyRepository,
 )
 
+logger = logging.getLogger(__name__)
+
 PARSER_VERSION = "provider-area-list-v1"
+
+#: Answers that mean "not now" from a provider's file server, not "no such
+#: list": download.bls.gov's edge refuses the scheduler (403) for stretches
+#: while api.bls.gov keeps answering.
+REFUSED_FOR_NOW = frozenset({403, 429, 500, 502, 503, 504})
 
 #: A current BLS CPI metropolitan area: `S`, a two-digit region/division
 #: pair, and a letter (`S12A` New York). The `A`-prefixed codes are areas
@@ -82,6 +90,10 @@ class ProviderAreaList:
     #: provider's credential is loaded by that provider's own DAG instead, so
     #: the shared reference never depends on a source's key.
     loaded_by_reference: bool = True
+    #: Whether a refusal keeps the areas an earlier run stored instead of
+    #: failing the load. The list changes rarely (BLS redraws CPI metros once
+    #: a decade), so the stored one stays true until the provider answers.
+    keep_stored_when_refused: bool = False
 
 
 def parse_bls_cpi_areas(payload: bytes) -> list[ProviderArea]:
@@ -191,6 +203,7 @@ PROVIDER_AREA_LISTS: dict[str, ProviderAreaList] = {
         urls=("https://download.bls.gov/pub/time.series/cu/cu.area",),
         headers=BLS_HEADERS,
         parse=parse_bls_cpi_areas,
+        keep_stored_when_refused=True,
     ),
     # The portions BEA publishes price parities for (grocery-and-gasoline-prices).
     "bea": ProviderAreaList(
@@ -242,6 +255,40 @@ def provider_area_records(
     return records
 
 
+def refused_for_now(error: BaseException) -> bool:
+    """Whether a fetch failed because the provider refused it for now."""
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code in REFUSED_FOR_NOW
+    return isinstance(error, httpx.RequestError)
+
+
+def stored_provider_area_count(factory: Callable[[], object], provider: str) -> int:
+    """How many of the provider's areas the reference already holds."""
+    connection = factory()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT COUNT(*) FROM silver_ref.dim_geo_entity"
+                " WHERE geo_type = 'provider_area' AND area_code LIKE %s",
+                (f"{provider}:%",),
+            )
+            row = cursor.fetchone()
+            return int(row[0]) if row else 0
+    finally:
+        connection.close()
+
+
+class KeptStoredAreas(Exception):
+    """The provider refused its list for now; the stored areas stand."""
+
+    def __init__(self, provider: str, stored: int, error: BaseException) -> None:
+        super().__init__(
+            f"{provider} area list refused for now ({error}); "
+            f"kept the {stored} areas already stored"
+        )
+        self.stored = stored
+
+
 def sync_provider_areas(provider: str) -> dict[str, int]:
     """Capture one provider's area list(s) and load their areas."""
     area_list = PROVIDER_AREA_LISTS[provider]
@@ -288,6 +335,10 @@ def sync_provider_areas(provider: str) -> dict[str, int]:
                     control.finish_request(
                         request.request_id, status="failed", error=exc
                     )
+                    if area_list.keep_stored_when_refused and refused_for_now(exc):
+                        stored = stored_provider_area_count(factory, provider)
+                        if stored > 0:
+                            raise KeptStoredAreas(provider, stored, exc) from exc
                     raise
                 capture_id = uuid4()
                 persist_response_capture(
@@ -331,6 +382,12 @@ def sync_provider_areas(provider: str) -> dict[str, int]:
         )
         control.finish_run(run_id, status="success")
         return {"provider_areas": loaded}
+    except KeptStoredAreas as kept:
+        # The run fetched nothing, so it is recorded as failed with the
+        # reason; the load itself goes on with the areas already stored.
+        control.finish_run(run_id, status="failed", error=kept)
+        logger.warning("%s", kept)
+        return {"provider_areas": 0, "kept_stored": kept.stored}
     except BaseException as exc:
         control.finish_run(run_id, status="failed", error=exc)
         raise
