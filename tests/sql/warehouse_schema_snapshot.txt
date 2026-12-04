@@ -15997,6 +15997,19 @@ r raw_bls.bls_datasets
     constraint bls_datasets_pkey PRIMARY KEY (program, year)
     index bls_datasets_pkey CREATE UNIQUE INDEX bls_datasets_pkey ON raw_bls.bls_datasets USING btree (program, year)
 
+r raw_bls.bls_list_refresh
+    column list_name text NOT NULL
+    column refreshed_via text
+    column last_refreshed_at timestamp with time zone
+    column refused_since timestamp with time zone
+    column last_refusal text
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint bls_list_refresh_check CHECK (((last_refreshed_at IS NOT NULL) OR (refused_since IS NOT NULL)))
+    constraint bls_list_refresh_list_name_check CHECK ((list_name ~ '^[a-z]{2}\.(series|area)$'::text))
+    constraint bls_list_refresh_pkey PRIMARY KEY (list_name)
+    constraint bls_list_refresh_refreshed_via_check CHECK ((refreshed_via = ANY (ARRAY['download'::text, 'api_catalog'::text, 'manual'::text])))
+    index bls_list_refresh_pkey CREATE UNIQUE INDEX bls_list_refresh_pkey ON raw_bls.bls_list_refresh USING btree (list_name)
+
 r raw_bls.bls_series
     column program text NOT NULL
     column series_id text NOT NULL

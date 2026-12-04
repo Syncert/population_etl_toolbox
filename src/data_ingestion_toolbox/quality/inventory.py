@@ -1080,6 +1080,16 @@ _BLS_OBJECTS: tuple[WarehouseObject, ...] = (
         empty_behavior="empty only before the first metadata sync",
     ),
     _obj(
+        "raw_bls.bls_list_refresh",
+        "raw",
+        "BLS",
+        grain="list_name (one row per BLS series or area list)",
+        lineage="raw_bls.bls_series, silver_ref.dim_geo_entity",
+        scope_method="every BLS list a loader refreshed or was refused (ADR-0015)",
+        cadence="per metadata sync and per reference load",
+        empty_behavior="empty only before the first list sync after ADR-0015",
+    ),
+    _obj(
         "silver_bls.observation_revision",
         "silver",
         "BLS",
@@ -7067,6 +7077,19 @@ ALL_RULES: tuple[QualityRule, ...] = (
         automation="automated",
         automation_note=(
             "`quality.sources.bls_bimonthly_cadence` reads the monthly CPI series of every BLS metro other than New York, Chicago and Los Angeles (which BLS publishes monthly) and reports each pair of consecutive months that both hold a value (grocery-and-gasoline-prices). Average prices are not checked: BLS states no every-other-month cadence for them."
+        ),
+    ),
+    _rule(
+        "DQ-BLS-010",
+        "WARN",
+        "freshness",
+        "A stored BLS series or area list has refreshed within six months: "
+        "a list kept through download.bls.gov's refusals is dated, not wrong, "
+        "until it ages past the point ADR-0015 says to revisit.",
+        ("raw_bls.bls_list_refresh",),
+        automation="automated",
+        automation_note=(
+            "`quality.sources.bls_list_freshness` reads `raw_bls.bls_list_refresh`, which each BLS list loader writes in the transaction that stores the list (`bls/list_refresh.py`), and warns on every list whose last refresh -- or, for a list refused since before any refresh was recorded, the start of the refusal -- is more than six months old. The evidence names the list, how it last refreshed (`download`, `api_catalog` or `manual`) and the latest refusal. A list the owner downloaded by hand into `manual_downloads/bls/` is dated by the file's modified time, so a warning means: download that list again (ADR-0015). One row per list, so the read is trivially small and needs no speed gate."
         ),
     ),
     _rule(

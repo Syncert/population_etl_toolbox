@@ -483,3 +483,10 @@ build/
 
 # Default backup mount when BACKUP_HOST_DIR is unset (docker-compose.yml).
 infra/docker/backups-not-configured/
+
+# BLS lists the owner downloads by hand while download.bls.gov refuses the
+# scheduler (ADR-0015). The files are data, never committed; the folder's
+# README is.
+manual_downloads/**
+!manual_downloads/bls/
+!manual_downloads/bls/README.md
