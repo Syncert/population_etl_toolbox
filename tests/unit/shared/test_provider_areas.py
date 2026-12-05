@@ -306,3 +306,137 @@ def test_a_refused_bls_area_list_loads_a_newer_manual_download(
     assert capture.request_parameters["manual_download"] == "cu.area"
     assert capture.retrieved_at == saved
     assert executed == [("cu.area", "manual", saved)]
+
+
+class _Db:
+    """A connection that records statements, answers one row, or fails."""
+
+    def __init__(self, *, row=None, fail: bool = False) -> None:
+        self.row, self.fail = row, fail
+        self.statements: list[tuple] = []
+        self.commits = self.rollbacks = 0
+        self.closed = False
+
+    def cursor(self):
+        db = self
+
+        class _Cursor:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc) -> None:
+                return None
+
+            def execute(self, sql, params=()) -> None:
+                if db.fail:
+                    raise RuntimeError("database refused")
+                db.statements.append((sql, params))
+
+            def fetchone(self):
+                return db.row
+
+        return _Cursor()
+
+    def commit(self) -> None:
+        self.commits += 1
+
+    def rollback(self) -> None:
+        self.rollbacks += 1
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_the_area_list_helpers_use_and_close_their_own_connections(
+    monkeypatch, tmp_path
+) -> None:
+    """Covers: ETL-140 — the stored count, the refusal record and the manual lookup."""
+    from data_ingestion_toolbox.silver_ref import provider_areas
+
+    db = _Db(row=(23,))
+    assert provider_areas.stored_provider_area_count(lambda: db, "bls_cpi") == 23
+    assert db.statements[0][1] == ("bls_cpi:%",) and db.closed
+
+    db = _Db()
+    provider_areas._record_refused(lambda: db, "cu.area", RuntimeError("403"))
+    assert db.statements[0][1][0] == "cu.area" and db.commits == 1 and db.closed
+    broken = _Db(fail=True)
+    with pytest.raises(RuntimeError, match="database refused"):
+        provider_areas._record_refused(lambda: broken, "cu.area", RuntimeError("403"))
+    assert broken.rollbacks == 1 and broken.closed
+
+    monkeypatch.setenv("BLS_MANUAL_LIST_DIR", str(tmp_path))
+    (tmp_path / "cu.area").write_bytes(FIXTURE.read_bytes())
+    db = _Db(row=None)
+    found = provider_areas._newer_manual_list(lambda: db, "cu.area")
+    assert found is not None and found.list_name == "cu.area" and db.closed
+
+
+def test_a_failed_area_load_rolls_back_the_refresh_record(monkeypatch) -> None:
+    """Covers: ETL-140 — a list is never marked fresh unless its areas were stored."""
+    import httpx
+
+    from data_ingestion_toolbox.silver_ref import provider_areas
+
+    controls: list = []
+
+    class _Control:
+        def __init__(self, *_a, **_k) -> None:
+            self.runs: list = []
+            controls.append(self)
+
+        def start_run(self, **_k):
+            return "run-1"
+
+        def start_request(self, **_k):
+            from types import SimpleNamespace
+
+            return SimpleNamespace(request_id="request-1")
+
+        def finish_request(self, *_a, **_k) -> None:
+            return None
+
+        def finish_run(self, _run, *, status, error=None) -> None:
+            self.runs.append(status)
+
+    def download(_client, url, **_k):
+        return httpx.Response(
+            200,
+            content=FIXTURE.read_bytes(),
+            headers={"content-type": "text/plain"},
+            request=httpx.Request("GET", url),
+        )
+
+    db = _Db()
+
+    class _Hook:
+        def get_conn(self):
+            return db
+
+    class _Repository:
+        def __init__(self, _factory) -> None:
+            pass
+
+        def load_attributes(self, *_a, **_k):
+            raise RuntimeError("load failed")
+
+    captures: dict = {}
+    monkeypatch.setattr(provider_areas, "CaptureControl", _Control)
+    monkeypatch.setattr(provider_areas.geography_pipeline, "_get_hook", _Hook)
+    monkeypatch.setattr(
+        provider_areas.geography_pipeline, "_download_with_retry", download
+    )
+    monkeypatch.setattr(
+        provider_areas,
+        "persist_response_capture",
+        lambda _f, capture: captures.__setitem__(capture.capture_id, capture.payload),
+    )
+    monkeypatch.setattr(
+        provider_areas, "load_captured_payload", lambda _f, cid: captures[cid]
+    )
+    monkeypatch.setattr(provider_areas, "GeographyRepository", _Repository)
+    with pytest.raises(RuntimeError, match="load failed"):
+        provider_areas.sync_provider_areas("bls_cpi")
+    assert db.rollbacks == 1 and db.commits == 0 and db.closed
+    assert not any("bls_list_refresh" in sql for sql, _ in db.statements)
+    assert controls[0].runs == ["failed"]
