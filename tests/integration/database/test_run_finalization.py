@@ -12,7 +12,7 @@ control rows, and that finalization runs before an assessment reads them.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -445,5 +445,104 @@ def test_an_aborted_nass_run_retires_only_its_preflighted_slices(
             assert not _nass_ledger_evidence(cursor, run_id), (
                 "the finalized slice must no longer be reported as missing work"
             )
+    finally:
+        database_connection.close()
+
+
+def _backdate(postgres_connection_factory, run_id, hours: int) -> None:
+    """Make a run and its requests look idle, as a killed stack leaves them."""
+    database_connection = postgres_connection_factory()
+    try:
+        with database_connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE control.ingestion_run SET started_at = started_at - %s::INTERVAL,"
+                " created_at = created_at - %s::INTERVAL,"
+                " updated_at = updated_at - %s::INTERVAL WHERE run_id = %s",
+                (f"{hours} hours",) * 3 + (str(run_id),),
+            )
+            cursor.execute(
+                "UPDATE control.ingestion_request SET started_at = started_at - %s::INTERVAL,"
+                " created_at = created_at - %s::INTERVAL,"
+                " updated_at = updated_at - %s::INTERVAL WHERE run_id = %s",
+                (f"{hours} hours",) * 3 + (str(run_id),),
+            )
+        database_connection.commit()
+    finally:
+        database_connection.close()
+
+
+def test_a_run_whose_owner_is_gone_is_abandoned_and_finalized(
+    aborted_run, postgres_connection_factory
+) -> None:
+    """Covers: DQ-002 — a run left ``running`` by a stopped stack is abandoned.
+
+    The live case (2026-12-03): the stack was stopped mid BEA load and its run
+    stayed ``running`` with nothing left to finish it. With no DAG run alive
+    that could own it and three idle hours, the sweep marks it ``cancelled``
+    and finalizes its requests; captured bytes stay captured.
+    """
+    run_id, with_bytes, without_bytes, _control = aborted_run
+    _backdate(postgres_connection_factory, run_id, hours=3)
+
+    database_connection = postgres_connection_factory()
+    try:
+        report = finalize_aborted_runs(
+            database_connection,
+            source_code=SOURCE_CODE,
+            abandon_stale=True,
+            live_dag_run_starts=[],
+        )
+        database_connection.commit()
+        assert [str(run.run_id) for run in report.abandoned] == [str(run_id)]
+        with database_connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT status, error_summary, finished_at IS NOT NULL"
+                " FROM control.ingestion_run WHERE run_id = %s",
+                (str(run_id),),
+            )
+            status, summary, finished = cursor.fetchone()
+            assert status == "cancelled" and finished
+            assert summary.startswith("abandoned:")
+            cursor.execute(
+                "SELECT request_id, status FROM control.ingestion_request"
+                " WHERE run_id = %s",
+                (str(run_id),),
+            )
+            by_id = {str(row[0]): row[1] for row in cursor.fetchall()}
+            assert by_id[str(with_bytes.request_id)] == "captured"
+            assert by_id[str(without_bytes.request_id)] == "failed"
+    finally:
+        database_connection.close()
+
+
+def test_an_idle_run_with_a_live_owner_is_left_running(
+    aborted_run, postgres_connection_factory
+) -> None:
+    """Covers: DQ-002 — a quiet run inside a live DAG run is never abandoned."""
+    run_id, _with_bytes, _without_bytes, _control = aborted_run
+    _backdate(postgres_connection_factory, run_id, hours=3)
+
+    database_connection = postgres_connection_factory()
+    try:
+        with database_connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT started_at FROM control.ingestion_run WHERE run_id = %s",
+                (str(run_id),),
+            )
+            (started_at,) = cursor.fetchone()
+        report = finalize_aborted_runs(
+            database_connection,
+            source_code=SOURCE_CODE,
+            abandon_stale=True,
+            live_dag_run_starts=[started_at - timedelta(minutes=1)],
+        )
+        database_connection.commit()
+        assert report.changed == 0
+        with database_connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT status FROM control.ingestion_run WHERE run_id = %s",
+                (str(run_id),),
+            )
+            assert cursor.fetchone()[0] == "running"
     finally:
         database_connection.close()
