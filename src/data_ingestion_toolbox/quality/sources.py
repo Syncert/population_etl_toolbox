@@ -31,6 +31,10 @@ from data_ingestion_toolbox.census_pep.silver_pep.replay import (
 )
 from data_ingestion_toolbox.usda_nass.silver_nass.values import SYMBOL_STATUS
 
+from data_ingestion_toolbox.bls.list_refresh import (
+    STALE_AFTER as BLS_LIST_STALE_AFTER,
+)
+
 from .reconciliation import EVIDENCE_LIMIT, _offenders
 from .runner import (
     PartialRuleResult,
@@ -1517,6 +1521,37 @@ def bls_bimonthly_cadence(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOut
     return [
         RuleOutcome(
             "silver_bls.fact_labor_statistics",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def bls_list_freshness(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome]:
+    """DQ-BLS-010 — no stored BLS list goes six months without a refresh (ADR-0015)."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM raw_bls.bls_list_refresh")
+    if total == 0:
+        return [RuleOutcome("raw_bls.bls_list_refresh", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT list_name,
+               COALESCE(refreshed_via, 'never') AS refreshed_via,
+               COALESCE(last_refreshed_at, refused_since) AS fresh_as_of,
+               last_refusal
+          FROM raw_bls.bls_list_refresh
+         WHERE COALESCE(last_refreshed_at, refused_since)
+               < NOW() - %s::INTERVAL
+        """,
+        order_by="1",
+        params=(BLS_LIST_STALE_AFTER,),
+    )
+    return [
+        RuleOutcome(
+            "raw_bls.bls_list_refresh",
             "warn" if offenders else "pass",
             observed_count=offenders_total,
             expected_count=0,
@@ -5737,6 +5772,7 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-BLS-007": bls_contract_conformance,
     "DQ-BLS-008": bls_derived_annual_reconciliation,
     "DQ-BLS-009": bls_bimonthly_cadence,
+    "DQ-BLS-010": bls_list_freshness,
     "DQ-FRED-002": fred_slice_reconciliation,
     "DQ-FRED-003": fred_missing_marker_and_series_ownership,
     "DQ-FRED-004": fred_observation_dates_within_the_published_range,

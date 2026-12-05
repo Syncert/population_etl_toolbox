@@ -22,12 +22,19 @@ import logging
 import re
 import zipfile
 from collections.abc import Callable, Mapping
+from typing import Any
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
 import httpx
 
+from data_ingestion_toolbox.bls.list_refresh import (
+    ManualList,
+    newer_manual_list,
+    record_list_refreshed,
+    record_list_refused,
+)
 from data_ingestion_toolbox.capture import (
     CaptureControl,
     ResponseCapture,
@@ -94,6 +101,9 @@ class ProviderAreaList:
     #: failing the load. The list changes rarely (BLS redraws CPI metros once
     #: a decade), so the stored one stays true until the provider answers.
     keep_stored_when_refused: bool = False
+    #: The list's row in ``raw_bls.bls_list_refresh`` (ADR-0015), so
+    #: DQ-BLS-010 can warn when it goes six months without a refresh.
+    refresh_list_name: str | None = None
 
 
 def parse_bls_cpi_areas(payload: bytes) -> list[ProviderArea]:
@@ -204,6 +214,7 @@ PROVIDER_AREA_LISTS: dict[str, ProviderAreaList] = {
         headers=BLS_HEADERS,
         parse=parse_bls_cpi_areas,
         keep_stored_when_refused=True,
+        refresh_list_name="cu.area",
     ),
     # The portions BEA publishes price parities for (grocery-and-gasoline-prices).
     "bea": ProviderAreaList(
@@ -278,6 +289,30 @@ def stored_provider_area_count(factory: Callable[[], object], provider: str) -> 
         connection.close()
 
 
+def _newer_manual_list(factory: Callable[[], Any], list_name: str) -> ManualList | None:
+    connection = factory()
+    try:
+        with connection.cursor() as cursor:
+            return newer_manual_list(cursor, list_name)
+    finally:
+        connection.close()
+
+
+def _record_refused(
+    factory: Callable[[], Any], list_name: str, error: BaseException
+) -> None:
+    connection = factory()
+    try:
+        with connection.cursor() as cursor:
+            record_list_refused(cursor, list_name, error)
+        connection.commit()
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 class KeptStoredAreas(Exception):
     """The provider refused its list for now; the stored areas stand."""
 
@@ -305,6 +340,7 @@ def sync_provider_areas(provider: str) -> dict[str, int]:
     try:
         areas: dict[str, ProviderArea] = {}
         last_capture = None
+        refreshed: tuple[str, datetime | None] = ("download", None)
         with httpx.Client(
             follow_redirects=True, timeout=120, headers=dict(area_list.headers)
         ) as client:
@@ -335,11 +371,44 @@ def sync_provider_areas(provider: str) -> dict[str, int]:
                     control.finish_request(
                         request.request_id, status="failed", error=exc
                     )
-                    if area_list.keep_stored_when_refused and refused_for_now(exc):
+                    if not (
+                        area_list.keep_stored_when_refused and refused_for_now(exc)
+                    ):
+                        raise
+                    manual = (
+                        _newer_manual_list(factory, area_list.refresh_list_name)
+                        if area_list.refresh_list_name
+                        else None
+                    )
+                    if manual is None:
                         stored = stored_provider_area_count(factory, provider)
                         if stored > 0:
                             raise KeptStoredAreas(provider, stored, exc) from exc
-                    raise
+                        raise
+                    # The owner's hand download of the same file (ADR-0015):
+                    # captured as its own request, dated by the file.
+                    logger.warning(
+                        "%s refused (%s); loading the manual download %s saved %s",
+                        url,
+                        exc,
+                        manual.path,
+                        manual.modified_at.isoformat(),
+                    )
+                    parameters = {
+                        **parameters,
+                        "manual_download": manual.list_name,
+                        "file_modified": manual.modified_at.isoformat(),
+                    }
+                    request = control.start_request(
+                        run_id=run_id, endpoint=url, parameters=parameters
+                    )
+                    status, headers, content = (
+                        200,
+                        {"content-type": "text/plain"},
+                        manual.read(),
+                    )
+                    retrieved_at = manual.modified_at
+                    refreshed = ("manual", manual.modified_at)
                 capture_id = uuid4()
                 persist_response_capture(
                     factory,
@@ -374,18 +443,38 @@ def sync_provider_areas(provider: str) -> dict[str, int]:
                     )
                     raise
                 last_capture = capture_id
-        loaded = GeographyRepository(factory).load_attributes(
-            provider_area_records(
-                provider, list(areas.values()), vintage=retrieved_at.year
-            ),
-            capture_id=last_capture,
-        )
+        connection = factory()
+        try:
+            loaded = GeographyRepository(factory).load_attributes(
+                provider_area_records(
+                    provider, list(areas.values()), vintage=retrieved_at.year
+                ),
+                capture_id=last_capture,
+                connection=connection,
+            )
+            if area_list.refresh_list_name:
+                # Recorded with the areas it describes, never without them.
+                with connection.cursor() as cursor:
+                    record_list_refreshed(
+                        cursor,
+                        area_list.refresh_list_name,
+                        via=refreshed[0],
+                        refreshed_at=refreshed[1],
+                    )
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
         control.finish_run(run_id, status="success")
         return {"provider_areas": loaded}
     except KeptStoredAreas as kept:
         # The run fetched nothing, so it is recorded as failed with the
         # reason; the load itself goes on with the areas already stored.
         control.finish_run(run_id, status="failed", error=kept)
+        if area_list.refresh_list_name:
+            _record_refused(factory, area_list.refresh_list_name, kept)
         logger.warning("%s", kept)
         return {"provider_areas": 0, "kept_stored": kept.stored}
     except BaseException as exc:

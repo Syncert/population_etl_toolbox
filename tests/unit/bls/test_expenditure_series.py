@@ -79,6 +79,7 @@ def test_an_annual_mean_covers_its_calendar_year() -> None:
 class _Cursor:
     def __init__(self) -> None:
         self.rows: list[tuple] = []
+        self.refreshed: list[tuple] = []
 
     def __enter__(self):
         return self
@@ -86,8 +87,12 @@ class _Cursor:
     def __exit__(self, *args) -> None:
         return None
 
-    def execute(self, _sql: str, params: tuple) -> None:
-        self.rows.append(params)
+    def execute(self, sql: str, params: tuple) -> None:
+        # ADR-0015: the list's refresh is recorded beside its series rows.
+        if "raw_bls.bls_list_refresh" in sql:
+            self.refreshed.append(params)
+        else:
+            self.rows.append(params)
 
 
 class _Connection:
@@ -206,6 +211,7 @@ def test_the_spending_series_are_read_from_the_api_catalog_not_the_whole_list(
     assert midwest[2] == MIDWEST_CATALOG["series_title"]
     assert midwest[4] == "FOODHOME"
     assert json.loads(midwest[7]) == MIDWEST_CATALOG
+    assert connection.cursor_.refreshed == [("cx.series", "api_catalog", None)]
 
 
 @pytest.mark.parametrize("answer", ["missing", "refused"])

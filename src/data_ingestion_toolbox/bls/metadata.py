@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 import psycopg2
@@ -13,6 +14,15 @@ from data_ingestion_toolbox.utility.db_connection import (
     warehouse_database,
 )
 from .config import CONFIG
+from .list_refresh import (
+    ManualList,
+    manual_list_dir,
+    newer_manual_list,
+    record_list_refreshed,
+    record_list_refused,
+)
+
+logger = logging.getLogger(__name__)
 
 
 # CONNECTION DETAILS #
@@ -87,9 +97,13 @@ def read_bls_tsv(url: str) -> pl.DataFrame:
         timeout=120,
     )
     r.raise_for_status()
+    return parse_bls_tsv(r.content)
+
+
+def parse_bls_tsv(content: bytes) -> pl.DataFrame:
     # Read all columns as strings to avoid type inference issues
     return pl.read_csv(
-        BytesIO(r.content),
+        BytesIO(content),
         separator="\t",
         has_header=True,
         infer_schema=False,  # Published identifiers must remain exact strings.
@@ -250,7 +264,19 @@ def process_area_data(df: pl.DataFrame) -> List[Dict]:
     return df.to_dicts()
 
 
-def sync_bls_series_metadata(program: str) -> int:
+def _manual_series_records(manual: ManualList) -> List[Dict]:
+    """A hand-downloaded series list, read exactly as the downloaded one is."""
+    df = parse_bls_tsv(manual.read())
+    df = df.rename({col: col.strip() for col in df.columns})
+    if "series_id" not in df.columns:
+        # A saved error or block page is not a series list.
+        raise ValueError(
+            f"{manual.path} is not a BLS series list: it has no series_id column"
+        )
+    return process_series_data(df, manual.list_name.split(".", 1)[0])
+
+
+def sync_bls_series_metadata(program: str, *, manual: ManualList | None = None) -> int:
     """
     Fetch and sync series metadata from BLS download.bls.gov to raw_bls.bls_series.
 
@@ -258,18 +284,32 @@ def sync_bls_series_metadata(program: str) -> int:
 
     This populates the series catalog that geography.py and ingest.py will reference
     when building LAUS series IDs or looking up series attributes.
+
+    ``manual`` is a list the owner downloaded by hand while download.bls.gov
+    refused the scheduler (ADR-0015); it is read and stored exactly as the
+    downloaded list would be, and recorded ``manual`` as of the file's time.
     """
     print(f"Syncing series metadata for program: {program}")
 
-    # A curated program's few series are read from the BLS API catalog, so
-    # its whole list is not downloaded; download.bls.gov stays the fallback.
-    api_records = (
-        _api_catalog_records(program) if program in CURATED_METADATA_PROGRAMS else None
-    )
-    if api_records is not None:
-        series_data, dataset_data = api_records, {}
+    api_records = None
+    if manual is not None:
+        series_data, dataset_data = _manual_series_records(manual), {}
+        via, refreshed_at = "manual", manual.modified_at
     else:
-        series_data, dataset_data = fetch_bls_metadata(program)
+        # A curated program's few series are read from the BLS API catalog,
+        # so its whole list is not downloaded; download.bls.gov stays the
+        # fallback.
+        api_records = (
+            _api_catalog_records(program)
+            if program in CURATED_METADATA_PROGRAMS
+            else None
+        )
+        if api_records is not None:
+            series_data, dataset_data = api_records, {}
+        else:
+            series_data, dataset_data = fetch_bls_metadata(program)
+        via = "api_catalog" if api_records is not None else "download"
+        refreshed_at = None
 
     if not series_data:
         raise RuntimeError(
@@ -374,6 +414,11 @@ def sync_bls_series_metadata(program: str) -> int:
                     f"BLS metadata for {program!r} contained no usable series IDs"
                 )
 
+            # Recorded in the transaction that stores the list (ADR-0015):
+            # LAUS's area and area-type files arrive with its series list.
+            record_list_refreshed(
+                cur, f"{program}.series", via=via, refreshed_at=refreshed_at
+            )
             conn.commit()
             print(f"Synced {count} series for program {program}")
 
@@ -420,6 +465,30 @@ def _refused_for_now(error: Exception) -> bool:
     return isinstance(error, (requests.ConnectionError, requests.Timeout))
 
 
+def _newer_manual_list(program: str) -> Optional[ManualList]:
+    """A hand-downloaded series list newer than the stored one, if dropped."""
+    conn = _get_pg_connection()
+    try:
+        with conn.cursor() as cur:
+            return newer_manual_list(cur, f"{program}.series")
+    finally:
+        conn.close()
+
+
+def _record_refused(program: str, error: Exception) -> None:
+    """Note the refusal so DQ-BLS-010 can see how long the list has aged."""
+    conn = _get_pg_connection()
+    try:
+        with conn.cursor() as cur:
+            record_list_refused(cur, f"{program}.series", error)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def sync_or_keep_bls_series_metadata(program: str) -> int:
     """
     Sync a program's series list, or keep the one already stored.
@@ -435,15 +504,36 @@ def sync_or_keep_bls_series_metadata(program: str) -> int:
     except Exception as error:
         if not _refused_for_now(error):
             raise
+        manual = _newer_manual_list(program)
+        if manual is not None:
+            count = sync_bls_series_metadata(program, manual=manual)
+            logger.warning(
+                "download.bls.gov refused the %r series list (%s); loaded the "
+                "manual download %s saved %s",
+                program,
+                error,
+                manual.path,
+                manual.modified_at.isoformat(),
+            )
+            return count
         stored = _stored_series_count(program)
         if stored <= 0:
             raise RuntimeError(
                 f"download.bls.gov refused the {program!r} series list ({error}) "
                 "and none is stored yet; retry the run later"
             ) from error
-        print(
-            f"download.bls.gov refused the {program!r} series list ({error}); "
-            f"keeping the {stored} series already stored"
+        _record_refused(program, error)
+        logger.warning(
+            "download.bls.gov refused the %r series list (%s); "
+            "keeping the %d series already stored. To refresh it by hand, "
+            "save %s%s/%s.series into %s",
+            program,
+            error,
+            stored,
+            BASE_URL,
+            program,
+            program,
+            manual_list_dir(),
         )
         return stored
 

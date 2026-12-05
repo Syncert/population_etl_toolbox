@@ -38,7 +38,14 @@ airflow = [
   "pypdf>=6.0,<7.0",
 ]
 api = [
-  "fastapi>=0.111,<1.0",
+  # Capped at the version the API lock pins (2026-12-04). FastAPI 0.142
+  # began depending on opentelemetry-api, and opentelemetry-api 1.46.0
+  # (released 2026-12-04) breaks FastAPI's built-in telemetry: every request
+  # through the test client raised `TypeError: get_logger() takes 1
+  # positional argument`. CI installs this range unpinned, so it stopped
+  # testing what the image ships. Lift the cap with the next lock refresh
+  # once a FastAPI/OpenTelemetry pair works together.
+  "fastapi>=0.111,<0.142",
   # The `crypto` extra, not bare PyJWT (ADR-0005). Verifying a provider's ID
   # token means RS256, and PyJWT implements the asymmetric algorithms only
   # when `cryptography` is installed -- without it `RS256` is simply absent
