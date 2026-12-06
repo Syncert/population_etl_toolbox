@@ -55,6 +55,10 @@ OPERATIONAL_SCRIPTS = {
     "measure_state_tile_wait.py",
     # Schedules backup_warehouse.py weekly on OFFICE_LAB (ENV-025).
     "register_backup_task.ps1",
+    # Export gold to Parquet for analysis off the warehouse, and rebuild the
+    # DuckDB catalog over those files (ADR-0016, ETL-141).
+    "analytics_export.py",
+    "analytics_catalog.py",
     # Runs an ACS backfill one year per `acs_ingest` run, newest first, and
     # records each year's duration and size (ETL-090).
     "run_acs_backfill.py",

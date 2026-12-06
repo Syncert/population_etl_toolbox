@@ -1,0 +1,409 @@
+"""Export gold relations to immutable Parquet files (ADR-0016).
+
+The export is a read. It writes nothing to the database: its ledger is the
+manifest on disk. Rows reach DuckDB as the text Postgres prints (`COPY ... TO
+STDOUT`), so a `numeric` is parsed into an exact decimal and never passes
+through floating point, and the same code is exercised by unit tests with a
+stand-in reader.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import shutil
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Protocol
+
+from data_ingestion_toolbox.analytics_export.manifest import (
+    DatasetState,
+    Manifest,
+    PartitionFile,
+    publish_manifest,
+    read_current_manifest,
+)
+from data_ingestion_toolbox.analytics_export.registry import Dataset
+
+LOGGER = logging.getLogger(__name__)
+
+EXPORT_ROOT_SETTING = "ANALYTICS_EXPORT_ROOT"
+DATA_DIRECTORY = "data"
+SCRATCH_DIRECTORY = "_scratch"
+NULL_PARTITION = "_none"
+
+#: DuckDB types whose exact sum is compared with Postgres after a write.
+_EXACT_PREFIXES = ("DECIMAL", "BIGINT", "INTEGER", "SMALLINT")
+
+Column = tuple[str, str]
+
+
+class AnalyticsExportError(RuntimeError):
+    """The export refused to publish: a path, a mismatch, or a held row."""
+
+
+class GoldReader(Protocol):
+    """What the export needs from gold. Implemented over Postgres and, in
+    unit tests, over a local stand-in."""
+
+    def begin(self) -> None: ...
+
+    def end(self) -> None: ...
+
+    def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
+        """(source watermark, publication time) of a source, or `None`."""
+
+    def columns(self, dataset: Dataset) -> list[Column]:
+        """Exported column names with their DuckDB types, in order."""
+
+    def partitions(self, dataset: Dataset) -> list[dict[str, Any]]: ...
+
+    def write_csv(
+        self,
+        dataset: Dataset,
+        columns: Sequence[Column],
+        keys: Mapping[str, Any],
+        path: Path,
+    ) -> None:
+        """One partition as Postgres CSV with a header: NULL unquoted and
+        empty, every other value as Postgres prints it."""
+
+    def figures(
+        self,
+        dataset: Dataset,
+        exact_columns: Sequence[str],
+        keys: Mapping[str, Any],
+    ) -> tuple[int, dict[str, Decimal | None]]:
+        """Row count and the exact sum of each named column, from gold."""
+
+
+@dataclass
+class DatasetOutcome:
+    key: str
+    status: str  # skipped | unchanged | changed
+    files_written: int = 0
+    bytes_written: int = 0
+    rows: int = 0
+
+
+@dataclass
+class ExportSummary:
+    snapshot_id: str | None
+    outcomes: list[DatasetOutcome] = field(default_factory=list)
+
+    @property
+    def files_written(self) -> int:
+        return sum(item.files_written for item in self.outcomes)
+
+
+def resolve_export_root(
+    variable_reader: Callable[[str], str] | None = None,
+    environment: Mapping[str, str] | None = None,
+) -> Path:
+    """Where this deployment keeps the files, or a refusal to guess.
+
+    No default, for the reason `capture_export.resolve_export_root` gives: a
+    default would be a path inside the container.
+    """
+    source = os.environ if environment is None else environment
+    configured = str(source.get(EXPORT_ROOT_SETTING, "")).strip()
+    if not configured and variable_reader is not None:
+        configured = str(variable_reader(EXPORT_ROOT_SETTING) or "").strip()
+    if not configured:
+        raise AnalyticsExportError(
+            f"{EXPORT_ROOT_SETTING} is not set. Point it at a writable folder "
+            "outside the database volume (ADR-0016 rule 8)."
+        )
+    return Path(configured)
+
+
+def export_datasets(
+    reader: GoldReader,
+    root: Path,
+    datasets: Sequence[Dataset],
+    *,
+    full: bool = False,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    memory_limit: str = "4GB",
+    threads: int = 4,
+) -> ExportSummary:
+    """Bring the files in line with gold, rewriting nothing that is unchanged.
+
+    The manifest is published after each dataset, so a run that stops keeps
+    what it finished and the next run resumes from there.
+    """
+    import duckdb
+
+    root.mkdir(parents=True, exist_ok=True)
+    scratch = root / SCRATCH_DIRECTORY / f"run-{os.getpid()}"
+    scratch.mkdir(parents=True, exist_ok=True)
+    engine = duckdb.connect()
+    engine.execute(f"SET memory_limit = '{memory_limit}'")
+    engine.execute(f"SET threads = {int(threads)}")
+    engine.execute(f"SET temp_directory = '{(scratch / 'duckdb').as_posix()}'")
+
+    current = read_current_manifest(root)
+    started = now()
+    snapshot_id = started.strftime("%Y%m%dT%H%M%SZ")
+    summary = ExportSummary(snapshot_id=None)
+    try:
+        for dataset in datasets:
+            prior = current.datasets.get(dataset.key) if current else None
+            reader.begin()
+            try:
+                state, outcome = _export_dataset(
+                    engine,
+                    reader,
+                    root,
+                    scratch,
+                    dataset,
+                    prior,
+                    full=full,
+                    snapshot_id=snapshot_id,
+                    now=now,
+                )
+            finally:
+                reader.end()
+            summary.outcomes.append(outcome)
+            if state is None:
+                continue
+            datasets_now = dict(current.datasets) if current else {}
+            datasets_now[dataset.key] = state
+            current = Manifest(
+                snapshot_id=snapshot_id,
+                created_at=started.isoformat(),
+                datasets=datasets_now,
+            )
+            publish_manifest(root, current)
+            summary.snapshot_id = snapshot_id
+    finally:
+        engine.close()
+        shutil.rmtree(scratch, ignore_errors=True)
+    return summary
+
+
+def _export_dataset(
+    engine: Any,
+    reader: GoldReader,
+    root: Path,
+    scratch: Path,
+    dataset: Dataset,
+    prior: DatasetState | None,
+    *,
+    full: bool,
+    snapshot_id: str,
+    now: Callable[[], datetime],
+) -> tuple[DatasetState | None, DatasetOutcome]:
+    published = (
+        reader.publisher_state(dataset.publisher_schema)
+        if dataset.publisher_schema
+        else None
+    )
+    watermark, published_at = published if published else (None, None)
+
+    # Rule 5, step 1: a source that has published nothing since is not read.
+    if (
+        not full
+        and prior is not None
+        and published is not None
+        and prior.registry_version == dataset.version
+        and (prior.source_watermark, prior.gold_published_at)
+        == (watermark, published_at)
+        and all((root / item.path).exists() for item in prior.files)
+    ):
+        return None, DatasetOutcome(dataset.key, "skipped", rows=prior.rows)
+
+    columns = reader.columns(dataset)
+    names = [name for name, _ in columns]
+    for required in (*dataset.partition_by, *dataset.sort_by):
+        if required not in names:
+            raise AnalyticsExportError(
+                f"{dataset.key}: {dataset.relation} has no column {required!r}"
+            )
+    exact = [name for name, kind in columns if kind.startswith(_EXACT_PREFIXES)]
+    known = {_keys_id(item.keys): item for item in prior.files} if prior else {}
+    same_shape = prior is not None and prior.columns == [list(c) for c in columns]
+
+    files: list[PartitionFile] = []
+    outcome = DatasetOutcome(dataset.key, "unchanged")
+    newest: str | None = None
+    for keys in reader.partitions(dataset):
+        csv_path = scratch / "partition.csv"
+        reader.write_csv(dataset, columns, keys, csv_path)
+        _stage(engine, csv_path, columns)
+        rows, fingerprint = _fingerprint(engine, columns)
+        if rows == 0:
+            continue
+        if dataset.period_column:
+            period = engine.execute(
+                f'SELECT max("{dataset.period_column}")::VARCHAR FROM stage'
+            ).fetchone()[0]
+            newest = max(filter(None, (newest, period)), default=None)
+
+        # Rule 5, step 2: identical rows keep the file they already have.
+        existing = known.get(_keys_id(keys))
+        if (
+            existing is not None
+            and same_shape
+            and existing.fingerprint == fingerprint
+            and (root / existing.path).exists()
+        ):
+            files.append(existing)
+            continue
+
+        _refuse_held_rows(engine, dataset)
+        _reconcile(engine, reader, dataset, exact, keys, rows)
+        relative = _partition_path(dataset, keys, fingerprint)
+        target = root / relative
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            writing = target.with_name(target.name + ".writing")
+            order = ", ".join(f'"{name}"' for name in dataset.sort_by)
+            engine.execute(
+                "COPY (SELECT * FROM stage"
+                + (f" ORDER BY {order}" if order else "")
+                + f") TO '{writing.as_posix()}' (FORMAT parquet, COMPRESSION zstd)"
+            )
+            os.replace(writing, target)
+            outcome.files_written += 1
+            outcome.bytes_written += target.stat().st_size
+        files.append(
+            PartitionFile(
+                keys=dict(keys),
+                path=relative,
+                fingerprint=fingerprint,
+                rows=rows,
+                bytes=target.stat().st_size,
+            )
+        )
+
+    paths_before = sorted(item.path for item in prior.files) if prior else None
+    paths_after = sorted(item.path for item in files)
+    if paths_before != paths_after:
+        outcome.status = "changed"
+    outcome.rows = sum(item.rows for item in files)
+    state = DatasetState(
+        source=dataset.source,
+        dataset=dataset.name,
+        relation=dataset.relation,
+        kind=dataset.kind,
+        sharing=dataset.sharing,
+        registry_version=dataset.version,
+        columns=[list(column) for column in columns],
+        source_watermark=watermark,
+        gold_published_at=published_at,
+        exported_at=now().isoformat(),
+        changed_in_snapshot=(
+            snapshot_id
+            if outcome.status == "changed" or prior is None
+            else prior.changed_in_snapshot
+        ),
+        newest_period=newest,
+        reviewed_by=dataset.reviewed_by,
+        files=files,
+    )
+    return state, outcome
+
+
+def _stage(engine: Any, csv_path: Path, columns: Sequence[Column]) -> None:
+    """Load one partition's CSV with declared types. Nothing is inferred.
+
+    Postgres writes NULL as an unquoted empty field and an empty string as
+    `""`; `allow_quoted_nulls = false` keeps that difference.
+    """
+    declared = ", ".join(f"'{name}': '{kind}'" for name, kind in columns)
+    engine.execute(
+        "CREATE OR REPLACE TEMP TABLE stage AS SELECT * FROM read_csv("
+        f"'{csv_path.as_posix()}', header = true, delim = ',', quote = '\"', "
+        "escape = '\"', nullstr = '', allow_quoted_nulls = false, "
+        f"auto_detect = false, columns = {{{declared}}})"
+    )
+
+
+def _fingerprint(engine: Any, columns: Sequence[Column]) -> tuple[int, str]:
+    """Row count and a hash of the rows that does not depend on their order.
+
+    Each row's values are joined and hashed, and the hashes are added, so two
+    identical rows count twice (an XOR would cancel them).
+    """
+    parts = ", ".join(f'coalesce("{name}"::VARCHAR, chr(0))' for name, _ in columns)
+    rows, low, high = engine.execute(
+        "SELECT count(*), coalesce(sum(md5_number_lower(r)::HUGEINT), 0)::VARCHAR, "
+        "coalesce(sum(md5_number_upper(r)::HUGEINT), 0)::VARCHAR "
+        f"FROM (SELECT concat_ws(chr(31), {parts}) AS r FROM stage)"
+    ).fetchone()
+    shape = "|".join(f"{name}:{kind}" for name, kind in columns)
+    digest = hashlib.sha256(f"{shape}|{rows}|{low}|{high}".encode()).hexdigest()
+    return int(rows), digest[:32]
+
+
+def _refuse_held_rows(engine: Any, dataset: Dataset) -> None:
+    if not dataset.must_be_empty:
+        return
+    held = engine.execute(
+        f"SELECT count(*) FROM stage WHERE {dataset.must_be_empty}"
+    ).fetchone()[0]
+    if held:
+        raise AnalyticsExportError(
+            f"{dataset.key}: {held} row(s) meet the held condition "
+            f"({dataset.must_be_empty}). Nothing was published for this dataset."
+        )
+
+
+def _reconcile(
+    engine: Any,
+    reader: GoldReader,
+    dataset: Dataset,
+    exact: Sequence[str],
+    keys: Mapping[str, Any],
+    rows: int,
+) -> None:
+    """The staged rows must count and sum exactly as gold does."""
+    gold_rows, gold_sums = reader.figures(dataset, exact, keys)
+    if gold_rows != rows:
+        raise AnalyticsExportError(
+            f"{dataset.key} {dict(keys)}: gold has {gold_rows} rows, the "
+            f"export read {rows}."
+        )
+    if not exact:
+        return
+    selected = ", ".join(f'sum("{name}")::VARCHAR' for name in exact)
+    staged = engine.execute(f"SELECT {selected} FROM stage").fetchone()
+    for name, text in zip(exact, staged):
+        ours = Decimal(text) if text is not None else None
+        theirs = gold_sums.get(name)
+        if ours != theirs:
+            raise AnalyticsExportError(
+                f"{dataset.key} {dict(keys)}: column {name} sums to {theirs} "
+                f"in gold and {ours} in the export. A value did not survive "
+                "exactly; nothing was published for this dataset."
+            )
+
+
+def _partition_path(dataset: Dataset, keys: Mapping[str, Any], fingerprint: str) -> str:
+    folders = [
+        f"{name}={NULL_PARTITION if keys[name] is None else _safe(keys[name])}"
+        for name in dataset.partition_by
+    ]
+    return "/".join(
+        [
+            DATA_DIRECTORY,
+            dataset.source,
+            dataset.name,
+            *folders,
+            f"{fingerprint}.parquet",
+        ]
+    )
+
+
+def _safe(value: Any) -> str:
+    text = str(value)
+    return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in text)
+
+
+def _keys_id(keys: Mapping[str, Any]) -> str:
+    return "|".join(f"{name}={keys[name]!r}" for name in sorted(keys))
