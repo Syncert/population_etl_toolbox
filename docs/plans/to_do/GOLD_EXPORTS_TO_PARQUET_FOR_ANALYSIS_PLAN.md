@@ -46,10 +46,13 @@ flowchart LR
     C2{"partition rows<br/>differ?"}
     V["verify: row count,<br/>exact sums, held-study lock"]
   end
-  subgraph DISK["ANALYTICS_EXPORT_ROOT (drive H today)"]
+  subgraph DISK["ANALYTICS_EXPORT_ROOT (local, drive H)"]
     F["data/&lt;source&gt;/&lt;dataset&gt;/.../&lt;fingerprint&gt;.parquet<br/>written once, never changed"]
     M["manifests/&lt;snapshot&gt;.json + current.json"]
     K["catalog/warehouse.duckdb<br/>views + meta.freshness"]
+  end
+  subgraph NET["ANALYTICS_PUBLISH_ROOT (network server, 2 TB SSD)"]
+    P["same folder, copied by a host task:<br/>data files, manifests, catalog,<br/>current.json last"]
   end
   U["Analyst: DuckDB CLI, Python, notebook<br/>(works with the stack off)"]
   MP --> C1
@@ -59,6 +62,7 @@ flowchart LR
   C2 -- no --> KEEP["keep existing file"]
   C2 -- yes --> V --> F
   F --> M --> K --> U
+  K -- publish --> P --> U
 ```
 
 ## What is exported and how it is partitioned
@@ -93,6 +97,17 @@ Drive H has about 4 TB free.
 | Planning bytes per row | 15 | Assumption: twice the test |
 | Everything except ACS | under 10 GB | Inference from Postgres sizes on 2026-11-01; newer sources not measured |
 
+Against the 2 TB network drive (Nick, 2026-12-06):
+
+| Case | Size | Share of 2 TB |
+|---|---|---|
+| Estimate, all of gold | 60 GB | 3% |
+| Budget, with superseded files | 100 GB | 5% |
+| Pessimistic (50 bytes a row) | about 150 GB | 8% |
+
+The drive is not a constraint at any of these. The same space is used on
+drive H for the local root.
+
 How wrong can it be? The unknown is bytes per row. At the test's 8 it is
 23 GB. At 15 it is 43 GB. At 50, which would mean Parquet compresses this
 table worse than any reported case of repeated labelled rows, it is 143 GB.
@@ -122,6 +137,52 @@ section is then rewritten with measured figures only.
 When: the next time the stack is up for a load. It does not need its own
 start. It writes nothing and needs no deploy.
 
+## The network share
+
+Nick wants the Parquet files on his network server (a 2 TB enterprise SSD).
+ADR-0016 rule 12 has the reasoning; this is the working shape.
+
+| | Local root (drive H) | Published copy (network share) |
+|---|---|---|
+| Setting | `ANALYTICS_EXPORT_ROOT` | `ANALYTICS_PUBLISH_ROOT`, a UNC path |
+| Written by | The export, in Docker | A host task, as the signed-in Windows user |
+| Needs a stored password | No | No (the Windows user already reaches the share) |
+| If the server is down | Unaffected | Publish fails and retries next run; loads and the export carry on |
+| Query speed | NVMe | Limited by the link (about 110 MB a second on gigabit) |
+| Who reads it | Analysis on the warehouse machine | Any other machine on the network |
+
+`scripts/analytics_publish.py --from <root> --to <root>` (standard library
+only, so the host's bare Python runs it):
+
+1. Read `current.json` and its manifest at the source.
+2. For each data file the manifest lists: skip it if the target has it at
+   the manifest's size; otherwise copy to `<name>.copying`, check the size,
+   rename.
+3. Copy the manifest and the catalog the same way.
+4. Replace the target's `current.json` last. Retry briefly if a reader has
+   it open; if it stays open, exit non-zero having changed nothing a reader
+   can see.
+5. `--verify` re-reads every listed file and compares SHA-256 with the
+   manifest. `--dataset` limits the copy, for a small mirror on a laptop.
+
+It deletes nothing. The prune report (slice 3) covers both roots.
+
+Stated plainly, the costs:
+
+- **Queries over the network are slower.** On gigabit, a query that needs
+  2 GB of column data takes about 20 seconds against about a second on the
+  local NVMe. Filter on release, year, level or state and only those folders
+  are opened; leave them out and every file of the dataset is opened first.
+- **Two copies** of about 60 GB.
+- **Two moving parts** (export, then publish) instead of one, and the share
+  can be one publish behind.
+- **Not measured.** The speeds above are arithmetic from link speeds, not
+  timings. The pilot runs the same three queries against both roots.
+
+Not known, and needed before slice 2: what the server runs (Windows, a NAS
+system, Linux), whether the share is SMB or NFS, and the link speed between
+it and OFFICE_LAB.
+
 ## Slices
 
 One PR each. Each is usable when it merges.
@@ -140,11 +201,14 @@ One PR each. Each is usable when it merges.
   what would be read and written, reads only `metric_publisher`).
 - `scripts/analytics_catalog.py --root <path>`: rebuild the catalog for
   wherever the folder now is.
-- `duckdb` pinned in the `airflow` extra; its `postgres` extension installed
-  in `infra/airflow/Dockerfile` at build time.
-- The gold-only login for the export, added to `001_api_readonly.sql`'s
-  policy (same grants as `api_reader`, own name so sessions are
-  attributable), provisioned by the existing script.
+- `duckdb` pinned in the `airflow` and `dev` extras. Rows are read with
+  Postgres `COPY ... TO STDOUT` over psycopg2, so no DuckDB extension is
+  needed.
+- The export connects as a gold-only login: the serving login by default, or
+  its own (`provision_api_readonly.py --role-name analytics_exporter`, which
+  joins the same policy role) so its sessions are attributable.
+- Partition folders in Hive naming, the manifest records each file's
+  SHA-256, and the catalog prunes on folder names (ADR-0016 rules 9 and 12).
 
 Tests:
 
@@ -172,12 +236,20 @@ Ends with the pilot on OFFICE_LAB (see "Live steps").
   ends in seconds without scanning. New DAGs arrive paused.
 - Compose: `ANALYTICS_EXPORT_HOST_DIR` bind mount and
   `ANALYTICS_EXPORT_ROOT`, unset by default.
+- `scripts/analytics_publish.py` and `scripts/register_analytics_publish_task.ps1`
+  (modelled on `register_backup_task.ps1`): hourly, a no-op when the target's
+  `current.json` already names the local snapshot. Unit tests on a temporary
+  folder: an interrupted copy leaves the target's previous snapshot current;
+  a truncated file is recopied; nothing is deleted; `current.json` moves
+  last; a name Windows forbids is refused at export time.
 - DuckDB limits for the task: 4 GB memory, 4 threads, scratch under the
   export root. The WSL VM is capped at 48 GB and Postgres holds 20 GB of it.
 - Data-quality rules (WARN, daily): `DQ-EXPORT-001` the manifest's row count
   per dataset equals gold's; `DQ-EXPORT-002` a source whose gold publication
   is more than a day newer than its export; `DQ-EXPORT-003` any row matching
-  a `must_be_empty` condition (FAIL).
+  a `must_be_empty` condition (FAIL). The publish task writes its own log;
+  a lagging share shows as an older `snapshot_id` in the share's
+  `meta.freshness`.
 - `docs/user-guides/ANALYTICS_EXPORT_OPERATIONS.md`: run, resume, move the
   folder, read a failure. Adds one line to the shutdown routine: confirm the
   export has caught up before the stack goes down.
@@ -222,8 +294,15 @@ timeout is cancelled.
 ## Opening it (what slice 3's guide will say)
 
 ```text
-duckdb -readonly H:\warehouse_analytics\catalog\warehouse.duckdb
+cd /d H:\warehouse_analytics
+duckdb -readonly catalog\warehouse.duckdb
 ```
+
+From another machine, the published copy opens the same way
+(`pushd \\server\share\warehouse_analytics`). The views hold paths
+relative to the folder, so open it from there, or run
+`SET file_search_path = '<folder>'` first. Keep DuckDB's scratch space
+local: `SET temp_directory = 'C:/temp/duckdb'`.
 
 ```sql
 -- How fresh is each source's copy?
@@ -285,7 +364,10 @@ to come up, and the catch-up plan comes first as usual.
    place, one state. Records real bytes per row and rows per second.
 3. **First full export** (after slice 2): reads all of gold once. Heavy
    read; resumable per partition. Proposed with the pilot's time estimate.
-4. After that the hourly check does the work, and only when a source
+4. **Share check** (with the pilot): publish the pilot snapshot to the
+   share, then time the same three queries against the share and the local
+   root. Writes only inside the folder Nick names on the share.
+5. After that the hourly check does the work, and only when a source
    publishes.
 
 ## Acceptance criteria
@@ -300,7 +382,11 @@ to come up, and the catch-up plan comes first as usual.
 - The export login cannot read outside gold.
 - `meta.freshness` shows, per dataset, when gold published and when the
   copy was taken.
-- Moving the folder and rebuilding the catalog needs no re-export.
+- Moving either folder needs no re-export and no rebuild.
+- With the server off, an export still completes locally; when the server
+  returns, one publish run brings the share to the current snapshot.
+- A publish interrupted at any point leaves the share's previous snapshot
+  current and readable.
 - A user can follow the guide from nothing to the first query result with
   the stack off.
 
@@ -308,5 +394,6 @@ to come up, and the catch-up plan comes first as usual.
 
 1. Accept ADR-0016 as proposed (plain Parquet with our own manifest, newest
    figures only, files never overwritten)?
-2. Folder: `H:\warehouse_analytics` until the new drives are in?
+2. Local root `H:\warehouse_analytics`, published to the network server.
+   Which share path, what does the server run, and what is the link speed?
 3. Build slice 4 (the analyst login) or leave it?
