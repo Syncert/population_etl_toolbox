@@ -19,8 +19,13 @@ analytics without risking the live Postgres warehouse. He chose exporting
 gold to Parquet and querying it with DuckDB ("Designing for 2 is best. I'd
 rather start the long term approach"). The design is
 [ADR-0016](../../decisions/0016-gold-is-exported-to-parquet-for-analysis-off-the-warehouse.md),
-**proposed, not yet accepted**. Slice 1 may be built against it; nothing is
-deployed or run against the warehouse before Nick accepts it.
+**proposed, not yet accepted**.
+
+**Planning only (Nick, 2026-12-06).** Nothing is built or deployed from this
+plan until he says so. The first thing he wants is the real storage figure;
+see "Getting the real storage figure". A first cut of slice 1 was written
+before that instruction and is parked as a patch outside the repository
+(`/mnt/project-files/analytics_export/slice1_wip.patch`), unmerged.
 
 This is stage 1 of
 [`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md).
@@ -76,15 +81,46 @@ views, `app_api`. Never: silver, raw, control.
 
 ## Size and time
 
-From ADR-0016's size table: ACS about 45 GB as Parquet (2.85 billion rows at
-a planning figure of 15 bytes a row; a test on made-up rows shaped like the
-table gave 6.7 to 8.4), everything else under 10 GB (inference), folder
-budget 100 GB. Drive H has about 4 TB free.
+**Estimate: about 45 GB for ACS, under 60 GB for all of gold. Budget 100 GB.**
+Drive H has about 4 TB free.
 
-Not known: how long the first full export takes, and the real bytes per row.
-Slice 1 ends with a pilot that measures both on one state's tract and place
-partitions for one ACS year, and this section is updated with those numbers
-before the full run is proposed.
+| Part | Value | How it is known |
+|---|---|---|
+| ACS rows by level | place 1.41 billion, tract 0.93 billion, county 198 million, metro 75 million, state and nation 6 million: 2.63 billion | Measured 2026-11-10 |
+| ACS rows after the tract backfill | about 2.85 billion | Projected from the same measurement; the backfill finished 2026-11-16 and has not been re-counted |
+| ACS in Postgres with indexes | 1,755 GiB (about 717 bytes a row) | Measured 2026-11-10 |
+| Parquet bytes per ACS row | 6.7 to 8.4 | Measured, but on made-up rows with the table's 39 columns (DuckDB 2.0.1, zstd). Not real data |
+| Planning bytes per row | 15 | Assumption: twice the test |
+| Everything except ACS | under 10 GB | Inference from Postgres sizes on 2026-11-01; newer sources not measured |
+
+How wrong can it be? The unknown is bytes per row. At the test's 8 it is
+23 GB. At 15 it is 43 GB. At 50, which would mean Parquet compresses this
+table worse than any reported case of repeated labelled rows, it is 143 GB.
+None of these changes where the files can live. The number matters for the
+budget line and for how long the first export takes, not for whether it fits.
+
+Not known at all: how long the first full export takes.
+
+## Getting the real storage figure
+
+This needs real rows, and real rows are only in the warehouse, which is off.
+The cloud session cannot reach it and holds no real ACS extract.
+
+Prepared, read-only, in `/mnt/project-files/analytics_export/`:
+
+1. `SIZING_PROBE.sql` (seconds): rows, heap and index bytes for every gold
+   table and partition and for the silver facts behind gold views; the level
+   and release names; the decimal precision values actually use.
+2. `SIZING_SAMPLE.md` (minutes): three `\copy` exports of one ACS release
+   (Wisconsin tracts, Wisconsin places, every county) to gzipped CSV, timed.
+
+The samples are converted to Parquet in the design thread and give real
+bytes per row at the three levels that hold 97% of the rows, a total for all
+of gold, and the read speed that sets the first export's duration. This
+section is then rewritten with measured figures only.
+
+When: the next time the stack is up for a load. It does not need its own
+start. It writes nothing and needs no deploy.
 
 ## Slices
 
