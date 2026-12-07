@@ -40,19 +40,16 @@ flowchart LR
     G["gold_&lt;source&gt; views"]
     MP["gold_&lt;source&gt;.metric_publisher<br/>watermark + publication time"]
   end
-  subgraph JOB["analytics_export DAG (hourly check)"]
+  subgraph JOB["analytics-export container (hourly check)"]
     C1{"source published<br/>since last export?"}
     R["read changed source<br/>partition by partition<br/>(gold-only, read-only login)"]
     C2{"partition rows<br/>differ?"}
     V["verify: row count,<br/>exact sums, held-study lock"]
   end
-  subgraph DISK["ANALYTICS_EXPORT_ROOT (local, drive H)"]
+  subgraph DISK["ANALYTICS_EXPORT_ROOT = network share (2 TB SSD), mounted in that container only"]
     F["data/&lt;source&gt;/&lt;dataset&gt;/.../&lt;fingerprint&gt;.parquet<br/>written once, never changed"]
     M["manifests/&lt;snapshot&gt;.json + current.json"]
     K["catalog/warehouse.duckdb<br/>views + meta.freshness"]
-  end
-  subgraph NET["ANALYTICS_PUBLISH_ROOT (network server, 2 TB SSD)"]
-    P["same folder, copied by a host task:<br/>data files, manifests, catalog,<br/>current.json last"]
   end
   U["Analyst: DuckDB CLI, Python, notebook<br/>(works with the stack off)"]
   MP --> C1
@@ -62,7 +59,6 @@ flowchart LR
   C2 -- no --> KEEP["keep existing file"]
   C2 -- yes --> V --> F
   F --> M --> K --> U
-  K -- publish --> P --> U
 ```
 
 ## What is exported and how it is partitioned
@@ -105,8 +101,8 @@ Against the 2 TB network drive (Nick, 2026-12-06):
 | Budget, with superseded files | 100 GB | 5% |
 | Pessimistic (50 bytes a row) | about 150 GB | 8% |
 
-The drive is not a constraint at any of these. The same space is used on
-drive H for the local root.
+The drive is not a constraint at any of these. The warehouse machine keeps
+no copy: under about 7 GB of scratch while an export runs, nothing after.
 
 How wrong can it be? The unknown is bytes per row. At the test's 8 it is
 23 GB. At 15 it is 43 GB. At 50, which would mean Parquet compresses this
@@ -139,49 +135,64 @@ start. It writes nothing and needs no deploy.
 
 ## The network share
 
-Nick wants the Parquet files on his network server (a 2 TB enterprise SSD).
-ADR-0016 rule 12 has the reasoning; this is the working shape.
+Nick wants the Parquet files on his network server (a 2 TB enterprise SSD),
+no lasting copy on OFFICE_LAB (2026-12-07), and asked whether Docker can be
+opened to the network drive. ADR-0016 rule 12 compares three ways and
+chooses the first, subject to one test.
 
-| | Local root (drive H) | Published copy (network share) |
-|---|---|---|
-| Setting | `ANALYTICS_EXPORT_ROOT` | `ANALYTICS_PUBLISH_ROOT`, a UNC path |
-| Written by | The export, in Docker | A host task, as the signed-in Windows user |
-| Needs a stored password | No | No (the Windows user already reaches the share) |
-| If the server is down | Unaffected | Publish fails and retries next run; loads and the export carry on |
-| Query speed | NVMe | Limited by the link (about 110 MB a second on gigabit) |
-| Who reads it | Analysis on the warehouse machine | Any other machine on the network |
+| | A. Share mounted in its own export container (**chosen**) | B. Local staging, then a host task copies and clears (**fallback**) | C. Export speaks SMB itself |
+|---|---|---|---|
+| Lasting local copy | None | None | None |
+| Local space during a run | Under about 7 GB of scratch | Under about 10 GB, capped at 27 GB if the server is down | Under about 7 GB |
+| Share password stored | Yes for SMB (`stack.env`); none for NFS | No | Yes |
+| Server down | Export container retries; loads and site unaffected | Export pauses when staging is full | Export fails, retries next hour |
+| Parts | One container | Container, host task, delete step | Container, one new library |
 
-`scripts/analytics_publish.py --from <root> --to <root>` (standard library
-only, so the host's bare Python runs it):
+**A in practice.** A compose service `analytics-export` with two volumes:
+the share (`driver: local`, `type: cifs` or `nfs`, options from
+`stack.env`) and a scratch volume. It runs
+`python -m scripts.analytics_export --watch`: an hourly check that ends in
+seconds when no source has published. It is not an Airflow DAG, so the
+scheduler never depends on the share. For each changed partition it converts
+in scratch, copies the Parquet file to the share under a temporary name,
+checks size and SHA-256, renames it, and clears scratch. The manifest, the
+catalog and `current.json` are written last, in that order.
 
-1. Read `current.json` and its manifest at the source.
-2. For each data file the manifest lists: skip it if the target has it at
-   the manifest's size; otherwise copy to `<name>.copying`, check the size,
-   rename.
-3. Copy the manifest and the catalog the same way.
-4. Replace the target's `current.json` last. Retry briefly if a reader has
-   it open; if it stays open, exit non-zero having changed nothing a reader
-   can see.
-5. `--verify` re-reads every listed file and compares SHA-256 with the
-   manifest. `--dataset` limits the copy, for a small mirror on a laptop.
+**B if the mount test fails.** `scripts/analytics_publish.py --from <staging>
+--to <share>` on the host (standard library only), registered like the
+weekly backup task and run every few minutes during an export: copy each
+staged file under a temporary name, verify, rename, then remove the staged
+file; manifest, catalog and `current.json` last. The export pauses when
+staging passes `ANALYTICS_STAGING_LIMIT_GB`. Removing a verified staged file
+is the only delete in the design.
 
-It deletes nothing. The prune report (slice 3) covers both roots.
+**Verified, assumed, not known.**
 
-Stated plainly, the costs:
+| Claim | Status |
+|---|---|
+| Windows network paths cannot be bind-mounted into Docker Desktop containers | Read in Docker's forum and docs, 2026-12-06. Not tested here |
+| Docker's `local` volume driver mounts CIFS and NFS | Documented by Docker |
+| OFFICE_LAB's Docker VM can mount this particular share | Assumed. Not tested |
+| A container on OFFICE_LAB can reach the server | Assumed. Not tested |
+| Rename and pointer replace behave on this server | Assumed. Not tested |
+| Server operating system, SMB or NFS, link speed, share path | Not known |
 
-- **Queries over the network are slower.** On gigabit, a query that needs
-  2 GB of column data takes about 20 seconds against about a second on the
-  local NVMe. Filter on release, year, level or state and only those folders
-  are opened; leave them out and every file of the dataset is opened first.
-- **Two copies** of about 60 GB.
-- **Two moving parts** (export, then publish) instead of one, and the share
-  can be one publish behind.
-- **Not measured.** The speeds above are arithmetic from link speeds, not
-  timings. The pilot runs the same three queries against both roots.
+**The costs, plainly.**
 
-Not known, and needed before slice 2: what the server runs (Windows, a NAS
-system, Linux), whether the share is SMB or NFS, and the link speed between
-it and OFFICE_LAB.
+- **Every query runs at network speed, and there is no local copy to fall
+  back on.** A query needing 2 GB of column data: about 20 seconds on
+  gigabit, 7 on 2.5 gigabit, 2 on 10 gigabit, against about a second on
+  local NVMe. Arithmetic from link speeds, not timings.
+- **Unfiltered queries open every file first.** Filter on release, year,
+  level or state and only those folders are opened. A single measure across
+  everything opens about 3,000 ACS files before reading data.
+- **DuckDB's scratch space stays local** on the analyst's machine
+  (`SET temp_directory`). A big sort or join uses local disk while it runs.
+- **No server, no analysis.**
+- **One more secret** for an SMB share. Use a server account that can write
+  only this folder.
+- **Not in the Airflow UI.** The export's log and `meta.freshness` show its
+  state.
 
 ## Slices
 
@@ -231,25 +242,24 @@ Ends with the pilot on OFFICE_LAB (see "Live steps").
 
 - Registry entries for every publisher schema, or a written exclusion. Unit
   test: a schema with `metric_publisher` and neither fails the build.
-- `dags/analytics_export_dag.py`: hourly, `max_active_runs=1`, its own pool
-  of one slot. A run that finds no source has published since the manifest
-  ends in seconds without scanning. New DAGs arrive paused.
-- Compose: `ANALYTICS_EXPORT_HOST_DIR` bind mount and
-  `ANALYTICS_EXPORT_ROOT`, unset by default.
-- `scripts/analytics_publish.py` and `scripts/register_analytics_publish_task.ps1`
-  (modelled on `register_backup_task.ps1`): hourly, a no-op when the target's
-  `current.json` already names the local snapshot. Unit tests on a temporary
-  folder: an interrupted copy leaves the target's previous snapshot current;
-  a truncated file is recopied; nothing is deleted; `current.json` moves
-  last; a name Windows forbids is refused at export time.
-- DuckDB limits for the task: 4 GB memory, 4 threads, scratch under the
-  export root. The WSL VM is capped at 48 GB and Postgres holds 20 GB of it.
+- `analytics-export` compose service (rule 12, option A): the share and a
+  scratch volume, `--watch` mode, `restart: unless-stopped`, a healthcheck
+  that fails when the last check is over two hours old. Share options come
+  from `stack.env` (`ANALYTICS_SHARE_*`), unset by default, in which case
+  the service exits with "share is not configured".
+- DuckDB limits for the export: 4 GB memory, 4 threads, scratch on the
+  scratch volume. The WSL VM is capped at 48 GB and Postgres holds 20 GB.
+- Unit tests on a temporary folder standing in for the share: an interrupted
+  copy leaves the previous snapshot current; a truncated file is recopied;
+  nothing on the share is deleted or overwritten; `current.json` moves last;
+  a name Windows forbids is refused at export time.
+- If the mount test fails: `scripts/analytics_publish.py` and
+  `scripts/register_analytics_publish_task.ps1` instead (option B).
 - Data-quality rules (WARN, daily): `DQ-EXPORT-001` the manifest's row count
   per dataset equals gold's; `DQ-EXPORT-002` a source whose gold publication
   is more than a day newer than its export; `DQ-EXPORT-003` any row matching
-  a `must_be_empty` condition (FAIL). The publish task writes its own log;
-  a lagging share shows as an older `snapshot_id` in the share's
-  `meta.freshness`.
+  a `must_be_empty` condition (FAIL). These read gold and a status row the
+  export leaves in its log volume; they do not need the share.
 - `docs/user-guides/ANALYTICS_EXPORT_OPERATIONS.md`: run, resume, move the
   folder, read a failure. Adds one line to the shutdown routine: confirm the
   export has caught up before the stack goes down.
@@ -294,12 +304,11 @@ timeout is cancelled.
 ## Opening it (what slice 3's guide will say)
 
 ```text
-cd /d H:\warehouse_analytics
+pushd \\server\share\warehouse_analytics
 duckdb -readonly catalog\warehouse.duckdb
 ```
 
-From another machine, the published copy opens the same way
-(`pushd \\server\share\warehouse_analytics`). The views hold paths
+The views hold paths
 relative to the folder, so open it from there, or run
 `SET file_search_path = '<folder>'` first. Keep DuckDB's scratch space
 local: `SET temp_directory = 'C:/temp/duckdb'`.
@@ -364,11 +373,18 @@ to come up, and the catch-up plan comes first as usual.
    place, one state. Records real bytes per row and rows per second.
 3. **First full export** (after slice 2): reads all of gold once. Heavy
    read; resumable per partition. Proposed with the pilot's time estimate.
-4. **Share check** (with the pilot): publish the pilot snapshot to the
-   share, then time the same three queries against the share and the local
-   root. Writes only inside the folder Nick names on the share.
-5. After that the hourly check does the work, and only when a source
+4. After that the hourly check does the work, and only when a source
    publishes.
+
+One step does not need the warehouse and can go first:
+
+0. **Share mount test** (five minutes, Docker Desktop running, stack off):
+   a throwaway container with the share mounted writes a 1 MB file under a
+   temporary name, renames it, reads it back, replaces a small pointer file
+   twice, and times a 1 GB write and read. It leaves two small test files in
+   the folder Nick names. Pass means option A; fail means option B. The
+   timing replaces the link-speed arithmetic above. Nick enters the share
+   account on OFFICE_LAB; it is never pasted into chat.
 
 ## Acceptance criteria
 
@@ -382,11 +398,12 @@ to come up, and the catch-up plan comes first as usual.
 - The export login cannot read outside gold.
 - `meta.freshness` shows, per dataset, when gold published and when the
   copy was taken.
-- Moving either folder needs no re-export and no rebuild.
-- With the server off, an export still completes locally; when the server
-  returns, one publish run brings the share to the current snapshot.
-- A publish interrupted at any point leaves the share's previous snapshot
+- Moving the folder needs no re-export and no rebuild.
+- With the server off, loads, the scheduler and the site run as usual; when
+  the server returns, the next check brings the share up to date.
+- An export interrupted at any point leaves the share's previous snapshot
   current and readable.
+- After a run the warehouse machine holds no Parquet file.
 - A user can follow the guide from nothing to the first query result with
   the stack off.
 
@@ -394,6 +411,6 @@ to come up, and the catch-up plan comes first as usual.
 
 1. Accept ADR-0016 as proposed (plain Parquet with our own manifest, newest
    figures only, files never overwritten)?
-2. Local root `H:\warehouse_analytics`, published to the network server.
-   Which share path, what does the server run, and what is the link speed?
+2. The server: what it runs, SMB or NFS, the share path, and the link
+   speed to OFFICE_LAB. Then a go for the five-minute mount test.
 3. Build slice 4 (the analyst login) or leave it?

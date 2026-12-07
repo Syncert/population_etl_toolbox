@@ -4,7 +4,10 @@
   query it with DuckDB, away from the live database) was chosen by the
   repository owner (Nick) on 2026-12-06. This record fixes how. It is not
   accepted until he says so. Amended the same day for his request to keep
-  the files on a network server (rules 8, 9 and 12).
+  the files on a network server (rules 8, 9 and 12), and on 2026-12-07 for
+  his choice that the network share is their only home and local disk is
+  used only for scratch, with the export writing to the share from its own
+  container.
 - **Date:** 2026-12-06
 - **Decision owners:** Repository owner and data-product maintainers
 - **Related work:** [`GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md`](../plans/to_do/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md)
@@ -181,21 +184,16 @@ FROM meta.freshness ORDER BY gold_published_at;
 An analysis can state "as of" from the data itself, and a stale copy is
 visible before it is used.
 
-### 8. Where the files live is configuration: a local root, and a published copy
+### 8. Where the files live is configuration: the share is home, local disk is scratch
 
-Two settings, both plain paths, neither with a default:
+`ANALYTICS_EXPORT_ROOT` names the home of the files as the export sees it.
+No default: unset means the export fails with "path is not set" and writes
+nothing. The owner's choice (2026-12-07) is a share on his network server,
+with no lasting copy on the warehouse machine. Rule 12 says how the export
+reaches it. Local disk holds only scratch for the partition being converted.
 
-- `ANALYTICS_EXPORT_ROOT`: where the export writes. A folder on a local
-  drive of the warehouse machine, bind-mounted into the scheduler, outside
-  the database volume. Unset means the export task fails with "path is not
-  set" and writes nothing.
-- `ANALYTICS_PUBLISH_ROOT` (optional): where the finished snapshot is
-  copied. Any path the Windows host can write, including a network share
-  (`\\server\share\warehouse_analytics`). This is the copy analysts on
-  other machines open. Rule 12 says how it is written.
-
-Every stored path is relative to its root. Moving either folder is: copy it
-and change the setting. No re-export and no rebuild.
+Every stored path is relative to the root, so moving the home is: copy the
+folder and change the setting. No re-export and no rebuild.
 
 ### 9. Opening it
 
@@ -205,7 +203,7 @@ file read-only with the DuckDB CLI, Python, or any DuckDB client, and queries
 `census_acs.observations`, `bls.observations`, `meta.freshness`. The views
 hold paths relative to the root, so the catalog is opened from the root
 folder (or after `SET file_search_path`), and the same catalog works on the
-local root, the published copy, and any mirror of either. It is small (views
+share and on any mirror of it. It is small (views
 only) and can be rebuilt from the manifest at any time.
 
 A filter on a partition key (release, year, level, state) must be answered
@@ -229,78 +227,116 @@ sources actually revised.
   own decision and reads that field.
 - Not a backup. It holds gold only and cannot rebuild the warehouse.
 
-### 12. The network copy is published from the local root, never written first
+### 12. The export writes to the share from its own container
 
-The owner wants the files on a network server (a 2 TB enterprise SSD,
-2026-12-06). The export does not write there directly. It finishes a
-snapshot on the local root, and a publish step copies it:
+The owner wants the files on his network server (a 2 TB enterprise SSD) and
+no lasting copy on the warehouse machine (2026-12-07), and asked whether
+Docker can be opened to the network drive. It can. Containers already reach
+other machines on the network; what Docker Desktop on Windows cannot do is
+show a Windows network path (a UNC path or mapped drive letter) inside a
+container. The share has to be mounted by Docker itself, or written to by a
+program that speaks SMB.
 
-```text
-Postgres --export (in Docker)--> local root (drive H) --publish (Windows host)--> network share
-                                   scratch, sort space        new data files
-                                   atomic renames             manifests, catalog
-                                   always reachable           current.json last
-```
+Three ways were compared:
 
-Why two steps:
+| | A. Share mounted as a Docker volume, in a dedicated export container (**chosen, subject to the test below**) | B. Local staging, then a Windows host task copies to the share (**fallback**) | C. The export speaks SMB itself, no mount |
+|---|---|---|---|
+| How | Compose volume, `driver: local`, `type: cifs` (or `nfs`), mounted only into an `analytics-export` service | Export writes to a local folder; a scheduled task on the host copies, verifies, then removes the staged file | A Python SMB client library uploads each finished file |
+| Lasting local copy | None | None (staging is emptied after each verified copy) | None |
+| Share password stored | Yes, in `stack.env`, for CIFS. None for NFS | No. The host task runs as the signed-in Windows user | Yes, in `stack.env` |
+| If the server is down | Only the export container fails to start, and retries. Loads, scheduler and site are unaffected | Staging fills to its cap, the export pauses | The export fails with an ordinary error |
+| Moving parts | One container | A container, a host task, and a delete step | One container, one new library |
+| Catalog built where | In the export container (it sees the files as a folder) | On the host | On an analyst's machine (the container cannot open the files as a folder) |
+| Works with NFS | Yes | Yes (if Windows has the share mounted) | No |
 
-- **Docker on Windows cannot bind-mount a network share.** A UNC path or a
-  mapped drive letter is not visible inside Docker Desktop's Linux VM. The
-  documented route is a named volume the VM mounts itself over CIFS, with
-  the share's user name and password in the compose environment. If that
-  mount fails, every container that uses the volume fails to start. Mounted
-  on the scheduler, a server reboot would stop every load. That is too much
-  to hang on an analytics copy.
-- **The publish step runs on the host as the signed-in Windows user**, the
-  way the weekly backup task does. That user already reaches the share, so
-  no share password is stored anywhere.
-- **The warehouse never waits on the network.** The export holds a database
-  snapshot open while it reads. With local writes that time does not depend
-  on the server or the link.
-- **The local root is a fast copy on the warehouse machine**, on NVMe, for
-  heavy analysis there.
+**Chosen: A.** It is the direct answer to the question, it has the fewest
+parts, and it needs no deletion step. What made a mounted share dangerous in
+the first version of this rule was mounting it on the scheduler, where a
+server reboot would stop every load. A separate container removes that: the
+export is the only thing that depends on the share.
 
-How the publish step stays correct on SMB. It uses only operations SMB does
+The `analytics-export` service runs the export on a timer of its own (an
+hourly check that ends in seconds when no source has published, rule 5),
+restarts itself when the share comes back, and mounts nothing but the share
+and a scratch volume. Use an account on the server that can write only that
+folder; its password sits in `stack.env` beside the database passwords and
+never in the repository.
+
+**What is verified and what is assumed.**
+
+| Claim | Status |
+|---|---|
+| A UNC path or mapped drive cannot be bind-mounted on Docker Desktop for Windows | Read in Docker's forum and documentation, 2026-12-06. Not tested on OFFICE_LAB |
+| Docker's `local` volume driver takes CIFS and NFS mount options | Documented by Docker |
+| Docker Desktop's Linux VM on OFFICE_LAB can actually mount this server's share | **Assumed. Not tested.** Depends on the VM's kernel and the server's SMB version |
+| A container on OFFICE_LAB can reach the server | **Assumed** (standard Docker behaviour). Not tested |
+| Rename-into-place and replacing `current.json` behave on this server as the table below requires | **Assumed. Not tested** |
+| What the server runs, whether it offers SMB or NFS, and the link speed | **Not known** |
+
+**The test that settles it** (five minutes, needs Docker Desktop running but
+not the warehouse): start a throwaway container with the share mounted,
+write a 1 MB file under a temporary name, rename it, read it back, replace a
+small pointer file twice, and time a 1 GB write and read. It writes only
+inside the folder the owner names and leaves two small test files there. If
+any step fails, B is built instead. B is fully specified in the plan and
+needs nothing from Docker.
+
+**Local space while an export runs** (scratch volume, emptied after each
+partition):
+
+| Holds | Size | Basis |
+|---|---|---|
+| Text of one partition being converted | about 5 GB at most | Inference: the largest ACS slice is 128.5 million rows (5-year 2023, places; measured 2026-11-10); the largest state is assumed to be 8% of it, at about 450 bytes of text a row |
+| DuckDB sort space for that partition | 1 to 2 GB | Inference |
+| The finished Parquet file before it is copied to the share | about 150 MB | Planning figure of 15 bytes a row |
+
+Peak under about 7 GB, for minutes; nothing after a run. Not measured; the
+pilot records the peak. Scratch stays local because converting a partition
+is many small writes, which a share does slowly, and so that the database
+is never read at network speed.
+
+How writes to the share stay correct, in A and in B. It uses only operations SMB does
 reliably, and relies on none it does not:
 
 | It does | It never relies on |
 |---|---|
 | Create a new file under a temporary name, then rename it within the same folder | File locks, hard links or symlinks |
-| Copy data files first, then manifests, then the catalog, then replace `current.json` last | Timestamps to detect change (it compares the manifest's size and SHA-256) |
-| Skip a file already present with the manifest's size | Overwriting a data file: names are fingerprints, so a name is written once |
-| Check each copied file's size, and its SHA-256 on `--verify` | Case-sensitive names, characters Windows forbids, or paths over 240 characters |
+| Write data files first, then the manifest, then the catalog, then replace `current.json` last | Timestamps to detect change (it compares the manifest's size and SHA-256) |
+| Skip a file already present with the manifest's size and hash | Overwriting a data file: names are fingerprints, so a name is written once |
+| Verify every copy (size and SHA-256) before it is listed in a manifest | Case-sensitive names, characters Windows forbids, or paths over 240 characters |
 | Retry the `current.json` replace when a reader has it open, then give up cleanly | Deleting anything on the share |
 
 Until `current.json` is replaced the share shows the previous snapshot,
-whole. If the share is unreachable the publish step fails and says so; the
-local snapshot is unaffected and the next run copies what is missing. A
-data-quality rule warns when the published snapshot is behind the local one.
+whole. A data file that no published manifest names is invisible to
+readers, because the catalog lists files exactly.
 
-The same step, pointed the other way, mirrors the share (or part of it) onto
-any machine's local disk for faster queries.
+**Analysis reads the share directly.** There is no local copy to fall back
+on, so query speed is network speed, and this is the real cost of the
+choice:
 
-**Reading over the network: what it costs.** DuckDB reads the share like any
-folder. Nothing breaks, but it is slower than a local disk:
+| Link | Throughput | A query that needs 2 GB of column data |
+|---|---|---|
+| Gigabit | about 110 MB a second | about 20 seconds |
+| 2.5 gigabit | about 280 MB a second | about 7 seconds |
+| 10 gigabit | up to about 1,100 MB a second, or the server's SSD and SMB speed if lower | about 2 seconds |
+| Local NVMe, for comparison | several thousand MB a second | about a second |
 
-- Throughput is capped by the link. Gigabit Ethernet moves about 110 MB a
-  second; the warehouse machine's NVMe moves several thousand. A query that
-  needs 2 GB of column data waits about 20 seconds on gigabit and about a
-  second locally. A 2.5 or 10 gigabit link narrows this in proportion.
+These are arithmetic from link speeds, not timings. The owner describes the
+network as fast; its actual speed is not recorded yet.
+
 - Each file opened costs round trips. A query that filters on release, year,
   level or state opens only the matching folders (rule 9). One that does
   not, such as a single measure across every year and level, opens every
-  file of the dataset before reading any data.
-- DuckDB's own scratch space must stay on a local disk
-  (`SET temp_directory`), never on the share.
+  file of the dataset (about 3,000 for ACS) before reading any data.
+- DuckDB's own scratch space must be on a local disk
+  (`SET temp_directory`), never on the share. A large sort or join uses
+  local space while it runs.
+- With the server off there is no analysis. The warehouse and the site are
+  unaffected.
 
-So: small and filtered queries are fine from the share. For heavy or
-repeated work, query the local root on the warehouse machine, or mirror the
-datasets needed onto the machine in use. None of this is measured yet; the
-pilot times the same three queries against the share and the local root.
-
-The direct alternative (a CIFS volume mounted only in a separate export
-container, so the scheduler does not depend on it) stays possible and is
-recorded under "Alternatives considered".
+If a piece of work proves too slow over the link, a copy tool can mirror
+chosen datasets onto a local disk for that work. That
+is an opt-in for one job, not part of the standing design.
 
 ## Size
 
@@ -318,8 +354,7 @@ Against the 2 TB network drive: 60 GB is 3% of it and the 100 GB budget is
 5%. At a deliberately pessimistic 50 bytes a row the ACS files would be
 about 143 GB, 7%. Revision history, if it is ever exported, would be several
 times the newest-figures size and is not sized here; even at ten times the
-budget it fits. The local root needs the same space on drive H, which has
-about 4 TB free.
+budget it fits. The warehouse machine holds no lasting copy (rule 12).
 
 The first build slice replaces the assumption with a measurement: one ACS
 year at tract and place grain for one state is exported and its bytes per row
@@ -331,7 +366,8 @@ is **not known** and is measured the same way.
 | Option | Why not |
 |---|---|
 | **DuckLake** (DuckDB's lakehouse format, 1.0 in April 2026) | It provides snapshots and file tracking natively and is the closest alternative. Not chosen now: its catalog is a database file with one writer, so an analyst's open session and the export can block each other; it would not remove the need for our own change detection or freshness record; and it is one more format to keep in step. The Parquet files written here can be registered in a DuckLake later without copying, so this choice is cheap to revisit. **Revisit if** time travel across snapshots becomes a real need or the hand-kept manifest grows awkward. |
-| Write straight to the share from Docker (CIFS volume) | One copy instead of two, but a share password in the compose environment, a container that will not start when the server is down, and the database snapshot held open at network speed. Acceptable only in its own export container. **Revisit if** the 60 GB local copy is unwanted. |
+| Mount the share on the scheduler container | A server reboot would stop every load. Rule 12 mounts it only in the export's own container. |
+| Keep a lasting local copy and publish a second one to the share | Faster analysis on the warehouse machine, at 60 GB of local disk. Offered and declined by the owner (2026-12-07): the network is fast and the server's SSD is enterprise grade. |
 | Overwrite one file per partition in place | Simpler globs for other tools, but a reader can see half of an export, a crash leaves a mix, and replacing an open file fails on Windows. |
 | A full dated folder per export | Rewrites everything each run. Breaks the churn rule and multiplies the size by the number of snapshots kept. |
 | `pg_duckdb` inside the warehouse | Adds an extension and a crash risk to the source of truth, and still needs the stack running. |
@@ -340,13 +376,17 @@ is **not known** and is measured the same way.
 
 ## Consequences
 
-- One new scheduled job, one mounted local folder, one host task that
-  publishes to the share, and one new Python dependency (`duckdb`, pinned).
+- One new Python dependency (`duckdb`, pinned).
   Rows reach DuckDB as the text Postgres prints (`COPY ... TO STDOUT`), so no
   DuckDB extension is downloaded and a `numeric` never passes through
   floating point.
-- The files exist twice: on the warehouse machine and on the share. About
-  60 GB each.
+- The files exist once, on the share. The warehouse machine uses under
+  about 7 GB of scratch while an export runs and nothing afterwards.
+- One more container (`analytics-export`) and, for an SMB share, one more
+  secret in `stack.env`.
+- Analysis speed is the network's, and analysis needs the server on.
+- The export is not an Airflow DAG, so its runs do not appear in the Airflow
+  UI. Its log and `meta.freshness` are where to look.
 - The first full export reads all of gold once. That is a heavy read on a
   machine whose warehouse is normally off. It needs the owner's go-ahead and
   runs per partition, so it can stop and resume.
