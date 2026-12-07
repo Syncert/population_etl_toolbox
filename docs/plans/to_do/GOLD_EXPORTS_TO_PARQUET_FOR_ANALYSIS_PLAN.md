@@ -144,12 +144,28 @@ chooses the first, subject to one test.
 |---|---|---|---|
 | Lasting local copy | None | None | None |
 | Local space during a run | Under about 7 GB of scratch | Under about 10 GB, capped at 27 GB if the server is down | Under about 7 GB |
-| Share password stored | Yes for SMB (`stack.env`); none for NFS | No | Yes |
+| Share password stored | Yes (`stack.env`) | No | Yes |
 | Server down | Export container retries; loads and site unaffected | Export pauses when staging is full | Export fails, retries next hour |
 | Parts | One container | Container, host task, delete step | Container, one new library |
 
+**The share is SMB** (Nick, 2026-12-07: "I can create it as a Samba
+share"). What Nick creates on the server before the mount test:
+
+| Thing | Value | Why |
+|---|---|---|
+| Share | `warehouse_analytics`, on the 2 TB SSD | One share for this and nothing else |
+| Export account | `analytics_export`, own password, no shell login | The only writer. Its password goes into `stack.env`, typed by Nick |
+| Its rights | Read and write on this share only | A leaked password exposes only copies of public figures |
+| Nick's own account | Read only on this share | Analysis never writes to the share |
+| Protocol | SMB 3.0 or newer; SMB 1 and guest off | The mount asks for `vers=3.0` |
+
+The password must not contain a comma. Step-by-step setup (including a
+`smb.conf` block, which assumes a Linux server and has not been run on it)
+and the test script are in the project Library:
+`analytics_export/SHARE_SETUP.md` and `analytics_export/SHARE_MOUNT_TEST.ps1`.
+
 **A in practice.** A compose service `analytics-export` with two volumes:
-the share (`driver: local`, `type: cifs` or `nfs`, options from
+the share (`driver: local`, `type: cifs`, `vers=3.0`, `uid=50000`, account from
 `stack.env`) and a scratch volume. It runs
 `python -m scripts.analytics_export --watch`: an hourly check that ends in
 seconds when no source has published. It is not an Airflow DAG, so the
@@ -171,11 +187,12 @@ is the only delete in the design.
 | Claim | Status |
 |---|---|
 | Windows network paths cannot be bind-mounted into Docker Desktop containers | Read in Docker's forum and docs, 2026-12-06. Not tested here |
-| Docker's `local` volume driver mounts CIFS and NFS | Documented by Docker |
+| Docker's `local` volume driver mounts CIFS (SMB) | Documented by Docker |
 | OFFICE_LAB's Docker VM can mount this particular share | Assumed. Not tested |
 | A container on OFFICE_LAB can reach the server | Assumed. Not tested |
 | Rename and pointer replace behave on this server | Assumed. Not tested |
-| Server operating system, SMB or NFS, link speed, share path | Not known |
+| Protocol | SMB, a Samba share (Nick, 2026-12-07) |
+| Server operating system, link speed, share path | Not known |
 
 **The costs, plainly.**
 
@@ -383,8 +400,13 @@ One step does not need the warehouse and can go first:
    temporary name, renames it, reads it back, replaces a small pointer file
    twice, and times a 1 GB write and read. It leaves two small test files in
    the folder Nick names. Pass means option A; fail means option B. The
-   timing replaces the link-speed arithmetic above. Nick enters the share
-   account on OFFICE_LAB; it is never pasted into chat.
+   timing replaces the link-speed arithmetic above. Nick runs
+   `SHARE_MOUNT_TEST.ps1` himself and types the share account at its
+   prompts; the password is masked in the output and never pasted into
+   chat. The script removes the Docker volume definition it created,
+   because that definition holds the password. Its shell steps pass
+   against an ordinary folder; the PowerShell wrapper and the mount itself
+   have not been run.
 
 ## Acceptance criteria
 
@@ -411,6 +433,6 @@ One step does not need the warehouse and can go first:
 
 1. Accept ADR-0016 as proposed (plain Parquet with our own manifest, newest
    figures only, files never overwritten)?
-2. The server: what it runs, SMB or NFS, the share path, and the link
+2. The server: create the Samba share and account above; what it runs, the share path, and the link
    speed to OFFICE_LAB. Then a go for the five-minute mount test.
 3. Build slice 4 (the analyst login) or leave it?
