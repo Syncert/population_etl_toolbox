@@ -241,13 +241,12 @@ Three ways were compared:
 
 | | A. Share mounted as a Docker volume, in a dedicated export container (**chosen, subject to the test below**) | B. Local staging, then a Windows host task copies to the share (**fallback**) | C. The export speaks SMB itself, no mount |
 |---|---|---|---|
-| How | Compose volume, `driver: local`, `type: cifs` (or `nfs`), mounted only into an `analytics-export` service | Export writes to a local folder; a scheduled task on the host copies, verifies, then removes the staged file | A Python SMB client library uploads each finished file |
+| How | Compose volume, `driver: local`, `type: cifs`, mounted only into an `analytics-export` service | Export writes to a local folder; a scheduled task on the host copies, verifies, then removes the staged file | A Python SMB client library uploads each finished file |
 | Lasting local copy | None | None (staging is emptied after each verified copy) | None |
-| Share password stored | Yes, in `stack.env`, for CIFS. None for NFS | No. The host task runs as the signed-in Windows user | Yes, in `stack.env` |
+| Share password stored | Yes, in `stack.env` | No. The host task runs as the signed-in Windows user | Yes, in `stack.env` |
 | If the server is down | Only the export container fails to start, and retries. Loads, scheduler and site are unaffected | Staging fills to its cap, the export pauses | The export fails with an ordinary error |
 | Moving parts | One container | A container, a host task, and a delete step | One container, one new library |
 | Catalog built where | In the export container (it sees the files as a folder) | On the host | On an analyst's machine (the container cannot open the files as a folder) |
-| Works with NFS | Yes | Yes (if Windows has the share mounted) | No |
 
 **Chosen: A.** It is the direct answer to the question, it has the fewest
 parts, and it needs no deletion step. What made a mounted share dangerous in
@@ -262,16 +261,35 @@ and a scratch volume. Use an account on the server that can write only that
 folder; its password sits in `stack.env` beside the database passwords and
 never in the repository.
 
+**The transport is SMB** (owner, 2026-12-07: he will create the share as a
+Samba share). NFS was the other candidate and is not used: Windows reads SMB
+natively, so the owner opens the same files from his own machine with no
+extra client. What the owner creates on the server:
+
+| Thing | Value |
+|---|---|
+| Share | `warehouse_analytics`, holding this export and nothing else |
+| Export account | `analytics_export`: read and write on this share only, no other share, no shell login |
+| The owner's own account | Read only on this share |
+| Protocol | SMB 3.0 or newer; SMB 1 and guest access off |
+
+The export mounts with `vers=3.0`, `uid=50000` (the image's user), and the
+account above. The password must not contain a comma, because mount options
+are comma separated. Docker keeps mount options, password included, in the
+volume's definition on the warehouse machine, so the password is exactly as
+exposed as the database passwords in `stack.env` and no more.
+
 **What is verified and what is assumed.**
 
 | Claim | Status |
 |---|---|
 | A UNC path or mapped drive cannot be bind-mounted on Docker Desktop for Windows | Read in Docker's forum and documentation, 2026-12-06. Not tested on OFFICE_LAB |
-| Docker's `local` volume driver takes CIFS and NFS mount options | Documented by Docker |
+| Docker's `local` volume driver takes CIFS (SMB) mount options | Documented by Docker |
 | Docker Desktop's Linux VM on OFFICE_LAB can actually mount this server's share | **Assumed. Not tested.** Depends on the VM's kernel and the server's SMB version |
 | A container on OFFICE_LAB can reach the server | **Assumed** (standard Docker behaviour). Not tested |
 | Rename-into-place and replacing `current.json` behave on this server as the table below requires | **Assumed. Not tested** |
-| What the server runs, whether it offers SMB or NFS, and the link speed | **Not known** |
+| The share's protocol | SMB, served by Samba (owner, 2026-12-07) |
+| What the server runs, the share path, and the link speed | **Not known** |
 
 **The test that settles it** (five minutes, needs Docker Desktop running but
 not the warehouse): start a throwaway container with the share mounted,
