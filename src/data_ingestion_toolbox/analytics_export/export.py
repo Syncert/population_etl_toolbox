@@ -138,11 +138,16 @@ def export_datasets(
     memory_limit: str = "4GB",
     threads: int = 4,
     scratch_directory: str | Path | None = None,
+    only: Mapping[str, str] | None = None,
 ) -> ExportSummary:
     """Bring the files in line with gold, rewriting nothing that is unchanged.
 
     The manifest is published after each dataset, so a run that stops keeps
     what it finished and the next run resumes from there.
+
+    `only` limits the run to partitions whose keys have these values (a
+    pilot). Files of other partitions are kept as they are, and the dataset
+    is recorded as incomplete until a run without `only` has read it all.
     """
     import duckdb
 
@@ -175,6 +180,7 @@ def export_datasets(
                     dataset,
                     prior,
                     full=full,
+                    only=dict(only or {}),
                     snapshot_id=snapshot_id,
                     now=now,
                 )
@@ -210,6 +216,7 @@ def _export_dataset(
     prior: DatasetState | None,
     *,
     full: bool,
+    only: Mapping[str, str],
     snapshot_id: str,
     now: Callable[[], datetime],
 ) -> tuple[DatasetState | None, DatasetOutcome]:
@@ -221,9 +228,17 @@ def _export_dataset(
     watermark, published_at = published if published else (None, None)
 
     # Rule 5, step 1: a source that has published nothing since is not read.
+    for name in only:
+        if name not in dataset.partition_by:
+            raise AnalyticsExportError(
+                f"{dataset.key} is not partitioned by {name!r}; it cannot be "
+                "limited by it."
+            )
     if (
         not full
+        and not only
         and prior is not None
+        and prior.complete
         and published is not None
         and prior.registry_version == dataset.version
         and (prior.source_watermark, prior.gold_published_at)
@@ -247,10 +262,20 @@ def _export_dataset(
         and prior.partition_by == list(dataset.partition_by)
     )
 
-    files: list[PartitionFile] = []
+    def chosen(keys: Mapping[str, Any]) -> bool:
+        return all(str(keys[name]) == value for name, value in only.items())
+
+    # A limited run keeps every other partition's file as the snapshot has it.
+    files: list[PartitionFile] = (
+        [item for item in prior.files if not chosen(item.keys)]
+        if only and prior and same_shape
+        else []
+    )
     outcome = DatasetOutcome(dataset.key, "unchanged")
-    newest: str | None = None
+    newest: str | None = prior.newest_period if only and prior else None
     for keys in reader.partitions(dataset):
+        if not chosen(keys):
+            continue
         csv_path = scratch / "partition.csv"
         reader.write_csv(dataset, columns, keys, csv_path)
         _stage(engine, csv_path, columns)
@@ -330,6 +355,7 @@ def _export_dataset(
         ),
         newest_period=newest,
         reviewed_by=dataset.reviewed_by,
+        complete=not only,
         files=files,
     )
     return state, outcome

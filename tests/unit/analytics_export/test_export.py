@@ -493,3 +493,31 @@ def test_a_root_that_is_not_a_folder_is_refused(tmp_path):
     with pytest.raises(ExportTargetError, match="Only a folder is supported"):
         open_target("s3://bucket/warehouse_analytics")
     assert open_target(tmp_path).root == tmp_path
+
+
+def test_a_pilot_exports_only_the_chosen_partitions_and_is_never_skipped(
+    gold, tmp_path
+):
+    """Covers: ETL-141 — a pilot exports only the chosen partitions and is never skipped."""
+    pilot = _run(gold, tmp_path, only={"year": "1980"})
+    assert pilot.files_written == 1
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert state.complete is False and state.rows == 1
+
+    # Nothing published since, yet the rest is read: a pilot is not the dataset.
+    rest = _run(gold, tmp_path)
+    assert rest.files_written == 3
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert state.complete is True and state.rows == 5
+
+    # A later limited run keeps every other partition's file in the snapshot.
+    before = _files(tmp_path)
+    gold.db.execute("UPDATE gold SET value = 13 WHERE year = 1980")
+    again = _run(gold, tmp_path, only={"year": "1980"})
+    assert again.files_written == 1
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert state.rows == 5 and state.complete is False
+    assert len(set(_files(tmp_path)) & set(before)) == 3
+
+    with pytest.raises(AnalyticsExportError, match="not partitioned by"):
+        _run(gold, tmp_path, only={"metric_code": "m:a"})

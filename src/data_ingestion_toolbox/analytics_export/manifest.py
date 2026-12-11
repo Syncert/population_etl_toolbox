@@ -50,6 +50,9 @@ class DatasetState:
     changed_in_snapshot: str
     newest_period: str | None
     reviewed_by: str | None = None
+    #: False while only some partitions have been exported (a pilot). An
+    #: incomplete dataset is always read again, never skipped.
+    complete: bool = True
     files: list[PartitionFile] = field(default_factory=list)
 
     @property

@@ -71,6 +71,15 @@ def main() -> int:
         "--dataset", action="append", help="source.dataset; repeat for several"
     )
     parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="a pilot: export only partitions with this key value, for example "
+        "--only vintage_year=2023 --only state_fips=55. The dataset stays "
+        "marked incomplete until a run without --only",
+    )
+    parser.add_argument(
         "--full",
         action="store_true",
         help="read every dataset even where its source has not published; "
@@ -82,6 +91,8 @@ def main() -> int:
         help="read only each source's publication state and say what would be read",
     )
     args = parser.parse_args()
+    if any("=" not in item for item in args.only):
+        parser.error("--only takes KEY=VALUE")
 
     values = load_env_file(Path(args.env_file))
     environment = {**values, **os.environ}
@@ -119,6 +130,7 @@ def main() -> int:
         root,
         chosen,
         full=args.full,
+        only=dict(item.split("=", 1) for item in args.only),
         scratch_directory=args.scratch
         or environment.get("ANALYTICS_SCRATCH_DIR")
         or None,
