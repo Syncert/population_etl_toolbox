@@ -12,7 +12,7 @@
   (rules 3, 8, 9, 10; rule 12 becomes the second phase).
 - **Date:** 2026-12-06
 - **Decision owners:** Repository owner and data-product maintainers
-- **Related work:** [`GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md`](../plans/to_do/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md)
+- **Related work:** [`GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md`](../plans/in_progress/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md)
   (the build plan); stage 1 of
   [`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](../plans/to_do/THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md),
   which named this option and left it waiting for a trigger.

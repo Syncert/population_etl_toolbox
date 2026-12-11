@@ -1,8 +1,9 @@
 """The DuckDB catalog: views over one snapshot's files, plus `meta.freshness`.
 
 Rebuilt from the manifest, for wherever the folder now is. The views name the
-snapshot's files exactly: superseded files stay on disk (ADR-0016 rule 10),
-so a folder glob would read rows twice.
+snapshot's files exactly, so the catalog is right even in the moment a
+replaced file is still in its folder (ADR-0016 rule 10). The files stand
+without it: any Parquet reader can open `data/<source>/<dataset>`.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from data_ingestion_toolbox.analytics_export.manifest import (
     Manifest,
     read_current_manifest,
 )
+from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 
 LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +43,7 @@ def build_catalog(
     """
     import duckdb
 
-    manifest = manifest or read_current_manifest(root)
+    manifest = manifest or read_current_manifest(DirectoryTarget(root))
     if manifest is None:
         raise FileNotFoundError(f"no snapshot has been published under {root}")
     base = reader_root.replace("\\", "/").rstrip("/") + "/" if reader_root else ""
@@ -95,11 +97,20 @@ def build_catalog(
                     "'" + f"{base}{item.path}".replace("'", "''") + "'"
                     for item in state.files
                 )
-                # The partition columns are in the files; the folder names are for
-                # people, and reading them would turn a null key into text.
-                body = (
-                    f"SELECT * FROM read_parquet([{listed}], hive_partitioning = false)"
+                # A filter on a partition key is answered from folder names
+                # (rule 9). The key's type is declared, never guessed: a
+                # guess reads state '01' as the number 1. The same columns
+                # are in the files, so the rows returned are the files' own.
+                kinds = {name: kind for name, kind in state.columns}
+                typed = ", ".join(
+                    f"'{name}': '{kinds[name]}'" for name in state.partition_by
                 )
+                options = (
+                    f"hive_partitioning = true, hive_types = {{{typed}}}"
+                    if state.partition_by
+                    else "hive_partitioning = false"
+                )
+                body = f"SELECT * FROM read_parquet([{listed}], {options})"
             else:
                 # No rows were published: an empty relation with gold's columns.
                 typed = ", ".join(

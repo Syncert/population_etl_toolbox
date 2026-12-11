@@ -63,6 +63,11 @@ def main() -> int:
     parser.add_argument("--env-file", default="infra/docker/stack.env")
     parser.add_argument("--root", help="overrides ANALYTICS_EXPORT_ROOT")
     parser.add_argument(
+        "--scratch",
+        help="local folder for work files, outside the root; overrides "
+        "ANALYTICS_SCRATCH_DIR. Default: the system temporary folder",
+    )
+    parser.add_argument(
         "--dataset", action="append", help="source.dataset; repeat for several"
     )
     parser.add_argument(
@@ -109,7 +114,15 @@ def main() -> int:
             )
         return 0
 
-    summary = export_datasets(reader, root, chosen, full=args.full)
+    summary = export_datasets(
+        reader,
+        root,
+        chosen,
+        full=args.full,
+        scratch_directory=args.scratch
+        or environment.get("ANALYTICS_SCRATCH_DIR")
+        or None,
+    )
     for outcome in summary.outcomes:
         print(
             f"{outcome.key:40} {outcome.status:10} rows={outcome.rows:,} "

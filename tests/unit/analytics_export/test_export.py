@@ -23,10 +23,16 @@ from data_ingestion_toolbox.analytics_export import (
     read_current_manifest,
     resolve_export_root,
 )
+from data_ingestion_toolbox.analytics_export.manifest import MANIFEST_DIRECTORY
 from data_ingestion_toolbox.analytics_export.registry import (
     DATASETS,
     DERIVED,
     Dataset,
+)
+from data_ingestion_toolbox.analytics_export.target import (
+    ExportTargetError,
+    open_target,
+    sha256_of,
 )
 
 pytestmark = pytest.mark.unit
@@ -249,10 +255,14 @@ def test_one_changed_row_replaces_one_partition_file_only(gold, tmp_path):
 
     after = _files(tmp_path)
     assert summary.files_written == 1
-    # Every earlier file is still on disk, untouched: files are never changed.
-    assert all(after[path] == stamp for path, stamp in before.items())
-    added = set(after) - set(before)
+    added, gone = set(after) - set(before), set(before) - set(after)
     assert len(added) == 1 and "year=1980" in next(iter(added))
+    # Every other file is untouched, and the replaced one was moved aside
+    # under the same path, not deleted (rule 10).
+    assert all(after[path] == before[path] for path in set(after) & set(before))
+    assert len(gone) == 1
+    moved = tmp_path / "superseded" / Path(next(iter(gone))).relative_to("data")
+    assert moved.is_file()
     # The catalog reads the new snapshot only: the old 1980 file is not counted.
     assert _read(tmp_path, "SELECT count(*), sum(value) FROM fixture.observations") == [
         (5, Decimal("54397237597.340001"))
@@ -279,7 +289,8 @@ def test_row_order_does_not_change_a_fingerprint_but_a_null_does(gold, tmp_path)
 
     gold.db.execute("UPDATE gold SET note = NULL WHERE note = ''")
     assert _run(gold, tmp_path, full=True).files_written == 1
-    assert len(_files(tmp_path)) == len(before) + 1
+    assert len(_files(tmp_path)) == len(before)
+    assert len(list((tmp_path / "superseded").rglob("*.parquet"))) == 1
 
 
 def test_a_held_row_fails_the_dataset_and_publishes_nothing(gold, tmp_path):
@@ -375,3 +386,110 @@ def test_the_held_religion_studies_carry_their_lock():
     """Covers: ETL-141 — the held religion studies carry their lock."""
     entry = next(e for e in DATASETS if e.key == "religion_census.observations")
     assert entry.must_be_empty == "study_year >= 2000"
+
+
+def test_folders_use_hive_names_and_a_null_key_is_the_hive_null(gold, tmp_path):
+    """Covers: ETL-141 — folders use hive names and a null key is the hive null."""
+    _run(gold, tmp_path)
+    folders = {str(Path(path).parent) for path in _files(tmp_path)}
+    assert "data/fixture/observations/year=1980/state_fips=55" in folders
+    assert any(
+        folder.endswith("state_fips=__HIVE_DEFAULT_PARTITION__") for folder in folders
+    )
+
+
+def test_a_leading_zero_and_a_null_key_survive_in_other_readers(gold, tmp_path):
+    """Covers: ETL-141 — a leading zero and a null key survive in other readers."""
+    gold.add((1980, "01", "state:01", "pop", Decimal(7), "", False))
+    _run(gold, tmp_path)
+    pattern = (tmp_path / "data/fixture/observations").as_posix() + "/**/*.parquet"
+
+    # DuckDB with no catalog and nothing declared: the files carry the column.
+    plain = duckdb.connect()
+    codes = plain.execute(
+        f"SELECT DISTINCT state_fips FROM read_parquet('{pattern}', "
+        "hive_partitioning = true) ORDER BY 1 NULLS LAST"
+    ).fetchall()
+    assert codes == [("01",), ("27",), ("55",), (None,)]
+    # The catalog skips folders on a declared key and returns the same text.
+    assert _read(
+        tmp_path,
+        "SELECT state_fips, value FROM fixture.observations WHERE state_fips = '01'",
+    ) == [("01", Decimal("7.000000"))]
+    assert _read(
+        tmp_path, "SELECT count(*) FROM fixture.observations WHERE state_fips IS NULL"
+    ) != [(0,)]
+
+    polars = pytest.importorskip("polars")
+    frame = polars.scan_parquet(pattern, hive_partitioning=True).collect()
+    assert frame.schema["state_fips"] == polars.String
+    assert set(frame["state_fips"].to_list()) == {"01", "27", "55", None}
+
+
+def test_the_manifest_lets_any_reader_list_and_check_the_files(gold, tmp_path):
+    """Covers: ETL-141 — the manifest lets any reader list and check the files."""
+    import json
+
+    _run(gold, tmp_path)
+    pointer = json.loads((tmp_path / "current.json").read_text(encoding="utf-8"))
+    assert pointer["manifest"].startswith(MANIFEST_DIRECTORY + "/")
+    document = json.loads((tmp_path / pointer["manifest"]).read_text(encoding="utf-8"))
+    state = document["datasets"]["fixture.observations"]
+    assert state["partition_by"] == ["year", "state_fips"]
+    assert ["state_fips", "VARCHAR"] in state["columns"]
+    listed = {item["path"] for item in state["files"]}
+    assert listed == set(_files(tmp_path))
+    for item in state["files"]:
+        assert "\\" not in item["path"]
+        assert sha256_of(tmp_path / item["path"]) == item["sha256"]
+        assert (tmp_path / item["path"]).stat().st_size == item["bytes"]
+
+
+def test_a_stray_file_from_a_stopped_run_is_moved_aside_at_the_next_change(
+    gold, tmp_path
+):
+    """Covers: ETL-141 — a stray file from a stopped run is moved aside at the next change."""
+    _run(gold, tmp_path)
+    stray = tmp_path / "data/fixture/observations/year=1980/state_fips=55/old.parquet"
+    stray.write_bytes(b"left by a run that stopped")
+    gold.db.execute("UPDATE gold SET value = 14 WHERE year = 1990")
+    gold.state = ("2023", "t2")
+
+    _run(gold, tmp_path)
+
+    assert not stray.exists()
+    kept = (
+        tmp_path / "superseded/fixture/observations/year=1980/state_fips=55/old.parquet"
+    )
+    assert kept.read_bytes() == b"left by a run that stopped"
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert {item.path for item in state.files} == set(_files(tmp_path))
+
+
+def test_a_partition_value_that_cannot_be_a_folder_name_stops_the_export(tmp_path):
+    """Covers: ETL-141 — a partition value that cannot be a folder name stops the export."""
+    gold = StandInGold()
+    gold.add((1980, "New York", "state:36", "pop", Decimal(1), "", False))
+    with pytest.raises(AnalyticsExportError, match="cannot be used as a folder name"):
+        _run(gold, tmp_path)
+    assert read_current_manifest(tmp_path) is None
+
+
+def test_scratch_is_outside_the_root_and_nothing_is_left_in_it(gold, tmp_path):
+    """Covers: ETL-141 — scratch is outside the root and nothing is left in it."""
+    root, scratch = tmp_path / "root", tmp_path / "scratch"
+    scratch.mkdir()
+    _run(gold, root, scratch_directory=scratch)
+    assert list(scratch.iterdir()) == []
+    assert sorted(path.name for path in root.iterdir()) == [
+        "current.json",
+        "data",
+        "manifests",
+    ]
+
+
+def test_a_root_that_is_not_a_folder_is_refused(tmp_path):
+    """Covers: ETL-141 — a root that is not a folder is refused."""
+    with pytest.raises(ExportTargetError, match="Only a folder is supported"):
+        open_target("s3://bucket/warehouse_analytics")
+    assert open_target(tmp_path).root == tmp_path

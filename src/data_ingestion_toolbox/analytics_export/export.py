@@ -13,6 +13,7 @@ import hashlib
 import logging
 import os
 import shutil
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -28,13 +29,19 @@ from data_ingestion_toolbox.analytics_export.manifest import (
     read_current_manifest,
 )
 from data_ingestion_toolbox.analytics_export.registry import Dataset
+from data_ingestion_toolbox.analytics_export.target import (
+    DATA_DIRECTORY,
+    DirectoryTarget,
+    open_target,
+    sha256_of,
+)
 
 LOGGER = logging.getLogger(__name__)
 
 EXPORT_ROOT_SETTING = "ANALYTICS_EXPORT_ROOT"
-DATA_DIRECTORY = "data"
-SCRATCH_DIRECTORY = "_scratch"
-NULL_PARTITION = "_none"
+SCRATCH_SETTING = "ANALYTICS_SCRATCH_DIR"
+#: The folder name Hive readers (DuckDB, Polars, pyarrow) take as a null key.
+NULL_PARTITION = "__HIVE_DEFAULT_PARTITION__"
 
 #: DuckDB types whose exact sum is compared with Postgres after a write.
 _EXACT_PREFIXES = ("DECIMAL", "BIGINT", "INTEGER", "SMALLINT")
@@ -130,6 +137,7 @@ def export_datasets(
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     memory_limit: str = "4GB",
     threads: int = 4,
+    scratch_directory: str | Path | None = None,
 ) -> ExportSummary:
     """Bring the files in line with gold, rewriting nothing that is unchanged.
 
@@ -138,15 +146,19 @@ def export_datasets(
     """
     import duckdb
 
-    root.mkdir(parents=True, exist_ok=True)
-    scratch = root / SCRATCH_DIRECTORY / f"run-{os.getpid()}"
-    scratch.mkdir(parents=True, exist_ok=True)
+    target = open_target(root)
+    target.root.mkdir(parents=True, exist_ok=True)
+    # Scratch is local and outside the root (rule 8): converting a partition
+    # is many small writes, and the root may be a network share.
+    scratch = Path(
+        tempfile.mkdtemp(prefix="analytics-export-", dir=scratch_directory or None)
+    )
     engine = duckdb.connect()
     engine.execute(f"SET memory_limit = '{memory_limit}'")
     engine.execute(f"SET threads = {int(threads)}")
     engine.execute(f"SET temp_directory = '{(scratch / 'duckdb').as_posix()}'")
 
-    current = read_current_manifest(root)
+    current = read_current_manifest(target)
     started = now()
     snapshot_id = started.strftime("%Y%m%dT%H%M%SZ")
     summary = ExportSummary(snapshot_id=None)
@@ -158,7 +170,7 @@ def export_datasets(
                 state, outcome = _export_dataset(
                     engine,
                     reader,
-                    root,
+                    target,
                     scratch,
                     dataset,
                     prior,
@@ -178,7 +190,10 @@ def export_datasets(
                 created_at=started.isoformat(),
                 datasets=datasets_now,
             )
-            publish_manifest(root, current)
+            publish_manifest(target, current)
+            # Rule 10: after the pointer names the new files, the replaced
+            # ones leave `data/`, so a folder read returns current gold.
+            _move_replaced_aside(target, dataset, state)
             summary.snapshot_id = snapshot_id
     finally:
         engine.close()
@@ -189,7 +204,7 @@ def export_datasets(
 def _export_dataset(
     engine: Any,
     reader: GoldReader,
-    root: Path,
+    target: DirectoryTarget,
     scratch: Path,
     dataset: Dataset,
     prior: DatasetState | None,
@@ -213,7 +228,7 @@ def _export_dataset(
         and prior.registry_version == dataset.version
         and (prior.source_watermark, prior.gold_published_at)
         == (watermark, published_at)
-        and all((root / item.path).exists() for item in prior.files)
+        and all(target.exists(item.path) for item in prior.files)
     ):
         return None, DatasetOutcome(dataset.key, "skipped", rows=prior.rows)
 
@@ -226,7 +241,11 @@ def _export_dataset(
             )
     exact = [name for name, kind in columns if kind.startswith(_EXACT_PREFIXES)]
     known = {_keys_id(item.keys): item for item in prior.files} if prior else {}
-    same_shape = prior is not None and prior.columns == [list(c) for c in columns]
+    same_shape = (
+        prior is not None
+        and prior.columns == [list(c) for c in columns]
+        and prior.partition_by == list(dataset.partition_by)
+    )
 
     files: list[PartitionFile] = []
     outcome = DatasetOutcome(dataset.key, "unchanged")
@@ -250,7 +269,7 @@ def _export_dataset(
             existing is not None
             and same_shape
             and existing.fingerprint == fingerprint
-            and (root / existing.path).exists()
+            and target.exists(existing.path)
         ):
             files.append(existing)
             continue
@@ -258,26 +277,32 @@ def _export_dataset(
         _refuse_held_rows(engine, dataset)
         _reconcile(engine, reader, dataset, exact, keys, rows)
         relative = _partition_path(dataset, keys, fingerprint)
-        target = root / relative
-        if not target.exists():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            writing = target.with_name(target.name + ".writing")
-            order = ", ".join(f'"{name}"' for name in dataset.sort_by)
-            engine.execute(
-                "COPY (SELECT * FROM stage"
-                + (f" ORDER BY {order}" if order else "")
-                + f") TO '{writing.as_posix()}' (FORMAT parquet, COMPRESSION zstd)"
-            )
-            os.replace(writing, target)
+        built = scratch / "partition.parquet"
+        order = ", ".join(f'"{name}"' for name in dataset.sort_by)
+        engine.execute(
+            "COPY (SELECT * FROM stage"
+            + (f" ORDER BY {order}" if order else "")
+            + f") TO '{built.as_posix()}' (FORMAT parquet, COMPRESSION zstd)"
+        )
+        checksum = sha256_of(built)
+        size = built.stat().st_size
+        if not target.exists(relative):
+            target.put_file(built, relative, sha256=checksum)
             outcome.files_written += 1
-            outcome.bytes_written += target.stat().st_size
+            outcome.bytes_written += size
+        else:
+            # Same rows as a file already in place (an earlier run stopped
+            # before publishing). Its bytes are what the manifest records.
+            checksum = sha256_of(target.root / relative)
+            size = target.size(relative)
         files.append(
             PartitionFile(
                 keys=dict(keys),
                 path=relative,
                 fingerprint=fingerprint,
                 rows=rows,
-                bytes=target.stat().st_size,
+                bytes=size,
+                sha256=checksum,
             )
         )
 
@@ -294,6 +319,7 @@ def _export_dataset(
         sharing=dataset.sharing,
         registry_version=dataset.version,
         columns=[list(column) for column in columns],
+        partition_by=list(dataset.partition_by),
         source_watermark=watermark,
         gold_published_at=published_at,
         exported_at=now().isoformat(),
@@ -384,9 +410,21 @@ def _reconcile(
             )
 
 
+def _move_replaced_aside(
+    target: DirectoryTarget, dataset: Dataset, state: DatasetState
+) -> None:
+    """Move every file under this dataset's folder that the current snapshot
+    does not name into `superseded/`. That covers the files just replaced
+    and anything an interrupted run left behind. Nothing is deleted."""
+    current = {item.path for item in state.files}
+    for path in target.data_files(f"{dataset.source}/{dataset.name}"):
+        if path not in current:
+            LOGGER.info("%s moved to %s", path, target.move_aside(path))
+
+
 def _partition_path(dataset: Dataset, keys: Mapping[str, Any], fingerprint: str) -> str:
     folders = [
-        f"{name}={NULL_PARTITION if keys[name] is None else _safe(keys[name])}"
+        f"{name}={NULL_PARTITION if keys[name] is None else _folder(dataset, name, keys[name])}"
         for name in dataset.partition_by
     ]
     return "/".join(
@@ -400,9 +438,26 @@ def _partition_path(dataset: Dataset, keys: Mapping[str, Any], fingerprint: str)
     )
 
 
-def _safe(value: Any) -> str:
+def _folder(dataset: Dataset, name: str, value: Any) -> str:
+    """A partition value as a folder name, unchanged or not at all.
+
+    Readers take the folder name as the value when they skip folders, so a
+    name that differs from the value would hide rows from a filter. A value
+    that cannot be a folder name on Windows and a share stops the export.
+    """
     text = str(value)
-    return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in text)
+    if (
+        not text
+        or text == NULL_PARTITION
+        or any(not (ch.isalnum() or ch in "-_.") for ch in text)
+        or text.endswith(".")
+    ):
+        raise AnalyticsExportError(
+            f"{dataset.key}: partition column {name} has the value {text!r}, "
+            "which cannot be used as a folder name unchanged. Partition on "
+            "another column."
+        )
+    return text
 
 
 def _keys_id(keys: Mapping[str, Any]) -> str:

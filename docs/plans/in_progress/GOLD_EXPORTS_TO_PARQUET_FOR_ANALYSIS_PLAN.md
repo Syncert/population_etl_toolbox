@@ -14,26 +14,26 @@ verify:
 
 ## Status
 
-To do. Requested by Nick on 2026-12-06: a long-term way to run custom
+In progress: slice 1, the prototype on drive G (Nick's go, 2026-12-11).
+Requested by Nick on 2026-12-06: a long-term way to run custom
 analytics without risking the live Postgres warehouse. He chose exporting
 gold to Parquet and querying it with DuckDB ("Designing for 2 is best. I'd
 rather start the long term approach"). The design is
 [ADR-0016](../../decisions/0016-gold-is-exported-to-parquet-for-analysis-off-the-warehouse.md),
 **proposed, not yet accepted**.
 
-**Planning only (Nick, 2026-12-06).** Nothing is built or deployed from this
-plan until he says so. The first thing he wants is the real storage figure;
-see "Getting the real storage figure". A first cut of slice 1 was written
-before that instruction and is parked as a patch outside the repository
-(`/mnt/project-files/analytics_export/slice1_wip.patch`), unmerged.
+**Planning only until 2026-12-11.** Nick asked for planning first
+(2026-12-06); the first cut of slice 1 written before that was parked and
+has now been reworked as listed under "Phase 0". Slices 2 to 4 and phase 1
+are not started. The real storage figure comes from the pilot.
 
 **Prototype first, on drive G (Nick, 2026-12-11).** He asked to prototype
 on a folder on OFFICE_LAB's drive G (SATA SSD) before any network setup, and
 for the export to suit many setups. See "Phase 0". The share becomes phase
-1. Still planning only: the prototype is slice 1 and waits for his go.
+1. He gave the go for the prototype (slice 1) the same day.
 
 This is stage 1 of
-[`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md).
+[`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](../to_do/THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md).
 Its trigger ("a question needs an ad-hoc scan and cannot become a gold
 table") has fired.
 
@@ -149,10 +149,14 @@ start. It writes nothing and needs no deploy.
 | Files and layout | Identical | Identical | Identical |
 | Switching to it | | Copy the folder, change two settings | Second writer implementation |
 
-- Settings: `ANALYTICS_HOST_DIR=G:\warehouse_analytics` (bind mounted at
-  `/opt/analytics`) and `ANALYTICS_EXPORT_ROOT=/opt/analytics`.
-- Run by hand: `python -m scripts.analytics_export --dataset ...` in a
-  one-off container. No hourly service, no Airflow DAG in phase 0.
+- No change to the running stack. The export is run by hand in a one-off
+  container of the scheduler image with the folder mounted for that run:
+  `docker compose ... run --rm -v G:\warehouse_analytics:/opt/analytics
+  airflow-scheduler python -m scripts.analytics_export --root /opt/analytics
+  --dataset ...`. No hourly service, no Airflow DAG, no new setting in
+  `stack.env` in phase 0. The image needs rebuilding once, for `duckdb`.
+- Work files go to the container's temporary folder (`--scratch` or
+  `ANALYTICS_SCRATCH_DIR` to move them) and are removed after each run.
 - Nick reads it from Windows directly, at SATA speed: 2 GB of column data
   in about 4 seconds at 500 MB/s (arithmetic, not timed).
 - Assumed, not tested: Docker Desktop on OFFICE_LAB bind-mounts a folder on
@@ -186,7 +190,7 @@ start. It writes nothing and needs no deploy.
 write order and temporary-name rules are kept, so phase 1 changes no code.
 The setup list and the test stay in the Library for phase 1.
 
-**Rework the parked slice-1 patch needs before it is used:**
+**Rework done to the parked slice-1 patch (2026-12-11):**
 
 1. Folder names: Hive `key=value`, and `__HIVE_DEFAULT_PARTITION__` for a
    null key in place of `_none`.
@@ -196,8 +200,10 @@ The setup list and the test stay in the Library for phase 1.
 4. Move replaced files to `superseded/` after the pointer changes, and
    finish an interrupted move at the next start.
 5. Write through the four-operation directory writer.
-6. Compose: `ANALYTICS_HOST_DIR` bind mount and the root setting.
-7. Tests for 1 to 5, including a state code with a leading zero and a null
+6. Scratch moved out of the root to a local temporary folder.
+7. A partition value that cannot be a folder name unchanged stops the
+   export, so a folder name always equals the value.
+8. Tests for 1 to 7, including a state code with a leading zero and a null
    key read back in DuckDB, Polars and pyarrow.
 
 ## Phase 1: the network share
@@ -537,7 +543,8 @@ needed for the prototype:
 
 1. Accept ADR-0016 as proposed (plain Parquet with our own manifest, newest
    figures only, files never overwritten)?
-2. Go for the prototype (slice 1) on drive G, and the folder name.
+2. The folder name on drive G (`G:\warehouse_analytics` is used unless he
+   says otherwise).
 3. Later, for phase 1, the server: create the Samba share and account above; what it runs, the share path, and the link
    speed to OFFICE_LAB. Then a go for the five-minute mount test.
 4. Build slice 4 (the analyst login) or leave it?
