@@ -36,6 +36,9 @@ airflow = [
   # WisDOT DMV Report 28 is published only as a PDF; its counts are read from
   # the page text (vehicle-fleet-tables). Only the scheduler parses it.
   "pypdf>=6.0,<7.0",
+  # Writes the Parquet files and catalog of the analytics export (ADR-0016).
+  # Rows reach it as Postgres CSV, so no DuckDB extension is downloaded.
+  "duckdb>=2.0.1,<3.0",
 ]
 api = [
   # Capped at the version the API lock pins (2026-12-04). FastAPI 0.142
@@ -69,6 +72,8 @@ dev = [
   "xlrd==2.0.2",
   # The WisDOT Report 28 fixture is parsed by the unit tier.
   "pypdf==6.21.4",
+  # The analytics export writes Parquet in the unit and database tiers.
+  "duckdb==2.0.1",
 ]
 martin-test = [
   "mapbox-vector-tile==2.2.0",

@@ -1,0 +1,171 @@
+"""Gold as the export reads it from Postgres: read-only, one snapshot per dataset.
+
+Connect with the gold-only login. Every statement here is a `SELECT` or a
+`COPY ... TO STDOUT`; the transaction is opened `REPEATABLE READ READ ONLY`,
+so a partition's rows and the figures they are checked against are one view
+of gold even while a load is publishing.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from psycopg2 import extensions, sql
+
+from data_ingestion_toolbox.analytics_export.registry import (
+    DEFAULT_DECIMAL,
+    Dataset,
+)
+
+Column = tuple[str, str]
+
+#: Postgres type OID -> DuckDB type. Anything else (arrays, jsonb, enums) is
+#: carried as the text Postgres prints.
+_DUCKDB_TYPES = {
+    16: "BOOLEAN",
+    20: "BIGINT",
+    21: "SMALLINT",
+    23: "INTEGER",
+    700: "FLOAT",
+    701: "DOUBLE",
+    1082: "DATE",
+    1114: "TIMESTAMP",
+    1184: "TIMESTAMPTZ",
+    2950: "UUID",
+}
+_NUMERIC_OID = 1700
+PUBLISHER_VIEW = "metric_publisher"
+
+
+class PostgresGoldReader:
+    """Reads gold relations through one read-only connection."""
+
+    def __init__(self, connection_factory: Callable[[], Any]) -> None:
+        self._connection_factory = connection_factory
+        self._connection: Any = None
+
+    def begin(self) -> None:
+        self._connection = self._connection_factory()
+        self._connection.set_session(
+            isolation_level=extensions.ISOLATION_LEVEL_REPEATABLE_READ,
+            readonly=True,
+        )
+        with self._connection.cursor() as cursor:
+            cursor.execute("SET LOCAL TIME ZONE 'UTC'")
+            cursor.execute("SET LOCAL application_name = 'analytics_export'")
+
+    def end(self) -> None:
+        if self._connection is not None:
+            try:
+                self._connection.rollback()
+            finally:
+                self._connection.close()
+                self._connection = None
+
+    def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
+        statement = sql.SQL(
+            "SELECT source_watermark, publication_time FROM {}.{} "
+            "ORDER BY publication_time DESC, source_watermark DESC LIMIT 1"
+        ).format(sql.Identifier(schema), sql.Identifier(PUBLISHER_VIEW))
+        with self._connection.cursor() as cursor:
+            cursor.execute(statement)
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        watermark, published = row
+        return (
+            None if watermark is None else str(watermark),
+            None if published is None else published.isoformat(),
+        )
+
+    def columns(self, dataset: Dataset) -> list[Column]:
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                sql.SQL("SELECT * FROM {} LIMIT 0").format(_relation(dataset))
+            )
+            described = cursor.description
+        columns: list[Column] = []
+        for item in described:
+            if item.name in dataset.exclude_columns:
+                continue
+            if item.type_code == _NUMERIC_OID:
+                precision, scale = dataset.decimals.get(item.name, DEFAULT_DECIMAL)
+                if item.name not in dataset.decimals and item.precision:
+                    precision, scale = item.precision, item.scale or 0
+                columns.append((item.name, f"DECIMAL({precision},{scale})"))
+            else:
+                columns.append(
+                    (item.name, _DUCKDB_TYPES.get(item.type_code, "VARCHAR"))
+                )
+        return columns
+
+    def partitions(self, dataset: Dataset) -> list[dict[str, Any]]:
+        if not dataset.partition_by:
+            return [{}]
+        names = sql.SQL(", ").join(map(sql.Identifier, dataset.partition_by))
+        statement = (
+            sql.SQL(dataset.partition_query)
+            if dataset.partition_query
+            else sql.SQL("SELECT DISTINCT {} FROM {} ORDER BY {}").format(
+                names, _relation(dataset), names
+            )
+        )
+        with self._connection.cursor() as cursor:
+            cursor.execute(statement)
+            return [dict(zip(dataset.partition_by, row)) for row in cursor.fetchall()]
+
+    def write_csv(
+        self,
+        dataset: Dataset,
+        columns: Sequence[Column],
+        keys: Mapping[str, Any],
+        path: Path,
+    ) -> None:
+        selected = sql.SQL(", ").join(sql.Identifier(name) for name, _ in columns)
+        statement = sql.SQL(
+            "COPY (SELECT {} FROM {} WHERE {}) TO STDOUT WITH (FORMAT csv, HEADER true)"
+        ).format(selected, _relation(dataset), _where(keys))
+        with self._connection.cursor() as cursor, open(path, "wb") as handle:
+            cursor.copy_expert(statement.as_string(self._connection), handle)
+
+    def figures(
+        self,
+        dataset: Dataset,
+        exact_columns: Sequence[str],
+        keys: Mapping[str, Any],
+    ) -> tuple[int, dict[str, Decimal | None]]:
+        sums = [
+            sql.SQL("sum({})::text").format(sql.Identifier(name))
+            for name in exact_columns
+        ]
+        statement = sql.SQL("SELECT {} FROM {} WHERE {}").format(
+            sql.SQL(", ").join([sql.SQL("count(*)"), *sums]),
+            _relation(dataset),
+            _where(keys),
+        )
+        with self._connection.cursor() as cursor:
+            cursor.execute(statement)
+            row = cursor.fetchone()
+        return int(row[0]), {
+            name: None if text is None else Decimal(text)
+            for name, text in zip(exact_columns, row[1:])
+        }
+
+
+def _relation(dataset: Dataset) -> sql.Composed:
+    schema, _, relation = dataset.relation.partition(".")
+    return sql.SQL("{}.{}").format(sql.Identifier(schema), sql.Identifier(relation))
+
+
+def _where(keys: Mapping[str, Any]) -> sql.Composable:
+    if not keys:
+        return sql.SQL("true")
+    return sql.SQL(" AND ").join(
+        sql.SQL("{} IS NOT DISTINCT FROM {}").format(
+            sql.Identifier(name), sql.Literal(value)
+        )
+        for name, value in keys.items()
+    )

@@ -7,10 +7,12 @@
   the files on a network server (rules 8, 9 and 12), and on 2026-12-07 for
   his choice that the network share is their only home and local disk is
   used only for scratch, with the export writing to the share from its own
-  container.
+  container. Amended 2026-12-11 for his request to prototype on a folder
+  on a local drive first and to keep the files usable under many setups
+  (rules 3, 8, 9, 10; rule 12 becomes the second phase).
 - **Date:** 2026-12-06
 - **Decision owners:** Repository owner and data-product maintainers
-- **Related work:** [`GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md`](../plans/to_do/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md)
+- **Related work:** [`GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md`](../plans/in_progress/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md)
   (the build plan); stage 1 of
   [`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](../plans/to_do/THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md),
   which named this option and left it waiting for a trigger.
@@ -83,7 +85,8 @@ Each can be added later as a registry entry.
 
 ```text
 <ANALYTICS_EXPORT_ROOT>/
-  data/<source>/<dataset>/<partition keys>/<fingerprint>.parquet
+  data/<source>/<dataset>/<key>=<value>/.../<fingerprint>.parquet
+  superseded/<same relative path>          (rule 10)
   manifests/<snapshot_id>.json
   current.json                 -> names the current snapshot's manifest
   catalog/warehouse.duckdb     -> views over the current snapshot's files
@@ -98,8 +101,20 @@ Each can be added later as a registry entry.
 - `current.json` is replaced last, by an atomic rename. A failed or
   interrupted export leaves the previous snapshot current and intact. A
   reader in the middle of a query is never handed half of a new snapshot.
-- The manifest stores paths relative to the root, so the folder can be moved
-  or copied whole (rule 8).
+- The manifest stores paths relative to the root, with forward slashes, so
+  the folder can be moved or copied whole (rule 8).
+
+**The files are ordinary Parquet, so that the setup around them can change
+(owner, 2026-12-11).** Nothing below depends on DuckDB to be read.
+
+| Rule | Why |
+|---|---|
+| One dataset per gold relation, zstd compression, no types newer readers alone understand (no geometry, no variant) | Any Parquet reader opens it |
+| Money and counts as `DECIMAL`, dates as `DATE`, times as UTC microsecond timestamps, codes as text | A code such as state `01` keeps its zero; a figure keeps its digits |
+| Partition folders use Hive naming (`vintage_year=2023/state_fips=55`), with `__HIVE_DEFAULT_PARTITION__` for a null key | Readers that understand it skip folders a filter rules out |
+| **The partition columns are also stored inside every file** | A file read on its own is complete, and a reader never has to guess a type from a folder name. Tested 2026-12-11: with the columns only in folder names, DuckDB 2.0.1, pyarrow 26, pandas 3.0 and Polars 2.2 all read state `01` as the number 1 unless told each type. With the columns in the file, DuckDB and Polars return the text and still skip folders; pyarrow and pandas refuse a Hive read with a type error and read correctly with folder parsing off. A wrong read fails loudly or cannot happen. The cost is a few bytes per file, since a constant column compresses to almost nothing (inference, not measured) |
+| The manifest carries, per dataset, the column names and types, the partition keys, and per file its relative path, row count, size and SHA-256 | A reader in any language can list exactly the current files and check them, with a JSON parser and nothing else |
+| `data/` holds the current snapshot's files and no others (rule 10) | A plain folder read in any tool returns current gold, without reading the manifest |
 
 ### 4. Partition by what changes together; sort by what queries filter on
 
@@ -184,16 +199,34 @@ FROM meta.freshness ORDER BY gold_published_at;
 An analysis can state "as of" from the data itself, and a stale copy is
 visible before it is used.
 
-### 8. Where the files live is configuration: the share is home, local disk is scratch
+### 8. Where the files live is configuration, and the layout is the same everywhere
 
 `ANALYTICS_EXPORT_ROOT` names the home of the files as the export sees it.
 No default: unset means the export fails with "path is not set" and writes
-nothing. The owner's choice (2026-12-07) is a share on his network server,
-with no lasting copy on the warehouse machine. Rule 12 says how the export
-reaches it. Local disk holds only scratch for the partition being converted.
+nothing. Every stored path is relative to the root, so moving the home is:
+copy the folder and change the setting. No re-export and no rebuild.
 
-Every stored path is relative to the root, so moving the home is: copy the
-folder and change the setting. No re-export and no rebuild.
+The home changes in phases; the files do not (owner, 2026-12-11):
+
+| Phase | Home | How the export reaches it | Status |
+|---|---|---|---|
+| 0. Prototype | A folder on a local drive of the warehouse machine (drive G, a SATA SSD) | A bind mount of that folder into the export's container, the way `BACKUP_HOST_DIR` is mounted today | Next. Needs no network setup, no account, no stored password |
+| 1. Network share | The owner's SMB share (his choice of 2026-12-07 for the lasting home) | Rule 12: the share mounted in a dedicated container | After the prototype. The mount test and server setup wait until then |
+| 2. Object storage | An S3-compatible bucket | Not designed in detail, not built | Only if asked. Kept possible, see below |
+
+The export writes through one small interface with four operations: put a
+finished file at a relative path, read a small text file, replace the
+pointer, move a file to `superseded/`. One implementation is built: a
+directory. A local folder, a bind mount and a mounted share are all a
+directory, so phase 0 to phase 1 is configuration only. Object storage
+would be a second implementation of the same four operations; an `s3://`
+root is refused with a plain message until someone builds it. Nothing in
+the layout needs a rename (other than the pointer, which an object store
+replaces in one write), a lock, a link or a directory listing, so the
+second implementation changes no file.
+
+Local disk outside the root holds only scratch for the partition being
+converted.
 
 ### 9. Opening it
 
@@ -206,18 +239,35 @@ folder (or after `SET file_search_path`), and the same catalog works on the
 share and on any mirror of it. It is small (views
 only) and can be rebuilt from the manifest at any time.
 
+The catalog is a convenience and never the only way in. Without it, any
+tool reads `data/<source>/<dataset>` as a Parquet dataset (rule 3), and
+`current.json` and the manifest are plain JSON. pyarrow, pandas and R's
+arrow package read with Hive folder parsing switched off, because the
+columns are already in the files; they then filter on the columns but open
+each file's footer to do it, which is slower on a share. DuckDB and Polars
+skip folders. Tested on a small made-up dataset, 2026-12-11; R not tested.
+
 A filter on a partition key (release, year, level, state) must be answered
 from folder names, without opening the files it rules out. Partition folders
 therefore use Hive naming, with DuckDB's `__HIVE_DEFAULT_PARTITION__` for a
 null key, and the views declare each key's type. This matters most on a
 network share, where opening a file costs a round trip.
 
-### 10. Superseded files are listed, not deleted
+### 10. Superseded files are moved aside and listed, not deleted
 
-A file no snapshot in the retention window refers to is reported by
-`python -m scripts.analytics_export_prune` (a dry run by default). Deleting
-is the owner's step. Because of rule 5 the superseded set grows only by what
-sources actually revised.
+When a snapshot replaces a partition's file, the export moves the old file
+to `superseded/<same relative path>` after the pointer has changed. `data/`
+therefore equals the current snapshot, which is what lets tools that know
+nothing of the manifest read a folder and get the right rows. For the
+seconds between the pointer change and the move, a folder read can see both
+files of a changed partition; a reader that needs exactness at every moment
+uses the manifest's file list or the catalog. An interrupted export finishes
+the move at its next start. Older manifests remain as a record of what was
+exported when; only the current one is promised to be readable.
+
+`python -m scripts.analytics_export_prune` reports what `superseded/` holds
+(a dry run by default). Deleting is the owner's step. Because of rule 5 the
+superseded set grows only by what sources actually revised.
 
 ### 11. What this is not
 
@@ -227,7 +277,11 @@ sources actually revised.
   own decision and reads that field.
 - Not a backup. It holds gold only and cannot rebuild the warehouse.
 
-### 12. The export writes to the share from its own container
+### 12. Phase 1: the export writes to the share from its own container
+
+This rule applies from phase 1 (rule 8). The phase 0 prototype on a local
+drive needs none of it: no share, no account, no stored password, no mount
+test. The write order and temporary-name rules below hold in every phase.
 
 The owner wants the files on his network server (a 2 TB enterprise SSD) and
 no lasting copy on the warehouse machine (2026-12-07), and asked whether
