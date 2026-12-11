@@ -27,6 +27,11 @@ see "Getting the real storage figure". A first cut of slice 1 was written
 before that instruction and is parked as a patch outside the repository
 (`/mnt/project-files/analytics_export/slice1_wip.patch`), unmerged.
 
+**Prototype first, on drive G (Nick, 2026-12-11).** He asked to prototype
+on a folder on OFFICE_LAB's drive G (SATA SSD) before any network setup, and
+for the export to suit many setups. See "Phase 0". The share becomes phase
+1. Still planning only: the prototype is slice 1 and waits for his go.
+
 This is stage 1 of
 [`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md).
 Its trigger ("a question needs an ad-hoc scan and cannot become a gold
@@ -46,8 +51,8 @@ flowchart LR
     C2{"partition rows<br/>differ?"}
     V["verify: row count,<br/>exact sums, held-study lock"]
   end
-  subgraph DISK["ANALYTICS_EXPORT_ROOT = network share (2 TB SSD), mounted in that container only"]
-    F["data/&lt;source&gt;/&lt;dataset&gt;/.../&lt;fingerprint&gt;.parquet<br/>written once, never changed"]
+  subgraph DISK["ANALYTICS_EXPORT_ROOT: one folder. Phase 0 drive G, phase 1 the network share"]
+    F["data/&lt;source&gt;/&lt;dataset&gt;/key=value/.../&lt;fingerprint&gt;.parquet<br/>written once, never changed"]
     M["manifests/&lt;snapshot&gt;.json + current.json"]
     K["catalog/warehouse.duckdb<br/>views + meta.freshness"]
   end
@@ -133,7 +138,72 @@ section is then rewritten with measured figures only.
 When: the next time the stack is up for a load. It does not need its own
 start. It writes nothing and needs no deploy.
 
-## The network share
+## Phase 0: prototype on a folder on drive G
+
+| | Phase 0, drive G | Phase 1, network share | Phase 2, object storage |
+|---|---|---|---|
+| Home | `G:\warehouse_analytics` (name is a proposal) | `\\server\warehouse_analytics` | An S3-compatible bucket |
+| Export reaches it by | Bind mount, like `BACKUP_HOST_DIR` | Share mounted in its own container | Not built |
+| Needs from Nick | A folder name | Share, account, mount test | A decision to build it |
+| Stored password | None | One | Keys |
+| Files and layout | Identical | Identical | Identical |
+| Switching to it | | Copy the folder, change two settings | Second writer implementation |
+
+- Settings: `ANALYTICS_HOST_DIR=G:\warehouse_analytics` (bind mounted at
+  `/opt/analytics`) and `ANALYTICS_EXPORT_ROOT=/opt/analytics`.
+- Run by hand: `python -m scripts.analytics_export --dataset ...` in a
+  one-off container. No hourly service, no Airflow DAG in phase 0.
+- Nick reads it from Windows directly, at SATA speed: 2 GB of column data
+  in about 4 seconds at 500 MB/s (arithmetic, not timed).
+- Assumed, not tested: Docker Desktop on OFFICE_LAB bind-mounts a folder on
+  G. The stack already bind-mounts the repository from drive H, so this is
+  the same mechanism on another drive.
+- Drive G had 1,593 GB free on 2026-11-13 (project notes; not re-read). The
+  budget is 100 GB.
+
+**What makes it portable** (ADR-0016 rules 3, 8, 9, 10):
+
+| Choice | Effect |
+|---|---|
+| Plain Parquet, zstd, Hive folder names, one dataset per gold relation | Any Parquet tool reads it |
+| Partition columns stored in the files as well as in folder names | Types never guessed from folder names; a single file is complete |
+| `data/` holds only current files; replaced files move to `superseded/` | Reading a folder returns current gold, no manifest needed |
+| Manifest JSON: columns and types, partition keys, per file path, rows, size, SHA-256 | Exact file list and checks in any language |
+| `current.json` written last | A reader never sees half an export |
+| `catalog/warehouse.duckdb` | Convenience only. Rebuilt from the manifest for wherever the folder is |
+| Writer has four operations, one implementation (a directory) | Local folder, bind mount and mounted share are the same code |
+
+**Tested 2026-12-11** on a small made-up dataset in the cloud session
+(DuckDB 2.0.1, pyarrow 26.0.1, pandas 3.0.5, Polars 2.2.0). R was not tested.
+
+| Layout | DuckDB | Polars | pyarrow and pandas |
+|---|---|---|---|
+| Keys only in folder names (usual Hive) | State `01` read as number 1 unless each type is declared | Same | Same, and pandas fails on a null key |
+| Keys in the files too (**chosen**) | Correct text, folders skipped | Correct text | Hive read refused with a type error; correct with folder parsing off, no folder skipping |
+
+**The share's mount test in phase 0:** none of it is needed. No share, no
+`analytics_export` account, no password, no `SHARE_MOUNT_TEST.ps1`. The
+write order and temporary-name rules are kept, so phase 1 changes no code.
+The setup list and the test stay in the Library for phase 1.
+
+**Rework the parked slice-1 patch needs before it is used:**
+
+1. Folder names: Hive `key=value`, and `__HIVE_DEFAULT_PARTITION__` for a
+   null key in place of `_none`.
+2. Keep the partition columns in the files; catalog views read with
+   `hive_partitioning = true` and declared key types.
+3. Manifest: add SHA-256, column types and partition keys.
+4. Move replaced files to `superseded/` after the pointer changes, and
+   finish an interrupted move at the next start.
+5. Write through the four-operation directory writer.
+6. Compose: `ANALYTICS_HOST_DIR` bind mount and the root setting.
+7. Tests for 1 to 5, including a state code with a leading zero and a null
+   key read back in DuckDB, Polars and pyarrow.
+
+## Phase 1: the network share
+
+Deferred until the prototype has been used. Everything below stands for
+that phase.
 
 Nick wants the Parquet files on his network server (a 2 TB enterprise SSD),
 no lasting copy on OFFICE_LAB (2026-12-07), and asked whether Docker can be
@@ -321,9 +391,42 @@ timeout is cancelled.
 ## Opening it (what slice 3's guide will say)
 
 ```text
-pushd \\server\share\warehouse_analytics
+pushd G:\warehouse_analytics          (phase 1: pushd \\server\warehouse_analytics)
 duckdb -readonly catalog\warehouse.duckdb
 ```
+
+Without the catalog, in other tools (each run on the made-up test dataset
+on 2026-12-11, except R):
+
+```python
+# DuckDB, any client
+duckdb.sql("""SELECT * FROM read_parquet(
+  'G:/warehouse_analytics/data/census_acs/observations/**/*.parquet',
+  hive_partitioning = true)
+  WHERE vintage_year = 2023 AND state_fips = '55'""")
+
+# Polars
+pl.scan_parquet("G:/warehouse_analytics/data/census_acs/observations/**/*.parquet",
+                hive_partitioning=True).filter(pl.col("vintage_year") == 2023).collect()
+
+# pandas (folder parsing off: the columns are in the files)
+pd.read_parquet("G:/warehouse_analytics/data/census_acs/observations",
+                partitioning=None, filters=[("vintage_year", "==", 2023)],
+                dtype_backend="pyarrow")
+
+# pyarrow
+ds.dataset("G:/warehouse_analytics/data/census_acs/observations",
+           format="parquet").to_table(filter=ds.field("vintage_year") == 2023)
+```
+
+```r
+# R, not tested. The duckdb package runs the same SQL as above.
+con <- DBI::dbConnect(duckdb::duckdb())
+DBI::dbGetQuery(con, "SELECT ... FROM read_parquet('G:/warehouse_analytics/data/...', hive_partitioning = true)")
+```
+
+pandas keeps exact decimals only with `dtype_backend="pyarrow"`; without it
+they arrive as Python objects, correct but slow.
 
 The views hold paths
 relative to the folder, so open it from there, or run
@@ -386,14 +489,15 @@ to come up, and the catch-up plan comes first as usual.
 1. **Read-only sizing probe** (seconds): `reltuples` and sizes for gold
    relations, and one `SELECT` of each `metric_publisher`. Fills in the
    "not measured" rows above.
-2. **Pilot** (slice 1, after merge and deploy): one ACS year, tract and
-   place, one state. Records real bytes per row and rows per second.
+2. **Pilot** (slice 1, after merge and deploy), written to drive G: one
+   ACS year, tract and place, one state. Records real bytes per row and rows per second.
 3. **First full export** (after slice 2): reads all of gold once. Heavy
    read; resumable per partition. Proposed with the pilot's time estimate.
 4. After that the hourly check does the work, and only when a source
    publishes.
 
-One step does not need the warehouse and can go first:
+One step does not need the warehouse. It belongs to phase 1 and is not
+needed for the prototype:
 
 0. **Share mount test** (five minutes, Docker Desktop running, stack off):
    a throwaway container with the share mounted writes a 1 MB file under a
@@ -425,7 +529,7 @@ One step does not need the warehouse and can go first:
   the server returns, the next check brings the share up to date.
 - An export interrupted at any point leaves the share's previous snapshot
   current and readable.
-- After a run the warehouse machine holds no Parquet file.
+- From phase 1, after a run the warehouse machine holds no Parquet file.
 - A user can follow the guide from nothing to the first query result with
   the stack off.
 
@@ -433,6 +537,7 @@ One step does not need the warehouse and can go first:
 
 1. Accept ADR-0016 as proposed (plain Parquet with our own manifest, newest
    figures only, files never overwritten)?
-2. The server: create the Samba share and account above; what it runs, the share path, and the link
+2. Go for the prototype (slice 1) on drive G, and the folder name.
+3. Later, for phase 1, the server: create the Samba share and account above; what it runs, the share path, and the link
    speed to OFFICE_LAB. Then a go for the five-minute mount test.
-3. Build slice 4 (the analyst login) or leave it?
+4. Build slice 4 (the analyst login) or leave it?
