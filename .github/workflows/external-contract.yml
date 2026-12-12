@@ -51,6 +51,12 @@ jobs:
       FCC_BDC_API_TOKEN: ${{ secrets.FCC_BDC_API_TOKEN }}
       # Optional: raises CDC Socrata rate limits; anonymous reads still work.
       CDC_SOCRATA_APP_TOKEN: ${{ secrets.CDC_SOCRATA_APP_TOKEN }}
+      # Optional: the operator's answers to MEDSL's Dataverse guestbook. Unset,
+      # the guestbooked election files are skipped by name.
+      ELECTIONS_GUESTBOOK_NAME: ${{ secrets.ELECTIONS_GUESTBOOK_NAME }}
+      ELECTIONS_GUESTBOOK_EMAIL: ${{ secrets.ELECTIONS_GUESTBOOK_EMAIL }}
+      ELECTIONS_GUESTBOOK_INSTITUTION: ${{ secrets.ELECTIONS_GUESTBOOK_INSTITUTION }}
+      ELECTIONS_GUESTBOOK_POSITION: ${{ secrets.ELECTIONS_GUESTBOOK_POSITION }}
 
     steps:
       - uses: actions/checkout@v6

@@ -71,14 +71,24 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
     parsed = parse_govs(response.raw_bytes, period=GOVS_LAST_YEAR, slice_key="state")
     assert parsed.quarantined == (), parsed.quarantined
     registered = {measure.measure_id for measure in MEASURES if measure.govs_code}
-    for level in ("state_and_local", "state", "local"):
+    # Census publishes no aid a level pays itself: transfers between the state
+    # and its local governments net out of the combined total, the state
+    # government receives no "aid from state government" (LF0005) and the
+    # local aggregate no "aid from other local governments" (LF0006). The
+    # 2022 fixture shows the same gaps (tests/fixtures/census_govfin).
+    not_published = {
+        "state_and_local": {"intergovernmental_state", "intergovernmental_local"},
+        "state": {"intergovernmental_state"},
+        "local": {"intergovernmental_local"},
+    }
+    for level, absent in not_published.items():
         seen = {
             (item.measure_id, item.geo_id)
             for item in parsed.observations
             if item.government_level == level and item.value_status == "valid"
         }
         assert len({geo for _measure, geo in seen}) >= 51
-        assert {measure for measure, _geo in seen} >= registered
+        assert {measure for measure, _geo in seen} >= registered - absent
     # LF0008 (taxes) is the sum of its parts LF0009..LF0024 as the registry
     # reads them; a renumbered code breaks this before it breaks a page.
     by_key = {
