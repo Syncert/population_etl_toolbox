@@ -490,6 +490,7 @@ def test_scratch_is_outside_the_root_and_nothing_is_left_in_it(gold, tmp_path):
         "current.json",
         "data",
         "manifests",
+        "progress",
     ]
 
 
@@ -568,3 +569,36 @@ def test_a_float_derived_column_is_carried_as_a_float_not_summed(tmp_path):
     assert entry.doubles == ("margin_of_error_pct",)
     with pytest.raises(ValueError, match="not a plain identifier"):
         Dataset("x", "y", "gold_x.y", None, doubles=("a; drop",))
+
+
+def test_a_stopped_dataset_resumes_at_the_next_partition(gold, tmp_path):
+    """Covers: ETL-141 — a stopped dataset resumes at the next partition."""
+    reads: list[dict] = []
+    original = gold.write_csv
+
+    def failing_third(dataset, columns, keys, path):
+        reads.append(dict(keys))
+        if len(reads) == 3:
+            raise RuntimeError("stack shut down")
+        original(dataset, columns, keys, path)
+
+    gold.write_csv = failing_third
+    with pytest.raises(RuntimeError, match="stack shut down"):
+        _run(gold, tmp_path)
+    assert read_current_manifest(tmp_path) is None  # nothing published yet
+    assert len(_files(tmp_path)) == 2
+
+    reads.clear()
+    gold.write_csv = lambda *args: (reads.append(dict(args[2])), original(*args))
+    summary = _run(gold, tmp_path)
+
+    # Only the partitions not finished before the stop are read again.
+    assert len(reads) == 2
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert state.rows == 5 and len(state.files) == 4
+    assert summary.outcomes[0].status == "changed"
+
+    # A finished pass is not resumed: the next run checks every partition.
+    reads.clear()
+    _run(gold, tmp_path, full=True)
+    assert len(reads) == 4

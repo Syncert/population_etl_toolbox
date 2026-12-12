@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 PUBLISHED = "published"
 DERIVED = "derived"
@@ -155,6 +155,15 @@ DATASETS: tuple[Dataset, ...] = (
         # margin / estimate * 100, divided in floating point by the silver
         # transform and stored as the float's digits.
         doubles=("margin_of_error_pct",),
+        # Declared, so a full export does not scan 2.6 billion rows first to
+        # measure them. The pilot measured DECIMAL(18,4); 38 digits leaves
+        # room for national aggregates. A value with more than 6 decimal
+        # places fails the exact-sum check, it is never rounded quietly.
+        decimals={
+            "value": (38, 6),
+            "estimate_value": (38, 6),
+            "margin_of_error": (38, 6),
+        },
         note=(
             "Pilot entry: the partition query and decimal scale are confirmed "
             "on the live warehouse before the first full export (plan, live step 2)."
@@ -885,11 +894,111 @@ DATASETS: tuple[Dataset, ...] = (
     *_measures("vehicle_registrations", "gold_vehicle_registrations"),
 )
 
+#: History (Nick, 2026-12-12: "I'd incorporate as history as well. It's
+#: intended to cover everything"). Each source's revision view holds every
+#: figure as each release stated it; the every-release views hold each
+#: release's rows. They are cut like the newest view they stand beside, so a
+#: new release adds or replaces the files of the periods it touched.
+_REVISIONS: dict[str, str] = {
+    "gold_bea.observation_latest": "gold_bea.observation_revision",
+    "gold_bls_qcew.observation_latest": "gold_bls_qcew.observation_revision",
+    "gold_cdc_covid_cases.area_latest": "gold_cdc_covid_cases.area_revision",
+    "gold_cdc_ilinet.area_latest": "gold_cdc_ilinet.area_revision",
+    "gold_census_bps.observation_latest": "gold_census_bps.observation_revision",
+    "gold_census_cbp.observation_latest": "gold_census_cbp.observation_revision",
+    "gold_census_decennial.count_latest": "gold_census_decennial.count_revision",
+    "gold_census_govfin.observation_latest": "gold_census_govfin.observation_revision",
+    "gold_census_lodes.observation_latest": "gold_census_lodes.observation_revision",
+    "gold_census_sae.estimate_latest": "gold_census_sae.estimate_revision",
+    "gold_cms_ltc.area_latest": "gold_cms_ltc.area_revision",
+    "gold_cms_ltc.facility_latest": "gold_cms_ltc.facility_history",
+    "gold_cdc.latest_release_observation": "gold_cdc.health_observation",
+    "gold_dol_childcare.observation_latest": "gold_dol_childcare.observation_revision",
+    "gold_eia.observation_latest": "gold_eia.observation_revision",
+    "gold_elections.observation_latest": "gold_elections.observation_revision",
+    "gold_epa_aqs.observation_latest": "gold_epa_aqs.observation_revision",
+    "gold_fbi.latest_release_observation": "gold_fbi.crime_observation",
+    "gold_fbi.latest_county_rollup": "gold_fbi.county_rollup",
+    "gold_fbi.latest_county_agency_rate": "gold_fbi.county_agency_rate",
+    "gold_fcc_bdc.observation_latest": "gold_fcc_bdc.observation_revision",
+    "gold_fema_nri.observation_latest": "gold_fema_nri.observation_revision",
+    "gold_fhfa_hpi.observation_latest": "gold_fhfa_hpi.observation_revision",
+    "gold_hhs_hospital_capacity.area_latest": "gold_hhs_hospital_capacity.area_revision",
+    "gold_hud_fmr_il.observation_latest": "gold_hud_fmr_il.observation_revision",
+    "gold_irs_migration.flow_latest": "gold_irs_migration.flow_revision",
+    "gold_irs_migration.total_observation_latest": (
+        "gold_irs_migration.total_observation_revision"
+    ),
+    "gold_irs_soi.observation_latest": "gold_irs_soi.observation_revision",
+    "gold_nass.latest_release_observation": "gold_nass.crop_observation",
+    "gold_nces_ccd.observation_latest": "gold_nces_ccd.observation_revision",
+    "gold_nces_ipeds.area_latest": "gold_nces_ipeds.area_revision",
+    "gold_noaa_climdiv.observation_latest": "gold_noaa_climdiv.observation_revision",
+    "gold_noaa_normals.observation_latest": "gold_noaa_normals.observation_revision",
+    "gold_noaa_storm_events.observation_latest": (
+        "gold_noaa_storm_events.observation_revision"
+    ),
+    "gold_pep.population_estimate_latest": "gold_pep.population_estimate_revision",
+    "gold_religion_census.observation_latest": "gold_religion_census.observation_revision",
+    "gold_treasury_mts.observation_latest": "gold_treasury_mts.observation_revision",
+    "gold_usaspending.observation_latest": "gold_usaspending.observation_revision",
+    "gold_usda_ers.observation_latest": "gold_usda_ers.observation_revision",
+    "gold_vehicle_registrations.registration_latest": (
+        "gold_vehicle_registrations.registration_revision"
+    ),
+}
+
+#: History views with no newest view to copy their cut from.
+_OTHER_HISTORY: tuple[Dataset, ...] = (
+    _published(
+        "treasury_mts",
+        "statement_lines_history",
+        "gold_treasury_mts.statement_line_revision",
+        sort_by=("line_code", "record_date"),
+    ),
+    _published(
+        "fcc_bdc",
+        "availability_history",
+        "gold_fcc_bdc.availability_observation",
+        sort_by=("geo_id", "technology", "as_of_date"),
+    ),
+    _published(
+        "fema_nri",
+        "nri_history",
+        "gold_fema_nri.nri_observation",
+        sort_by=("metric_key", "geo_id", "year"),
+    ),
+    _published(
+        "nces_ccd",
+        "school_observations",
+        "gold_nces_ccd.school_observation",
+        partition_by=("school_year",),
+        sort_by=("measure", "ncessch"),
+    ),
+)
+
+
+def _history_of(entry: Dataset) -> Dataset:
+    return replace(
+        entry,
+        name=f"{entry.name}_history",
+        relation=_REVISIONS[entry.relation],
+        note="Every release's figures, beside the newest in "
+        f"{entry.source}.{entry.name}.",
+    )
+
+
+DATASETS = (
+    DATASETS
+    + tuple(_history_of(entry) for entry in DATASETS if entry.relation in _REVISIONS)
+    + _OTHER_HISTORY
+)
+
+
 #: Gold relations that are deliberately not exported, by pattern, with why.
 #: A unit test fails when a gold relation is neither exported nor matched
 #: here, so a new gold view is a decision and not a default (ADR-0016 rule 2).
 EXCLUDED_PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"_revision$", "revision history; v1 exports newest figures only"),
     (r"\.metric_publisher$", "publication state; carried in meta.freshness"),
     (r"^gold\.", "cross-source serving views over the same source data"),
     (r"\.(v_metric_\w+|mv_\w+|fact_observation)$", "serving copies of a source's rows"),
@@ -904,8 +1013,6 @@ EXCLUDED: dict[str, str] = {
     "gold_bea.disposable_income_real": "derived (deflated) with no ADR",
     "gold_bls.fact_bls_observation": "the same rows as rpt_bls_observations",
     "gold_bls.calendar_window_observation": "a reading of derived_calendar_rollup",
-    "gold_cdc.health_observation": "every release; latest_release_observation is newest",
-    "gold_cms_ltc.facility_history": "every cost-report year; facility_latest is newest",
     "gold_elections.candidate_tally": "per-file tallies that candidate_total combines",
     "gold_elections.contest_tally": "per-file tallies that contest_result combines",
     "gold_elections.contest_result_store": "the table behind contest_result",
@@ -921,16 +1028,11 @@ EXCLUDED: dict[str, str] = {
     "gold_elections.governor_term_tax_mix": "derived; ADR-0014 is not accepted",
     "gold_elections.governor_fiscal_series": "derived; ADR-0014 is not accepted",
     "gold_elections.governor_fiscal_measure_definition": "belongs to ADR-0014",
-    "gold_fbi.crime_observation": "every release; latest_release_observation is newest",
-    "gold_fbi.county_rollup": "every release; latest_county_rollup is newest",
-    "gold_fbi.county_agency_rate": "every release; latest_county_agency_rate is newest",
     "gold_fbi.county_agency_rate_month": "the table behind county_agency_rate",
     "gold_fbi.agency_observation_area_filter": "a filter helper for the site",
     "gold_fbi.latest_release_fact": "release bookkeeping",
     "gold_fbi.release_fact_count": "release bookkeeping",
     "gold_fbi.calendar_window_observation": "a reading of derived_calendar_rollup",
-    "gold_fcc_bdc.availability_observation": "every revision; observation_latest is newest",
-    "gold_fema_nri.nri_observation": "every release; observation_latest is newest",
     "gold_fred.fact_fred_observation": "the same rows as rpt_fred_observations",
     "gold_glossary.dim_geo_latest": "carries geometry; dim_geography is exported",
     "gold_glossary.dim_metric": "the same rows as dim_metric_catalog",
@@ -939,8 +1041,6 @@ EXCLUDED: dict[str, str] = {
     "gold_glossary.publisher_harvest_state": "harvest bookkeeping",
     "gold_glossary.publisher_registry": "harvest bookkeeping",
     "gold_census_lodes.observation_fact": "the table behind observation_latest",
-    "gold_nass.crop_observation": "every release; latest_release_observation is newest",
-    "gold_nces_ccd.school_observation": "every release version of each school",
     "gold_pep.rpt_pep_observations": "the same rows as population_estimate_latest",
 }
 

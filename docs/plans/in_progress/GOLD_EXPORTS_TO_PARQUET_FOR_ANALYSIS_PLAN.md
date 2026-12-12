@@ -127,7 +127,8 @@ The planning figure was 15 bytes a row; the made-up test rows gave 6.7 to
 | Rows the tract backfill added since that count | about 0.22 billion, about 2 GB | Projected; the backfill finished 2026-11-16 and has not been re-counted |
 | ACS estimate | about 20 GB | The two rows above |
 | ACS in Postgres with indexes | 1,755 GiB | Measured 2026-11-10. The Parquet copy is roughly one ninetieth of it |
-| Everything except ACS | under 10 GB | Inference from Postgres sizes on 2026-11-01; only religion and the glossary are measured |
+| Everything except ACS, newest figures | under 10 GB | Inference from Postgres sizes on 2026-11-01; only religion and the glossary are measured |
+| History of the other sources (`_history`) | not known | Added 2026-12-12. Each holds every release's rows, so it is at least its newest dataset's size. ACS needs no history dataset: its observations already hold every release |
 
 How wrong can it be? The pilot is one state and one release. Other states
 and years hold the same tables and measures, so bytes a row should be close,
@@ -343,15 +344,17 @@ Ends with the pilot on OFFICE_LAB (see "Live steps").
 
 ### Slice 2a. Every source, run by hand (built 2026-12-12)
 
-- 152 registry entries across 40 sources: each source's newest figures
+- 196 registry entries across 40 sources: each source's newest figures
   (`observation_latest` or its own `*_latest` views), its own fact and
   lookup views (contest results, storm events, facilities, stations,
   series lists), its measure list (`measure_export`) and definitions, the
-  shared glossary and geography, and derived views that name their review.
-- Written exclusions for the other 145 gold relations, each with a reason:
-  revision history, publication state, serving copies of the same rows,
-  map tiles, geometry, build bookkeeping, every-release views where a
-  newest view is exported, and derived views with no accepted review.
+  shared glossary and geography, derived views that name their review, and
+  history: each source's revision view and every-release view as
+  `<dataset>_history` (Nick, 2026-12-12: "I'd incorporate as history as
+  well. It's intended to cover everything").
+- Written exclusions for the other 101 gold relations, each with a reason:
+  publication state, serving copies of the same rows, map tiles, geometry,
+  build bookkeeping, and derived views with no accepted review.
 - Unit tests against the committed schema snapshot: every gold relation is
   exported or excluded, never both; every entry's relation and columns
   exist; every publishing source is covered; the religion lock is on every
@@ -359,6 +362,10 @@ Ends with the pilot on OFFICE_LAB (see "Live steps").
   until someone decides.
 - Database test: every entry exports from the disposable warehouse through
   the gold-only login.
+- A run that stops part way through a large dataset resumes at the next
+  partition (`progress/<dataset>.json`), so the long ACS read can be split
+  over several stack-ups. ACS decimal columns are declared, so a full ACS
+  export does not first scan every row to size them.
 - `--source` limits a run to some sources; with no limit a run covers every
   dataset and skips the sources that have published nothing since.
 
@@ -531,8 +538,11 @@ guide states them where the analyst will read them:
 - **Derived is labelled.** `meta.freshness.kind` is `published` or
   `derived`.
 - **Not everything is here.** The 2000, 2010 and 2020 religion studies are
-  held for ASARB's permission and are absent. Revision history and geometry
-  are absent.
+  held for ASARB's permission and are absent, history included. Geometry is
+  absent.
+- **Newest or history.** A `_history` dataset holds every release's
+  figures, so a period can appear more than once. For the figure the site
+  shows, read the dataset without `_history`.
 - **Sharing.** `meta.freshness.sharing` says whether a dataset's files may
   be passed on. Local analysis is always fine.
 
