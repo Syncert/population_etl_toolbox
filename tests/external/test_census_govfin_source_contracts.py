@@ -79,7 +79,9 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
     # 2022 fixture shows the same gaps (tests/fixtures/census_govfin).
     not_published = {
         "state_and_local": {"intergovernmental_state", "intergovernmental_local"},
-        "state": {"intergovernmental_state"},
+        # Census classes fire protection as a local function only; state
+        # spending on forest fires is natural resources.
+        "state": {"intergovernmental_state", "spend_fire"},
         "local": {"intergovernmental_local"},
     }
     # Census classes the District of Columbia's government as local: there
@@ -90,6 +92,7 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
         "state": all_states - {"state:11"},
         "local": all_states,
     }
+    gaps: dict[str, tuple[list[str], list[str]]] = {}
     for level, absent in not_published.items():
         seen = {
             (item.measure_id, item.geo_id)
@@ -97,8 +100,11 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
             if item.government_level == level and item.value_status == "valid"
         }
         missing_geos = expected_geos[level] - {geo for _measure, geo in seen}
-        assert not missing_geos, (level, sorted(missing_geos))
-        assert {measure for measure, _geo in seen} >= registered - absent
+        missing_measures = registered - absent - {measure for measure, _geo in seen}
+        if missing_geos or missing_measures:
+            gaps[level] = (sorted(missing_geos), sorted(missing_measures))
+    # Every level's gaps at once, so one live run names them all.
+    assert not gaps, gaps
     # LF0008 (taxes) is the sum of its parts LF0009..LF0024 as the registry
     # reads them; a renumbered code breaks this before it breaks a page.
     by_key = {
