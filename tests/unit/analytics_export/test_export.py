@@ -23,6 +23,11 @@ from data_ingestion_toolbox.analytics_export import (
     read_current_manifest,
     resolve_export_root,
 )
+from data_ingestion_toolbox.analytics_export.decimals import (
+    declared_size,
+    sized_decimal,
+    widest_decimal,
+)
 from data_ingestion_toolbox.analytics_export.manifest import MANIFEST_DIRECTORY
 from data_ingestion_toolbox.analytics_export.registry import (
     DATASETS,
@@ -82,8 +87,8 @@ class StandInGold:
     def publisher_state(self, schema: str):
         return self.state
 
-    def columns(self, dataset: Dataset):
-        return list(COLUMNS)
+    def columns(self, dataset: Dataset, only=None):
+        return list(getattr(self, "offered", COLUMNS))
 
     def _where(self, keys: Mapping[str, Any]) -> str:
         parts = [
@@ -521,3 +526,45 @@ def test_a_pilot_exports_only_the_chosen_partitions_and_is_never_skipped(
 
     with pytest.raises(AnalyticsExportError, match="not partitioned by"):
         _run(gold, tmp_path, only={"metric_code": "m:a"})
+
+
+def test_an_unsized_numeric_is_sized_to_its_values_and_never_rounded():
+    """Covers: ETL-141 — an unsized numeric is sized to its values and never rounded."""
+    # Postgres describes `numeric` with no precision as 65535, 65535: the
+    # first pilot passed that to DuckDB as a decimal size and failed.
+    assert not declared_size(65535, 65535)
+    assert not declared_size(None, None)
+    assert declared_size(12, 3)
+    assert sized_decimal(11, 2) == "DECIMAL(18,2)"
+    assert sized_decimal(20, 1) == "DECIMAL(38,1)"
+    assert sized_decimal(0, 13) == "DECIMAL(18,13)"
+    with pytest.raises(ValueError, match="more than a 38-digit decimal holds"):
+        sized_decimal(20, 19)
+
+
+def test_a_measured_column_never_narrows(gold, tmp_path):
+    """Covers: ETL-141 — a measured column never narrows."""
+    assert widest_decimal("DECIMAL(12,3)", "DECIMAL(12,3)") == "DECIMAL(12,3)"
+    assert widest_decimal("DECIMAL(10,2)", "DECIMAL(12,6)") == "DECIMAL(18,6)"
+    # Both ranges must fit: 16 digits before the point and 6 after need 38.
+    assert widest_decimal("DECIMAL(18,2)", "DECIMAL(18,6)") == "DECIMAL(38,6)"
+    assert widest_decimal("DECIMAL(18,13)", "DECIMAL(38,1)") == "DECIMAL(38,13)"
+
+    _run(gold, tmp_path)
+    before = _files(tmp_path)
+    # Measured again on fewer rows, the reader would now offer a narrower type.
+    gold.offered = [
+        (name, "DECIMAL(18,2)" if name == "value" else kind) for name, kind in COLUMNS
+    ]
+    assert _run(gold, tmp_path, full=True).files_written == 0
+    assert _files(tmp_path) == before
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert ["value", "DECIMAL(38,6)"] in state.columns
+
+
+def test_a_float_derived_column_is_carried_as_a_float_not_summed(tmp_path):
+    """Covers: ETL-141 — a float derived column is carried as a float not summed."""
+    entry = next(e for e in DATASETS if e.key == "census_acs.observations")
+    assert entry.doubles == ("margin_of_error_pct",)
+    with pytest.raises(ValueError, match="not a plain identifier"):
+        Dataset("x", "y", "gold_x.y", None, doubles=("a; drop",))

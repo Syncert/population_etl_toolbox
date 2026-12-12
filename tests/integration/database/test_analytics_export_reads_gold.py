@@ -21,7 +21,7 @@ from data_ingestion_toolbox.analytics_export import (
     read_current_manifest,
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
-from data_ingestion_toolbox.analytics_export.registry import dataset
+from data_ingestion_toolbox.analytics_export.registry import Dataset, dataset
 from tests.support.postgres import PostgresTestConfig
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -118,3 +118,77 @@ def test_the_export_login_cannot_leave_gold_or_write(gold_only_factory):
             )
     finally:
         reader.end()
+
+
+FIGURES = "gold_glossary.zz_export_numeric_fixture"
+
+
+def test_unsized_and_float_derived_numerics_reach_parquet_exactly(
+    gold_only_factory, postgres_connection_factory, tmp_path
+):
+    """Covers: ETL-141 — unsized and float derived numerics reach parquet exactly."""
+    owner = postgres_connection_factory()
+    owner.autocommit = True
+    try:
+        with owner.cursor() as cursor:
+            cursor.execute(f"DROP TABLE IF EXISTS {FIGURES}")
+            # `numeric` with no precision is how gold declares its figures.
+            cursor.execute(
+                f"CREATE TABLE {FIGURES} (year integer, state_fips text, "
+                "geo_id text, value numeric, margin numeric(12,3), "
+                "pct numeric, big numeric)"
+            )
+            cursor.execute(
+                f"INSERT INTO {FIGURES} VALUES "
+                "(2023, '01', 'a', 12.5, 1.250, "
+                "(7::float8 / 3::float8)::numeric, 54397237577.34), "
+                "(2023, '01', 'b', 301.2345581054688, NULL, "
+                "(1::float8 / 30000::float8)::numeric, 1), "
+                "(2022, NULL, 'us', NULL, 0.001, NULL, 12345678901234567890.5)"
+            )
+            cursor.execute(f"GRANT SELECT ON {FIGURES} TO {SERVING_ROLE}")
+            cursor.execute(
+                f"SELECT geo_id, state_fips, value, margin, pct::float8, big "
+                f"FROM {FIGURES} ORDER BY geo_id"
+            )
+            expected = cursor.fetchall()
+
+        entry = Dataset(
+            source="fixture",
+            name="figures",
+            relation=FIGURES,
+            publisher_schema=None,
+            partition_by=("year", "state_fips"),
+            sort_by=("geo_id",),
+            doubles=("pct",),
+        )
+        reader = PostgresGoldReader(gold_only_factory)
+        # A pilot on one year measures only that year's values.
+        export_datasets(reader, tmp_path, [entry], only={"year": "2023"})
+        pilot = dict(read_current_manifest(tmp_path).datasets[entry.key].columns)
+        assert pilot["value"] == "DECIMAL(18,13)"
+        assert pilot["margin"] == "DECIMAL(12,3)"
+        assert pilot["pct"] == "DOUBLE"
+        assert pilot["big"] == "DECIMAL(18,2)"
+
+        # The whole dataset needs a wider column; nothing is rounded to fit.
+        export_datasets(reader, tmp_path, [entry])
+        state = read_current_manifest(tmp_path).datasets[entry.key]
+        assert dict(state.columns)["big"] == "DECIMAL(38,2)"
+        assert state.complete and state.rows == 3
+        assert export_datasets(reader, tmp_path, [entry], full=True).files_written == 0
+
+        catalog = duckdb.connect(str(build_catalog(tmp_path)), read_only=True)
+        try:
+            catalog.execute(f"SET file_search_path = '{tmp_path.as_posix()}'")
+            exported = catalog.execute(
+                "SELECT geo_id, state_fips, value, margin, pct, big "
+                "FROM fixture.figures ORDER BY geo_id"
+            ).fetchall()
+        finally:
+            catalog.close()
+        assert exported == expected
+    finally:
+        with owner.cursor() as cursor:
+            cursor.execute(f"DROP TABLE IF EXISTS {FIGURES}")
+        owner.close()
