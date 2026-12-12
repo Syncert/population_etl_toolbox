@@ -55,6 +55,12 @@ SCHEDULED_EXCLUSIONS: dict[str, str] = {
 }
 
 
+#: Optional comma-separated sources to limit the scheduled run to; empty
+#: means every registered source. For a deployment that wants only some
+#: sources on a schedule, and for the orchestrated DAG test, whose warehouse
+#: carries the full national geography.
+SOURCES_SETTING = "ANALYTICS_EXPORT_SOURCES"
+
 FULL_EVERY = timedelta(days=7)
 FULL_RECORD = "scheduled_full.json"
 
@@ -69,11 +75,22 @@ class ScheduledRun:
     datasets: dict[str, str] = field(default_factory=dict)
 
 
-def scheduled_datasets() -> list[Dataset]:
+def scheduled_datasets(sources: str = "") -> list[Dataset]:
     for key in SCHEDULED_EXCLUSIONS:
         if not any(entry.key == key for entry in DATASETS):
             raise AnalyticsExportError(f"scheduled exclusion {key} is not registered")
-    return [entry for entry in DATASETS if entry.key not in SCHEDULED_EXCLUSIONS]
+    chosen = {name.strip() for name in sources.split(",") if name.strip()}
+    unknown = chosen - {entry.source for entry in DATASETS}
+    if unknown:
+        raise AnalyticsExportError(
+            f"{SOURCES_SETTING} names no registered source: {', '.join(sorted(unknown))}"
+        )
+    return [
+        entry
+        for entry in DATASETS
+        if entry.key not in SCHEDULED_EXCLUSIONS
+        and (not chosen or entry.source in chosen)
+    ]
 
 
 def full_pass_due(root: Path, now: datetime) -> bool:
@@ -121,7 +138,7 @@ def run_scheduled_export(
     summary = export(
         reader,
         root,
-        scheduled_datasets(),
+        scheduled_datasets(str(environment.get(SOURCES_SETTING) or "")),
         full=full,
         scratch_directory=str(environment.get(SCRATCH_SETTING) or "").strip() or None,
     )

@@ -159,3 +159,12 @@ def test_the_export_login_is_never_the_warehouse_owner():
     assert callable(
         gold_only_connection_factory({"ANALYTICS_API_DB_USER": "api_reader"})
     )
+
+
+def test_a_deployment_can_limit_the_schedule_to_some_sources(tmp_path):
+    """Covers: DAG-025 — ANALYTICS_EXPORT_SOURCES limits the run; a typo fails."""
+    export = _Export(_Summary(None))
+    _run(tmp_path, export, ANALYTICS_EXPORT_SOURCES="bls, fred")
+    assert {entry.source for entry in export.calls[0]["datasets"]} == {"bls", "fred"}
+    with pytest.raises(AnalyticsExportError, match="no registered source: blss"):
+        _run(tmp_path, _Export(_Summary(None)), ANALYTICS_EXPORT_SOURCES="blss")

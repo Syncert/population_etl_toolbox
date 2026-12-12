@@ -158,6 +158,10 @@ def analytics_export_settings(
         "ANALYTICS_DB_HOST": orchestrated_warehouse.host,
         "ANALYTICS_DB_PORT": str(orchestrated_warehouse.port),
         "ANALYTICS_DB_NAME": orchestrated_warehouse.database,
+        # Three sources, not all: this warehouse carries the full national
+        # geography, and exporting it did not fit the job's 30 minutes. BLS
+        # proves the year cut, religion the held lock, FRED a second series.
+        "ANALYTICS_EXPORT_SOURCES": "bls,religion_census,fred",
     }
     previous = {name: os.environ.get(name) for name in settings}
     os.environ.update(settings)
@@ -436,7 +440,9 @@ def test_orchestrated_run_exports_gold_to_parquet(
     assert orchestrated_execution["analytics_export"]
     manifest = read_current_manifest(analytics_export_settings)
     assert manifest is not None
-    assert set(manifest.datasets) <= {entry.key for entry in scheduled_datasets()}
-    assert "census_acs.observations" not in manifest.datasets
+    assert set(manifest.datasets) <= {
+        entry.key for entry in scheduled_datasets("bls,religion_census,fred")
+    }
+    assert "bls.observations" in manifest.datasets
     assert (analytics_export_settings / FULL_RECORD).exists()
     assert (analytics_export_settings / "catalog" / "warehouse.duckdb").exists()
