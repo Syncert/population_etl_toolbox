@@ -10,12 +10,13 @@ stand-in reader.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import shutil
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -41,6 +42,10 @@ LOGGER = logging.getLogger(__name__)
 
 EXPORT_ROOT_SETTING = "ANALYTICS_EXPORT_ROOT"
 SCRATCH_SETTING = "ANALYTICS_SCRATCH_DIR"
+#: Per-dataset checkpoints, so a run that stops part way through a large
+#: dataset resumes at the next partition instead of reading it all again.
+PROGRESS_DIRECTORY = "progress"
+_CHECKPOINT_EVERY = 10
 #: The folder name Hive readers (DuckDB, Polars, pyarrow) take as a null key.
 NULL_PARTITION = "__HIVE_DEFAULT_PARTITION__"
 
@@ -201,6 +206,7 @@ def export_datasets(
                 datasets=datasets_now,
             )
             publish_manifest(target, current)
+            _finish_progress(target, dataset)
             # Rule 10: after the pointer names the new files, the replaced
             # ones leave `data/`, so a folder read returns current gold.
             _move_replaced_aside(target, dataset, state)
@@ -251,7 +257,23 @@ def _export_dataset(
     ):
         return None, DatasetOutcome(dataset.key, "skipped", rows=prior.rows)
 
-    columns = _never_narrower(reader.columns(dataset, only), prior)
+    signature = {
+        "registry_version": dataset.version,
+        "source_watermark": watermark,
+        "gold_published_at": published_at,
+        "only": dict(sorted(only.items())),
+    }
+    progress = _read_progress(target, dataset, signature)
+    if progress is not None:
+        # Resuming: the columns were measured when this pass began.
+        columns = [tuple(column) for column in progress["columns"]]
+        done = {
+            _keys_id(item["keys"]): PartitionFile(**item) for item in progress["files"]
+        }
+        LOGGER.info("%s: resuming after %d partitions", dataset.key, len(done))
+    else:
+        columns = _never_narrower(reader.columns(dataset, only), prior)
+        done = {}
     names = [name for name, _ in columns]
     for required in (*dataset.partition_by, *dataset.sort_by):
         if required not in names:
@@ -277,8 +299,23 @@ def _export_dataset(
     )
     outcome = DatasetOutcome(dataset.key, "unchanged")
     newest: str | None = prior.newest_period if only and prior else None
+    if progress is not None:
+        newest = progress["newest_period"]
+    pending = 0
+
+    def checkpoint(force: bool = False) -> None:
+        nonlocal pending
+        pending += 1
+        if force or pending >= _CHECKPOINT_EVERY:
+            _write_progress(target, dataset, signature, columns, files, newest)
+            pending = 0
+
     for keys in reader.partitions(dataset):
         if not chosen(keys):
+            continue
+        resumed = done.get(_keys_id(keys))
+        if resumed is not None and target.exists(resumed.path):
+            files.append(resumed)
             continue
         csv_path = scratch / "partition.csv"
         reader.write_csv(dataset, columns, keys, csv_path)
@@ -301,6 +338,7 @@ def _export_dataset(
             and target.exists(existing.path)
         ):
             files.append(existing)
+            checkpoint()
             continue
 
         _refuse_held_rows(engine, dataset)
@@ -334,6 +372,7 @@ def _export_dataset(
                 sha256=checksum,
             )
         )
+        checkpoint(force=True)
 
     paths_before = sorted(item.path for item in prior.files) if prior else None
     paths_after = sorted(item.path for item in files)
@@ -363,6 +402,53 @@ def _export_dataset(
         files=files,
     )
     return state, outcome
+
+
+def _progress_path(dataset: Dataset) -> str:
+    return f"{PROGRESS_DIRECTORY}/{dataset.key}.json"
+
+
+def _read_progress(
+    target: DirectoryTarget, dataset: Dataset, signature: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """An unfinished pass over this dataset with the same source state, or
+    `None`. A pass started before the source published again is not resumed."""
+    text = target.read_text(_progress_path(dataset))
+    if not text:
+        return None
+    progress = json.loads(text)
+    if progress.get("complete") or progress.get("signature") != dict(signature):
+        return None
+    return progress
+
+
+def _write_progress(
+    target: DirectoryTarget,
+    dataset: Dataset,
+    signature: Mapping[str, Any],
+    columns: Sequence[Column],
+    files: Sequence[PartitionFile],
+    newest: str | None,
+) -> None:
+    target.write_text(
+        _progress_path(dataset),
+        json.dumps(
+            {
+                "signature": dict(signature),
+                "complete": False,
+                "columns": [list(column) for column in columns],
+                "newest_period": newest,
+                "files": [asdict(item) for item in files],
+            },
+            default=str,
+        ),
+    )
+
+
+def _finish_progress(target: DirectoryTarget, dataset: Dataset) -> None:
+    """Mark the pass finished. The file is replaced, not deleted."""
+    if target.read_text(_progress_path(dataset)) is not None:
+        target.write_text(_progress_path(dataset), json.dumps({"complete": True}))
 
 
 def _never_narrower(

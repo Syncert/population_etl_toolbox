@@ -14,7 +14,10 @@ verify:
 
 ## Status
 
-In progress: slice 1, the prototype on drive G (Nick's go, 2026-12-11).
+In progress. Slice 1, the prototype on drive G, is done and its pilot passed
+(2026-12-12). Slice 2a, every source by hand, is being built: Nick, 2026-12-12,
+"ideally this would get the gold layer for every source for full analytics
+capabilities".
 Requested by Nick on 2026-12-06: a long-term way to run custom
 analytics without risking the live Postgres warehouse. He chose exporting
 gold to Parquet and querying it with DuckDB ("Designing for 2 is best. I'd
@@ -42,7 +45,8 @@ partitions being read, and sizes the decimal to them. A second fault was
 found by reading the code before it could fail the rerun: ACS
 `margin_of_error_pct` is divided in floating point upstream, has no fixed
 scale, and is now carried as a float. The fix was run end to end against a
-local Postgres 16. No ACS bytes per row yet; the pilot is rerun.
+local Postgres 16. The rerun passed the same day; its
+figures are under "Size and time".
 
 This is stage 1 of
 [`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](../to_do/THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md).
@@ -98,57 +102,52 @@ views, `app_api`. Never: silver, raw, control.
 
 ## Size and time
 
-**Estimate: about 45 GB for ACS, under 60 GB for all of gold. Budget 100 GB.**
-Drive H has about 4 TB free.
+**Estimate: about 20 GB for ACS, under 30 GB for all of gold. Budget 50 GB.**
+Drive G had 1.85 TB free on 2026-12-12, so the budget is under 3% of it.
+
+Measured by the pilot on OFFICE_LAB, 2026-12-12 (PR 410, real rows, written
+to `G:\warehouse_analytics`): ACS 5-year 2023, Wisconsin, every level.
+
+| Level | Rows | Bytes | Bytes a row |
+|---|---|---|---|
+| Place | 1,627,719 | 7,525,073 | 4.62 |
+| Tract | 578,740 | 5,278,511 | 9.12 |
+| County | 145,224 | 1,280,793 | 8.82 |
+| State | 2,017 | 88,956 | 44.1 |
+| All four files | 2,353,700 | 14,173,333 | 6.02 |
+
+The planning figure was 15 bytes a row; the made-up test rows gave 6.7 to
+8.4. Religion (1952 to 1990, the held studies excluded): 570,509 rows,
+14,794,067 bytes, 25.9 bytes a row.
 
 | Part | Value | How it is known |
 |---|---|---|
 | ACS rows by level | place 1.41 billion, tract 0.93 billion, county 198 million, metro 75 million, state and nation 6 million: 2.63 billion | Measured 2026-11-10 |
-| ACS rows after the tract backfill | about 2.85 billion | Projected from the same measurement; the backfill finished 2026-11-16 and has not been re-counted |
-| ACS in Postgres with indexes | 1,755 GiB (about 717 bytes a row) | Measured 2026-11-10 |
-| Parquet bytes per ACS row | 6.7 to 8.4 | Measured, but on made-up rows with the table's 39 columns (DuckDB 2.0.1, zstd). Not real data |
-| Planning bytes per row | 15 | Assumption: twice the test |
-| Everything except ACS | under 10 GB | Inference from Postgres sizes on 2026-11-01; newer sources not measured |
+| ACS at the pilot's bytes a row for each level | 17.7 GB | Arithmetic: each level's rows times its measured bytes a row. Metro uses the county figure, nation the state figure; neither was in the pilot |
+| Rows the tract backfill added since that count | about 0.22 billion, about 2 GB | Projected; the backfill finished 2026-11-16 and has not been re-counted |
+| ACS estimate | about 20 GB | The two rows above |
+| ACS in Postgres with indexes | 1,755 GiB | Measured 2026-11-10. The Parquet copy is roughly one ninetieth of it |
+| Everything except ACS, newest figures | under 10 GB | Inference from Postgres sizes on 2026-11-01; only religion and the glossary are measured |
+| History of the other sources (`_history`) | not known | Added 2026-12-12. Each holds every release's rows, so it is at least its newest dataset's size. ACS needs no history dataset: its observations already hold every release |
 
-Against the 2 TB network drive (Nick, 2026-12-06):
+How wrong can it be? The pilot is one state and one release. Other states
+and years hold the same tables and measures, so bytes a row should be close,
+but that is an inference. Small states pay a fixed cost per file (the state
+level file shows it: 44 bytes a row for 2,017 rows), which the estimate
+ignores for place and tract files in small states. A doubling would be
+40 GB and changes nothing about where the files can live.
 
-| Case | Size | Share of 2 TB |
-|---|---|---|
-| Estimate, all of gold | 60 GB | 3% |
-| Budget, with superseded files | 100 GB | 5% |
-| Pessimistic (50 bytes a row) | about 150 GB | 8% |
+**First full export: about 19 hours for ACS.** Extrapolated from one run:
+2,353,700 rows in 57 seconds including container start, which is about
+41,000 rows a second, applied to 2.85 billion rows. It leaves out the one
+scan that measures the decimal columns and the queries for combinations of
+release, level and state that hold no rows, and it assumes other states
+read at Wisconsin's speed. It is resumable per partition. The unchanged
+rerun took 37 seconds, and a `GROUP BY` over the pilot's ACS rows in the
+catalog took 0.08 seconds.
 
-The drive is not a constraint at any of these. The warehouse machine keeps
-no copy: under about 7 GB of scratch while an export runs, nothing after.
-
-How wrong can it be? The unknown is bytes per row. At the test's 8 it is
-23 GB. At 15 it is 43 GB. At 50, which would mean Parquet compresses this
-table worse than any reported case of repeated labelled rows, it is 143 GB.
-None of these changes where the files can live. The number matters for the
-budget line and for how long the first export takes, not for whether it fits.
-
-Not known at all: how long the first full export takes.
-
-## Getting the real storage figure
-
-This needs real rows, and real rows are only in the warehouse, which is off.
-The cloud session cannot reach it and holds no real ACS extract.
-
-Prepared, read-only, in `/mnt/project-files/analytics_export/`:
-
-1. `SIZING_PROBE.sql` (seconds): rows, heap and index bytes for every gold
-   table and partition and for the silver facts behind gold views; the level
-   and release names; the decimal precision values actually use.
-2. `SIZING_SAMPLE.md` (minutes): three `\copy` exports of one ACS release
-   (Wisconsin tracts, Wisconsin places, every county) to gzipped CSV, timed.
-
-The samples are converted to Parquet in the design thread and give real
-bytes per row at the three levels that hold 97% of the rows, a total for all
-of gold, and the read speed that sets the first export's duration. This
-section is then rewritten with measured figures only.
-
-When: the next time the stack is up for a load. It does not need its own
-start. It writes nothing and needs no deploy.
+Decimal types the pilot measured: ACS `value`, `estimate_value` and
+`margin_of_error` are `DECIMAL(18,4)`; religion `value` is `DECIMAL(18,0)`.
 
 ## Phase 0: prototype on a folder on drive G
 
@@ -171,11 +170,11 @@ start. It writes nothing and needs no deploy.
   `ANALYTICS_SCRATCH_DIR` to move them) and are removed after each run.
 - Nick reads it from Windows directly, at SATA speed: 2 GB of column data
   in about 4 seconds at 500 MB/s (arithmetic, not timed).
-- Assumed, not tested: Docker Desktop on OFFICE_LAB bind-mounts a folder on
-  G. The stack already bind-mounts the repository from drive H, so this is
+- Confirmed by the pilot, 2026-12-12: Docker Desktop on OFFICE_LAB
+  bind-mounts a folder on G. The stack already bind-mounts the repository from drive H, so this is
   the same mechanism on another drive.
-- Drive G had 1,593 GB free on 2026-11-13 (project notes; not re-read). The
-  budget is 100 GB.
+- Drive G had 1.85 TB free on 2026-12-12 (read during the pilot). The
+  budget is 50 GB.
 
 **What makes it portable** (ADR-0016 rules 3, 8, 9, 10):
 
@@ -343,10 +342,55 @@ Tests:
 
 Ends with the pilot on OFFICE_LAB (see "Live steps").
 
-### Slice 2. Every source, on a schedule
+### Slice 2a. Every source, run by hand (built 2026-12-12)
 
-- Registry entries for every publisher schema, or a written exclusion. Unit
-  test: a schema with `metric_publisher` and neither fails the build.
+- 196 registry entries across 40 sources: each source's newest figures
+  (`observation_latest` or its own `*_latest` views), its own fact and
+  lookup views (contest results, storm events, facilities, stations,
+  series lists), its measure list (`measure_export`) and definitions, the
+  shared glossary and geography, derived views that name their review, and
+  history: each source's revision view and every-release view as
+  `<dataset>_history` (Nick, 2026-12-12: "I'd incorporate as history as
+  well. It's intended to cover everything").
+- Written exclusions for the other 101 gold relations, each with a reason:
+  publication state, serving copies of the same rows, map tiles, geometry,
+  build bookkeeping, and derived views with no accepted review.
+- Unit tests against the committed schema snapshot: every gold relation is
+  exported or excluded, never both; every entry's relation and columns
+  exist; every publishing source is covered; the religion lock is on every
+  religion relation with a study year. A new gold view fails the build
+  until someone decides.
+- Database test: every entry exports from the disposable warehouse through
+  the gold-only login.
+- A run that stops part way through a large dataset resumes at the next
+  partition (`progress/<dataset>.json`), so the long ACS read can be split
+  over several stack-ups. ACS decimal columns are declared, so a full ACS
+  export does not first scan every row to size them.
+- `--source` limits a run to some sources; with no limit a run covers every
+  dataset and skips the sources that have published nothing since.
+
+Derived views exported, and the review each names:
+
+| View | Review |
+|---|---|
+| `bls` and `fbi` `derived_calendar_rollup` | ADR-0007 |
+| `census_acs.age_structure_summary` | ADR-0013 |
+| `fbi.latest_county_rollup`, `latest_county_agency_rate` | ADR-0012 |
+| `census_govfin.tax_mix`, `spending_mix` | ADR-0009 (cited in the view) |
+| `census_govfin.tax_burden` | Taxes and public money plan T-5; no ADR, and its inputs are two programs |
+| `treasury_mts.outlays_by_function`, `usaspending.awards_by_*` | Where public money goes plan; no ADR |
+
+Not exported until reviewed: the elections lean groups and governor fiscal
+views (ADR-0014 is proposed, not accepted), ACS figures apportioned to 2020
+tracts (`acs_tract_comparable`), and BEA real disposable income.
+
+Not verified until the first all-sources run: row counts and sizes of the
+sources other than ACS and religion, and that every partition value
+(`product_id`, `asset_id`, years) is usable as a folder name unchanged. A
+value that is not stops that dataset with a message naming it.
+
+### Slice 2b. On a schedule (not started, waits for Nick)
+
 - `analytics-export` compose service (rule 12, option A): the share and a
   scratch volume, `--watch` mode, `restart: unless-stopped`, a healthcheck
   that fails when the last check is over two hours old. Share options come
@@ -494,8 +538,11 @@ guide states them where the analyst will read them:
 - **Derived is labelled.** `meta.freshness.kind` is `published` or
   `derived`.
 - **Not everything is here.** The 2000, 2010 and 2020 religion studies are
-  held for ASARB's permission and are absent. Revision history and geometry
-  are absent.
+  held for ASARB's permission and are absent, history included. Geometry is
+  absent.
+- **Newest or history.** A `_history` dataset holds every release's
+  figures, so a period can appear more than once. For the figure the site
+  shows, read the dataset without `_history`.
 - **Sharing.** `meta.freshness.sharing` says whether a dataset's files may
   be passed on. Local analysis is always fine.
 

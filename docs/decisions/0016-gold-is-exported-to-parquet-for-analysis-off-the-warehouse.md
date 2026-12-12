@@ -76,10 +76,14 @@ The first version exports, per source:
 | Shared lookups | `gold_glossary.dim_metric_catalog`, `dim_source_system`, `dim_geography`, `geo_relationship` (no geometry) | Names, grains, parents |
 | Reviewed derived views | `tax_burden`, `spending_mix`, `county_rollup`, `age_structure_summary`, lean groups, calendar rollups | Already-reviewed derivations. Marked `derived: true` in the manifest so a provider figure and a derived one are never confused |
 
-Not exported in the first version: revision history (`*_revision`), which
-multiplies the size and is needed only for "what did the source say then"
-questions; boundary geometry; the map-tile views; anything in `app_api`.
-Each can be added later as a registry entry.
+History is exported too (owner, 2026-12-12: "I'd incorporate as history as
+well. It's intended to cover everything"): each source's `*_revision` view
+and the every-release views (`crime_observation`, `crop_observation`,
+`facility_history`, ...), beside the newest view and cut the same way, as
+`<dataset>_history`. Not exported: boundary geometry, the map-tile views,
+anything in `app_api`, and derived views with no accepted review. The
+registry's written exclusions give the reason for each gold relation left
+out.
 
 ### 3. Immutable files, one manifest per snapshot, one pointer
 
@@ -411,6 +415,12 @@ chosen datasets onto a local disk for that work. That
 is an opt-in for one job, not part of the standing design.
 
 ## Size
+
+**Measured 2026-12-12** by the pilot on real rows (ACS 5-year 2023,
+Wisconsin, every level): 6.02 bytes a row, against the 15 assumed below.
+That puts ACS at about 20 GB and all of gold under 30 GB. The plan's "Size
+and time" section holds the measurement; the figures below are the
+planning estimate this record was written with.
 
 | Figure | Value | Basis |
 |---|---|---|
