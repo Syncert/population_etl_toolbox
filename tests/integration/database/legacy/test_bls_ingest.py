@@ -7,7 +7,7 @@ from collections.abc import Callable
 import pytest
 from psycopg2.extensions import connection
 
-from data_ingestion_toolbox.bls import geography, ingest, metadata
+from data_ingestion_toolbox.bls import geography, ingest
 
 pytestmark = [
     pytest.mark.integration,
@@ -17,22 +17,26 @@ pytestmark = [
 ]
 
 
+#: Wisconsin's statewide unemployment rate, not seasonally adjusted. Fixed
+#: here rather than read from download.bls.gov's la.series list, which
+#: refuses automated clients (ADR-0015); the values still come live from
+#: api.bls.gov, which is what this contract covers.
+_LAUS_STATE_SERIES = {
+    "series_id": "LAUST550000000000003",
+    "series_title": "Unemployment Rate: Wisconsin (U)",
+    "measure_code": "03",
+    "area_code": "ST5500000000000",
+    "area_text": "Wisconsin",
+}
+
+
 def _seed_published_laus_state_series(
     postgres_connection_factory: Callable[[], connection],
 ) -> str:
-    """Seed one currently published Wisconsin LAUS series as test metadata."""
-    frame = metadata.read_bls_tsv(f"{metadata.BASE_URL}la/la.series")
-    candidates = [
-        record
-        for record in metadata.process_series_data(frame, "la")
-        if str(record.get("area_code", "")).strip().startswith("ST55")
-        and str(record.get("seasonal", "")).strip() == "U"
-        and str(record.get("measure_code", "")).strip()
-        in ingest.CONFIG.curated_by_program["la"]
-    ]
-    assert candidates, "live BLS LAUS metadata has no curated Wisconsin state series"
-    candidate = candidates[0]
-    series_id = str(candidate["series_id"]).strip()
+    """Seed one published Wisconsin LAUS series as test metadata."""
+    candidate = _LAUS_STATE_SERIES
+    assert candidate["measure_code"] in ingest.CONFIG.curated_by_program["la"]
+    series_id = candidate["series_id"]
 
     writer = postgres_connection_factory()
     try:

@@ -29,6 +29,7 @@ from data_ingestion_toolbox.census_govfin.config import (
 )
 from data_ingestion_toolbox.census_govfin.registry import (
     CENSUS_EDITIONS,
+    CENSUS_STATE_TO_FIPS,
     GOVS_LAST_YEAR,
     MEASURES,
 )
@@ -71,14 +72,40 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
     parsed = parse_govs(response.raw_bytes, period=GOVS_LAST_YEAR, slice_key="state")
     assert parsed.quarantined == (), parsed.quarantined
     registered = {measure.measure_id for measure in MEASURES if measure.govs_code}
-    for level in ("state_and_local", "state", "local"):
+    # Census publishes no aid a level pays itself: transfers between the state
+    # and its local governments net out of the combined total, the state
+    # government receives no "aid from state government" (LF0005) and the
+    # local aggregate no "aid from other local governments" (LF0006). The
+    # 2022 fixture shows the same gaps (tests/fixtures/census_govfin).
+    not_published = {
+        "state_and_local": {"intergovernmental_state", "intergovernmental_local"},
+        # Census classes fire protection as a local function only; state
+        # spending on forest fires is natural resources.
+        "state": {"intergovernmental_state", "spend_fire"},
+        # And veterans' services as a state function only.
+        "local": {"intergovernmental_local", "spend_veterans_services"},
+    }
+    # Census classes the District of Columbia's government as local: there
+    # is no DC state government, so the state level answers 50 states.
+    all_states = {f"state:{code}" for code in CENSUS_STATE_TO_FIPS.values()}
+    expected_geos = {
+        "state_and_local": all_states,
+        "state": all_states - {"state:11"},
+        "local": all_states,
+    }
+    gaps: dict[str, tuple[list[str], list[str]]] = {}
+    for level, absent in not_published.items():
         seen = {
             (item.measure_id, item.geo_id)
             for item in parsed.observations
             if item.government_level == level and item.value_status == "valid"
         }
-        assert len({geo for _measure, geo in seen}) >= 51
-        assert {measure for measure, _geo in seen} >= registered
+        missing_geos = expected_geos[level] - {geo for _measure, geo in seen}
+        missing_measures = registered - absent - {measure for measure, _geo in seen}
+        if missing_geos or missing_measures:
+            gaps[level] = (sorted(missing_geos), sorted(missing_measures))
+    # Every level's gaps at once, so one live run names them all.
+    assert not gaps, gaps
     # LF0008 (taxes) is the sum of its parts LF0009..LF0024 as the registry
     # reads them; a renumbered code breaks this before it breaks a page.
     by_key = {

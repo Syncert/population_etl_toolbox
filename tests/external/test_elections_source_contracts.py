@@ -3,7 +3,10 @@
 The congress-legislators files parse with nothing quarantined and hold the
 current Congress; the Wikidata governor query answers every state; each
 registered MEDSL Dataverse dataset lists exactly one registered file, and
-that file's header is a results file. None takes a credential.
+that file's header is a results file. The MEDSL county and House files sit
+behind a Dataverse guestbook answered from the operator's environment
+(ELECTIONS_GUESTBOOK_*); where that is not configured the file download is
+skipped by name and the listing check still runs.
 
 These checks are also what confirms the Wikidata identifiers and MEDSL file
 names the offline fixtures could only assume (the build container cannot
@@ -101,11 +104,19 @@ def test_each_medsl_dataset_lists_one_registered_results_file(stream: str) -> No
     )
     file_id, _name = select_data_file(dataset, listing.raw_bytes)
     # fetch_file checks the header names year and candidatevotes.
-    observe_external_call(
-        f"elections:{stream}:data",
-        lambda: fetch_file(data_request(dataset, file_id), config=CONFIG),
-        logger=LOGGER,
-    )
+    try:
+        observe_external_call(
+            f"elections:{stream}:data",
+            lambda: fetch_file(data_request(dataset, file_id), config=CONFIG),
+            logger=LOGGER,
+        )
+    except ElectionsFetchError as error:
+        if error.code == "guestbook_required" and CONFIG.guestbook_identity is None:
+            pytest.skip(
+                f"{stream}: the Dataverse guestbook needs ELECTIONS_GUESTBOOK_NAME "
+                "and ELECTIONS_GUESTBOOK_EMAIL, which are not configured here"
+            )
+        raise
 
 
 @pytest.mark.parametrize(
