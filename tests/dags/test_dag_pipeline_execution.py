@@ -82,6 +82,10 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     # After every source it derives from: the election lean groups (ADR-0014)
     # read the presidential vote and BEA, QCEW, SAIPE, LAUS, FRED and ERS.
     "elections_lean_groups",
+    # Last of all, and a read: the Parquet export reads the gold every DAG
+    # above published, so its first run (a full pass) exports real rows
+    # through the gold-only login (ADR-0016, DAG-025).
+    "analytics_export",
 )
 
 #: DAGs this suite deliberately does not execute, and why. An operator-
@@ -128,6 +132,46 @@ def capture_export_root(
 
 
 @pytest.fixture(scope="module")
+def analytics_export_settings(
+    orchestrated_warehouse: PostgresTestConfig,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[Path]:
+    """A folder and the gold-only login for `analytics_export`, as a
+    deployment's stack.env supplies them. Unset, the task would skip, and a
+    skip proves nothing."""
+    root = tmp_path_factory.mktemp("analytics-export")
+    bootstrap = (
+        Path(__file__).resolve().parents[2] / "sql/bootstrap/001_api_readonly.sql"
+    )
+    connection = orchestrated_warehouse.connect()
+    connection.autocommit = True
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(bootstrap.read_text(encoding="utf-8"))
+            cursor.execute("ALTER ROLE api_reader LOGIN PASSWORD 'api_reader'")
+    finally:
+        connection.close()
+    settings = {
+        "ANALYTICS_EXPORT_ROOT": str(root),
+        "ANALYTICS_EXPORT_DB_USER": "api_reader",
+        "ANALYTICS_EXPORT_DB_PASSWORD": "api_reader",
+        "ANALYTICS_DB_HOST": orchestrated_warehouse.host,
+        "ANALYTICS_DB_PORT": str(orchestrated_warehouse.port),
+        "ANALYTICS_DB_NAME": orchestrated_warehouse.database,
+    }
+    previous = {name: os.environ.get(name) for name in settings}
+    os.environ.update(settings)
+    try:
+        yield root
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+@pytest.fixture(scope="module")
 def stubbed_providers(
     orchestrated_warehouse: PostgresTestConfig,
     dagbag: Any,
@@ -145,6 +189,7 @@ def orchestrated_execution(
     orchestrated_warehouse: PostgresTestConfig,
     stubbed_providers: None,
     capture_export_root: Path,
+    analytics_export_settings: Path,
 ) -> dict[str, dict[str, str]]:
     """Execute every production DAG exactly once, in warehouse order.
 
@@ -372,3 +417,26 @@ def test_orchestrated_run_serves_acs_at_metro_grain_and_the_catalog_says_so(
 
     assert served == {"cbsa:10180"}
     assert "METRO" in grains
+
+
+@pytest.mark.integration
+@pytest.mark.database
+@pytest.mark.slow
+def test_orchestrated_run_exports_gold_to_parquet(
+    orchestrated_execution: dict[str, dict[str, str]],
+    analytics_export_settings: Path,
+) -> None:
+    """Covers: DAG-025 — the scheduled export's first run is a full pass that publishes."""
+    from data_ingestion_toolbox.analytics_export import read_current_manifest
+    from data_ingestion_toolbox.analytics_export.scheduled import (
+        FULL_RECORD,
+        scheduled_datasets,
+    )
+
+    assert orchestrated_execution["analytics_export"]
+    manifest = read_current_manifest(analytics_export_settings)
+    assert manifest is not None
+    assert set(manifest.datasets) <= {entry.key for entry in scheduled_datasets()}
+    assert "census_acs.observations" not in manifest.datasets
+    assert (analytics_export_settings / FULL_RECORD).exists()
+    assert (analytics_export_settings / "catalog" / "warehouse.duckdb").exists()
