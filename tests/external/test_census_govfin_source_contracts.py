@@ -29,6 +29,7 @@ from data_ingestion_toolbox.census_govfin.config import (
 )
 from data_ingestion_toolbox.census_govfin.registry import (
     CENSUS_EDITIONS,
+    CENSUS_STATE_TO_FIPS,
     GOVS_LAST_YEAR,
     MEASURES,
 )
@@ -81,13 +82,22 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
         "state": {"intergovernmental_state"},
         "local": {"intergovernmental_local"},
     }
+    # Census classes the District of Columbia's government as local: there
+    # is no DC state government, so the state level answers 50 states.
+    all_states = {f"state:{code}" for code in CENSUS_STATE_TO_FIPS.values()}
+    expected_geos = {
+        "state_and_local": all_states,
+        "state": all_states - {"state:11"},
+        "local": all_states,
+    }
     for level, absent in not_published.items():
         seen = {
             (item.measure_id, item.geo_id)
             for item in parsed.observations
             if item.government_level == level and item.value_status == "valid"
         }
-        assert len({geo for _measure, geo in seen}) >= 51
+        missing_geos = expected_geos[level] - {geo for _measure, geo in seen}
+        assert not missing_geos, (level, sorted(missing_geos))
         assert {measure for measure, _geo in seen} >= registered - absent
     # LF0008 (taxes) is the sum of its parts LF0009..LF0024 as the registry
     # reads them; a renumbered code breaks this before it breaks a page.
