@@ -71,6 +71,13 @@ def main() -> int:
         "--dataset", action="append", help="source.dataset; repeat for several"
     )
     parser.add_argument(
+        "--except-dataset",
+        action="append",
+        default=[],
+        metavar="SOURCE.DATASET",
+        help="leave this dataset out of the run; repeat for several",
+    )
+    parser.add_argument(
         "--source",
         action="append",
         help="every dataset of a source, for example bls; repeat for several. "
@@ -113,6 +120,9 @@ def main() -> int:
         chosen += [entry for entry in DATASETS if entry.source in args.source]
     if not args.dataset and not args.source:
         chosen = list(DATASETS)
+    for key in args.except_dataset:
+        dataset(key)  # an unknown name is an error, not a silent no-op
+    chosen = [entry for entry in chosen if entry.key not in args.except_dataset]
     reader = PostgresGoldReader(connection_factory(values))
 
     if args.dry_run:
