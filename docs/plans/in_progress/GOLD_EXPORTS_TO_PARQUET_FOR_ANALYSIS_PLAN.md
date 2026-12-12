@@ -91,14 +91,25 @@ The rules are in ADR-0016 (rules 2 and 4). In short:
 | `census_acs.observations` at place and tract | `dataset_code`, `vintage_year`, `geo_level`, `state_fips` | `metric_code`, `geo_id` | about 2.35 billion (measured 2026-11-10) |
 | `census_acs.observations` at nation, state, county, metro | `dataset_code`, `vintage_year`, `geo_level` | `metric_code`, `geo_id` | about 280 million (measured 2026-11-10) |
 | Other facts over about 20 million rows | the source's year column, plus `geo_level` where there is more than one | measure, `geo_id`, period | not measured; slice 2 records each |
+| Weekly, monthly and quarterly series (BLS, FRED, CDC ILINet and COVID, HHS, EIA, FBI, Census permits, FHFA, Treasury MTS, BEA, and their history) | the source's year column, or `period_year` computed from the period date where there is none, after any existing key (BLS `program_code`, FBI `product_id`) | measure, `geo_id`, period | not measured |
 | Every other dataset (most sources) | none, one file | measure, `geo_id`, period | not measured |
 | Definitions, coverage notes, glossary lookups | none, one file | key | small |
+
+Why series are cut by year (Nick, 2026-12-12: a new BLS week must not
+rewrite the whole source): only changed partitions are rewritten, so with a
+year in the key a new period rewrites that year's file, and a revision that
+reaches back (LAUS re-benchmarks about five years each spring) rewrites only
+the years it touched. Appending only the new period was not chosen, because
+it would keep revised figures stale. Unchanged partitions are still read
+from Postgres and hashed on each publication of their source; only their
+files are left alone. `period_year` is the calendar year of `period_end` (or
+`observation_date`) and is stored in the files like every partition key.
 
 The measure is a sort key, not a folder, so a query for one measure skips
 the row groups that cannot hold it without creating millions of small files.
 
-Not in the first version: `*_revision` history, boundary geometry, map-tile
-views, `app_api`. Never: silver, raw, control.
+Not in the first version: boundary geometry, map-tile views, `app_api`
+(`*_revision` history was added on 2026-12-12). Never: silver, raw, control.
 
 ## Size and time
 

@@ -17,6 +17,7 @@ import pytest
 from data_ingestion_toolbox.analytics_export.registry import (
     DATASETS,
     EXCLUDED,
+    PERIOD_YEAR,
     exclusion_reason,
 )
 
@@ -68,7 +69,9 @@ def test_every_entry_reads_a_relation_and_columns_that_exist():
             problems.append(f"{entry.key}: {entry.relation} is not in gold")
             continue
         named = {
-            *entry.partition_by,
+            # `period_year` is computed from `year_of`, which must exist.
+            *(name for name in entry.partition_by if name != PERIOD_YEAR),
+            *([entry.year_of] if entry.year_of else []),
             *entry.sort_by,
             *entry.exclude_columns,
             *entry.decimals,
@@ -79,6 +82,8 @@ def test_every_entry_reads_a_relation_and_columns_that_exist():
             f"{entry.key}: {entry.relation} has no column {name}"
             for name in sorted(named - set(columns))
         ]
+        if entry.year_of and PERIOD_YEAR in columns:
+            problems.append(f"{entry.key}: {entry.relation} already has {PERIOD_YEAR}")
         if entry.publisher_schema:
             publisher = f"{entry.publisher_schema}.metric_publisher"
             if publisher not in GOLD:
