@@ -1,4 +1,5 @@
-"""The DuckDB catalog: views over one snapshot's files, plus `meta.freshness`.
+"""The DuckDB catalog: views over one snapshot's files, `meta.freshness` and
+`meta.metric_definitions`.
 
 Rebuilt from the manifest, for wherever the folder now is. The views name the
 snapshot's files exactly, so the catalog is right even in the moment a
@@ -12,6 +13,11 @@ import logging
 import os
 from pathlib import Path
 
+from data_ingestion_toolbox.analytics_export.guide import (
+    FRESHNESS_DDL,
+    METRIC_DEFINITIONS_DDL,
+    metric_definition_rows,
+)
 from data_ingestion_toolbox.analytics_export.manifest import (
     Manifest,
     read_current_manifest,
@@ -22,6 +28,27 @@ LOGGER = logging.getLogger(__name__)
 
 CATALOG_DIRECTORY = "catalog"
 CATALOG_NAME = "warehouse.duckdb"
+
+
+def _load_metric_definitions(catalog: object) -> None:
+    """`meta.metric_definitions`: the plain-language definitions by metric code.
+
+    Read from `docs/semantics/metric_definitions.json`, the registry the site
+    labels its measures from, with each entry's review status. Without that
+    file the table is created empty and a warning logged: the definitions
+    are a convenience, the files stand without them.
+    """
+    catalog.execute(METRIC_DEFINITIONS_DDL)  # type: ignore[attr-defined]
+    try:
+        rows = metric_definition_rows()
+    except FileNotFoundError as error:
+        LOGGER.warning("no metric definitions for the catalog: %s", error)
+        return
+    if rows:
+        catalog.executemany(  # type: ignore[attr-defined]
+            "INSERT INTO meta.metric_definitions VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            rows,
+        )
 
 
 def build_catalog(
@@ -58,18 +85,8 @@ def build_catalog(
         if not reader_root:
             catalog.execute(f"SET file_search_path = '{root.as_posix()}'")
         catalog.execute("CREATE SCHEMA meta")
-        catalog.execute(
-            """
-            CREATE TABLE meta.freshness (
-                source VARCHAR, dataset VARCHAR, kind VARCHAR, sharing VARCHAR,
-                reviewed_by VARCHAR, gold_relation VARCHAR, rows BIGINT,
-                bytes BIGINT, files INTEGER, newest_period VARCHAR,
-                source_watermark VARCHAR, gold_published_at VARCHAR,
-                exported_at VARCHAR, changed_in_snapshot VARCHAR,
-                snapshot_id VARCHAR
-            )
-            """
-        )
+        catalog.execute(FRESHNESS_DDL)
+        _load_metric_definitions(catalog)
         for state in sorted(manifest.datasets.values(), key=lambda item: item.key):
             catalog.execute(
                 "INSERT INTO meta.freshness VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
