@@ -1,7 +1,9 @@
 """The registered LEHD LODES8 files, columns and measures.
 
 Read from the LODES dataset structure (format version 8.4) and the Delaware
-files on 2026-10-06. Each state publishes, under
+files on 2026-10-06; checked against format version 8.5 (Rev. 20261019),
+which adds 2024 and moves geography to 2025 TIGER/Line without changing
+the layout, names or columns read here. Each state publishes, under
 ``https://lehd.ces.census.gov/data/lodes/LODES8/<st>/``, a ``version.txt``
 naming its data vintage, a ``lodes_<st>.sha256sum`` listing the SHA-256 of
 every *decompressed* CSV, and gzipped CSVs at 2020 census block grain:
@@ -30,7 +32,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 LODES_BASE_URL = "https://lehd.ces.census.gov/data/lodes/LODES8"
-FORMAT_VERSION = "8.4"
+FORMAT_VERSION = "8.5"
 SEGMENT = "S000"
 JOB_TYPE = "JT00"
 
@@ -91,7 +93,7 @@ STATES: tuple[tuple[str, str], ...] = (
 STATE_FIPS = dict(STATES)
 
 #: Every year the LODES8 vintage covers for most states.
-YEARS: tuple[int, ...] = tuple(range(2002, 2024))
+YEARS: tuple[int, ...] = tuple(range(2002, 2025))
 
 RAC = "rac"
 WAC = "wac"

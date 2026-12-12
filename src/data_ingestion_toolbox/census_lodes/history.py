@@ -3,7 +3,7 @@
 Run inside the Airflow image on the internal stack::
 
     docker exec docker-airflow-scheduler-1 \\
-        python -m data_ingestion_toolbox.census_lodes.history --years 2023-2002
+        python -m data_ingestion_toolbox.census_lodes.history --years 2024-2002
 
 The monthly DAG keeps the newest year current and, through ``load_history``,
 backfills every year it has never had answered (``census_lodes.plan``); this
@@ -81,7 +81,7 @@ class SliceResult:
 
 
 def parse_years(text: str) -> list[int]:
-    """``2023-2002`` or ``2010,2011`` -> years in the order given, registered only."""
+    """``2024-2002`` or ``2010,2011`` -> years in the order given, registered only."""
     years: list[int] = []
     for part in text.split(","):
         part = part.strip()

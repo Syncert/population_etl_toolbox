@@ -10,9 +10,9 @@ Now a scheduled run also loads every registered year the warehouse has never
 had answered, through the history loader (resumable, spawned workers, one
 publish once every requested state-year is in). A year counts as answered
 when every registered state has a ``published`` slice for it. A file LEHD did
-not publish for a state-year (Michigan's 2022-2023 workplace files, Alaska's
-2017-2023, Massachusetts 2002-2010 and the rest of LODES Technical Document
-8.4's "States Without OD and WAC Data") is recorded ``not_published`` and the
+not publish for a state-year (Michigan's 2022-2024 workplace files, Alaska's
+2017-2024, Massachusetts 2002-2010 and the rest of LODES Technical Document
+8.5's "States Without OD and WAC Data") is recorded ``not_published`` and the
 state-year still publishes, so a coverage gap is answered and never asked for
 again; ``gold_census_lodes.coverage_gap`` keeps hiding what it fed. A
 state-year that failed, was quarantined or is still only ``silver_ready`` is

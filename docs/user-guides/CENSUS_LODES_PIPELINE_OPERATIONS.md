@@ -27,9 +27,11 @@ vintage and format version) and `lodes_<st>.sha256sum`. A data file is kept
 only when the SHA-256 of its decompressed bytes matches the list; any
 mismatch, a non-gzip response or a file missing from the list fails the
 capture. A file the list does not name (Alaska publishes no workplace or
-origin-destination file from 2017, Michigan none for 2022-2023) is recorded
+origin-destination file from 2017, Michigan none for 2022-2024) is recorded
 as `not_published` and no measure it would feed is served, never a zero.
-Only format version 8.4 is registered; any other fails the capture.
+Only format version 8.5 is registered (2002-2024); any other fails the capture.
+When LEHD moves the format version, every state stops at this check, older
+years included: read the new Technical Documentation and register it.
 
 ## Measures
 
@@ -101,7 +103,7 @@ survives the terminal:
 
 ```text
 docker exec docker-airflow-scheduler-1 \
-    python -m data_ingestion_toolbox.census_lodes.history --years 2023-2002
+    python -m data_ingestion_toolbox.census_lodes.history --years 2024-2002
 ```
 
 It plans every state for every year asked (newest first) and:
@@ -215,7 +217,7 @@ FROM gold_census_lodes.observation_latest GROUP BY 1, 2 ORDER BY 1, 2;
 ## Years LEHD did not cover
 
 LEHD did not cover every state from 2002. The LODES Technical Documentation
-8.4 (Rev. 20251203, "Data Coverage and Availability", table "States Without
+8.5 (Rev. 20261019, "Data Coverage and Availability", table "States Without
 OD and WAC Data") lists the state-years with no workplace or
 origin-destination data:
 
@@ -227,7 +229,7 @@ origin-destination data:
 | 2010 | Massachusetts |
 | 2011–2016 | none |
 | 2017–2021 | Alaska |
-| 2022–2023 | Alaska, Michigan |
+| 2022–2024 | Alaska, Michigan |
 
 For those state-years LEHD says the state "will not have OD or WAC files, but
 will have RAC files that include residents who are employed in other states".

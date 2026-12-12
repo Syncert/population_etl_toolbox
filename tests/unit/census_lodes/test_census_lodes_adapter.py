@@ -74,7 +74,7 @@ def test_the_registry_names_four_files_a_state_year() -> None:
 
 def test_the_vintage_and_checksums_are_read_and_a_mismatch_refused() -> None:
     """Covers: ETL-063 — a file is kept only when its decompressed bytes match the list."""
-    assert parse_version(_fixture("version.txt").decode()) == ("20251202_1657", "8.4")
+    assert parse_version(_fixture("version.txt").decode()) == ("20251202_1657", "8.5")
     listed = parse_checksums(_fixture("lodes_de.sha256sum").decode())
     assert (
         verify(_fixture(f"{RAC.name}.gz"), RAC.path, expected=listed[RAC.name])
