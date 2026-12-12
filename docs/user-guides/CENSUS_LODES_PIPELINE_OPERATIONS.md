@@ -23,12 +23,17 @@ Columbia) and year (2002 to 2023) it reads four files, all for all jobs
 | Origin-destination, from out of state (`od_aux`) | `<st>/od/<st>_od_aux_JT00_<year>.csv.gz` | jobs in the state held by people living in another |
 
 Before any data file, a run reads the state's `version.txt` (the data
-vintage and format version) and `lodes_<st>.sha256sum`. A data file is kept
-only when the SHA-256 of its decompressed bytes matches the list; any
-mismatch, a non-gzip response or a file missing from the list fails the
-capture. A file the list does not name (Alaska publishes no workplace or
-origin-destination file from 2017, Michigan none for 2022-2024) is recorded
-as `not_published` and no measure it would feed is served, never a zero.
+vintage and format version). Each data file then has its own checksum file
+beside it (format 8.5): `<name>.csv.sha256sum`, one line with the SHA-256 of
+the decompressed CSV. A data file is kept only when the SHA-256 of its
+decompressed bytes matches; a mismatch, a non-gzip response or a checksum
+file naming another file fails the capture. A file with no checksum file
+(404: Alaska publishes no workplace or origin-destination file from 2017,
+Michigan none for 2022-2024) is recorded as `not_published` and no measure
+it would feed is served, never a zero. Runs captured under format 8.4 keep
+the state-wide `lodes_<st>.sha256sum` they were verified against
+(`control.census_lodes_slice.checksum_capture_id`); from 8.5 each file's
+checksum capture is on its `control.census_lodes_file` row.
 Only format version 8.5 is registered (2002-2024); any other fails the capture.
 When LEHD moves the format version, every state stops at this check, older
 years included: read the new Technical Documentation and register it.
@@ -166,7 +171,7 @@ airflow pools set census_lodes_files 1 'Census LEHD LODES files (serialized)'
 
 ## What a run does
 
-1. Commits the version file, the checksum list and each verified data file
+1. Commits the version file, each file's checksum file and each verified data file
    as captures, and records the state-year in `control.census_lodes_slice`
    and each file in `control.census_lodes_file`. A failed capture leaves its
    run and request errors in the ingestion ledger and withdraws the slice.
@@ -240,9 +245,9 @@ also carry workplace totals of a handful of jobs (4 to 17 in Massachusetts,
 then 3,140,314 in 2011; 32 in Arkansas, then 1,079,276 in 2003).
 
 These are gaps in the source, not in the capture: a `--refresh` reads the same
-checksum list and brings nothing new. The only route to Michigan's and
-Alaska's jobs for 2022–2023 is a new LODES release that adds them; LEHD
-expects LODES 2024 in early fall 2026.
+checksum files and brings nothing new. The only route to Michigan's and
+Alaska's jobs for 2022–2024 is a new LODES release that adds them; LODES
+2024 (format 8.5, November 2026) still has none.
 
 `gold_census_lodes.coverage_gap` names each incomplete file, one row per run
 and state total:

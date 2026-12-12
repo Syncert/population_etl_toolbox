@@ -1,12 +1,13 @@
 """Capture-first orchestration for one LODES state-year.
 
-One ingestion run per (state, year): the state's ``version.txt`` and
-checksum list are captured first; when the data vintage is the one already
-published for that state-year, the run records ``unchanged`` and fetches
-nothing else. Otherwise each registered data file is fetched, checked
-against the published checksum and committed before anything parses it. A
-file the checksum list does not name is recorded as not published (Alaska
-publishes no workplace files for recent years), never fetched blind.
+One ingestion run per (state, year): the state's ``version.txt`` is captured
+first; when the data vintage is the one already published for that
+state-year, the run records ``unchanged`` and fetches nothing else.
+Otherwise, for each registered data file, its own checksum file (format 8.5)
+is captured, then the file is fetched, checked against that checksum and
+committed before anything parses it. A file with no checksum file (404) is
+recorded as not published (Alaska publishes no workplace files for recent
+years), never fetched blind.
 """
 
 from __future__ import annotations
@@ -23,12 +24,18 @@ from data_ingestion_toolbox.capture import (
     persist_response_capture,
 )
 
-from .client import LodesIntegrityError, fetch, parse_checksums, parse_version, verify
+from .client import (
+    LodesFetchError,
+    LodesIntegrityError,
+    fetch,
+    parse_checksums,
+    parse_version,
+    verify,
+)
 from .config import SOURCE_CODE, LodesConfig
 from .registry import (
     FORMAT_VERSION,
     LODES_BASE_URL,
-    checksum_path,
     files_for,
     version_path,
 )
@@ -96,7 +103,9 @@ def capture_state_year(
         media_type: str,
         revision: str,
         check: Callable[[bytes], None] | None = None,
-    ) -> UUID:
+        *,
+        missing_ok: bool = False,
+    ) -> UUID | None:
         endpoint = f"{LODES_BASE_URL}{path}"
         request = capture_control.start_request(
             run_id=run_id,
@@ -137,6 +146,17 @@ def capture_state_year(
                     source_revision=revision,
                 ),
             )
+        except LodesFetchError as exc:
+            if missing_ok and exc.status == 404:
+                # Not published: recorded, not a failure of the run.
+                capture_control.finish_request(
+                    request.request_id, status="empty", error=exc
+                )
+                return None
+            capture_control.finish_request(
+                request.request_id, status="failed", error=exc
+            )
+            raise
         except BaseException as exc:
             capture_control.finish_request(
                 request.request_id, status="failed", error=exc
@@ -162,23 +182,18 @@ def capture_state_year(
             raise LodesIntegrityError(
                 version_path(state), code="unregistered_format_version"
             )
-        checksum_capture = capture(
-            checksum_path(state),
-            "text/plain",
-            f"{state}:{vintage}",
-            keep_text("checksums"),
-        )
-        listed = parse_checksums(texts["checksums"])
         unchanged = (
             _latest_published_vintage(connection_factory, state, year) == vintage
         )
+        # Format 8.5 has no state-wide checksum list: each file's checksum
+        # capture is kept on its census_lodes_file row instead.
         _execute(
             connection_factory,
             """
             INSERT INTO control.census_lodes_slice (
                 run_id, state, year, data_vintage, format_version,
-                version_capture_id, checksum_capture_id, status
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                version_capture_id, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 str(run_id),
@@ -187,14 +202,19 @@ def capture_state_year(
                 vintage,
                 format_version,
                 str(version_capture),
-                str(checksum_capture),
                 "unchanged" if unchanged else "captured",
             ),
         )
         if not unchanged:
             for item in files:
-                expected = listed.get(item.name)
-                if expected is None:
+                checksum_capture = capture(
+                    item.checksum_path,
+                    "text/plain",
+                    f"{state}:{vintage}:{item.name}.sha256sum",
+                    keep_text(item.name),
+                    missing_ok=True,
+                )
+                if checksum_capture is None:
                     _execute(
                         connection_factory,
                         """
@@ -204,6 +224,11 @@ def capture_state_year(
                         (str(run_id), item.family, item.name),
                     )
                     continue
+                expected = parse_checksums(texts[item.name]).get(item.name)
+                if expected is None:
+                    raise LodesIntegrityError(
+                        item.checksum_path, code="checksum_names_another_file"
+                    )
                 capture_id = capture(
                     item.path,
                     "application/gzip",
@@ -216,10 +241,18 @@ def capture_state_year(
                     connection_factory,
                     """
                     INSERT INTO control.census_lodes_file (
-                        run_id, family, file_name, capture_id, listed_sha256, status
-                    ) VALUES (%s, %s, %s, %s, %s, 'captured')
+                        run_id, family, file_name, capture_id, listed_sha256,
+                        checksum_capture_id, status
+                    ) VALUES (%s, %s, %s, %s, %s, %s, 'captured')
                     """,
-                    (str(run_id), item.family, item.name, str(capture_id), expected),
+                    (
+                        str(run_id),
+                        item.family,
+                        item.name,
+                        str(capture_id),
+                        expected,
+                        str(checksum_capture),
+                    ),
                 )
         capture_control.finish_run(run_id, status="success")
         return run_id, "unchanged" if unchanged else "captured"
