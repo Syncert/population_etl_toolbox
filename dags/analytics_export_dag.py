@@ -84,7 +84,7 @@ with DAG(
     ),
     default_args=DEFAULT_ARGS,
     schedule="17 * * * *",
-    start_date=datetime(2026, 12, 1, tzinfo=timezone.utc),
+    start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
     catchup=False,
     max_active_runs=1,
     dagrun_timeout=timedelta(hours=36),
