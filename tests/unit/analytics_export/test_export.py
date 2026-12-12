@@ -219,6 +219,17 @@ def test_values_arrive_exactly_and_null_stays_null(gold, tmp_path):
     ]
 
 
+def test_the_catalog_carries_the_metric_definitions_with_their_status(gold, tmp_path):
+    """Covers: ETL-141 — the catalog carries the metric definitions with their status."""
+    _run(gold, tmp_path)
+    rows = _read(
+        tmp_path,
+        "SELECT label, unit, status FROM meta.metric_definitions "
+        "WHERE metric_code = 'CENSUS_ACS:acs5:B01002_001'",
+    )
+    assert rows == [("Median age", "years", "draft")]
+
+
 def test_an_unchanged_source_is_not_read_at_all(gold, tmp_path):
     """Covers: ETL-141 — an unchanged source is not read at all."""
     _run(gold, tmp_path)

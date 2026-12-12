@@ -59,6 +59,7 @@ OPERATIONAL_SCRIPTS = {
     # DuckDB catalog over those files (ADR-0016, ETL-141).
     "analytics_export.py",
     "analytics_catalog.py",
+    "analytics_guide.py",
     # Runs an ACS backfill one year per `acs_ingest` run, newest first, and
     # records each year's duration and size (ETL-090).
     "run_acs_backfill.py",
