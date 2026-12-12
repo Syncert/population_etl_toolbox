@@ -52,6 +52,12 @@ class PostgresGoldReader:
     def __init__(self, connection_factory: Callable[[], Any]) -> None:
         self._connection_factory = connection_factory
         self._connection: Any = None
+        # One read of each source's publication state per run. A publisher
+        # view aggregates over the source's facts (48 s for govfin on
+        # OFFICE_LAB, 2026-12-12) and a source has several datasets. A
+        # publication landing mid-run is seen by the next run: the state
+        # kept here can only be older than the rows read, never newer.
+        self._publisher_states: dict[str, tuple[str | None, str | None] | None] = {}
 
     def begin(self) -> None:
         self._connection = self._connection_factory()
@@ -72,6 +78,13 @@ class PostgresGoldReader:
                 self._connection = None
 
     def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
+        if schema not in self._publisher_states:
+            self._publisher_states[schema] = self._read_publisher_state(schema)
+        return self._publisher_states[schema]
+
+    def _read_publisher_state(
+        self, schema: str
+    ) -> tuple[str | None, str | None] | None:
         statement = sql.SQL(
             "SELECT source_watermark, publication_time FROM {}.{} "
             "ORDER BY publication_time DESC, source_watermark DESC LIMIT 1"
