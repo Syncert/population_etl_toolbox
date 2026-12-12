@@ -276,15 +276,6 @@ DATASETS: tuple[Dataset, ...] = (
         # 2000, 2010 and 2020 are held until ASARB permits reposting.
         must_be_empty="study_year >= 2000",
     ),
-    Dataset(
-        source="religion_census",
-        name="study_coverage",
-        relation="gold_religion_census.study_coverage",
-        publisher_schema="gold_religion_census",
-        sharing=ATTRIBUTION,
-        sort_by=("study_year",),
-        must_be_empty=_HELD_RELIGION,
-    ),
     _published(
         "religion_census",
         "measures",
@@ -1040,6 +1031,11 @@ EXCLUDED_PATTERNS: tuple[tuple[str, str], ...] = (
 
 #: Single gold relations not exported, with why.
 EXCLUDED: dict[str, str] = {
+    "gold_religion_census.study_coverage": (
+        "lists every loaded study, the held 2000-2020 ones included, with their "
+        "group counts; the held lock would refuse it on every run. Exported "
+        "once ASARB permits, with the lock removed"
+    ),
     "gold_census.fact_acs_observation": "the same rows as rpt_acs_observations",
     "gold_census.acs_tract_comparable": "derived (apportioned to 2020 tracts) with no ADR",
     "gold_census.age_structure_summary_build": "build bookkeeping",

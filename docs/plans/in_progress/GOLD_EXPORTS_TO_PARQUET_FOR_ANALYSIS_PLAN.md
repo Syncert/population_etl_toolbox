@@ -323,7 +323,8 @@ One PR each. Each is usable when it merges.
   `paths.py` (`resolve_export_root`, modelled on `capture_export`).
 - Registry entries for: ACS observations, BLS observations, religion
   (`observation_latest`, `study_coverage`, with `must_be_empty:
-  study_year >= 2000`), and the glossary lookups.
+  study_year >= 2000`), and the glossary lookups. (2026-12-12: `study_coverage`
+  left out since; it lists the held 2000-2020 studies, so the lock refused it.)
 - `scripts/analytics_export.py`: `--dataset`, `--full`, `--dry-run` (prints
   what would be read and written, reads only `metric_publisher`).
 - `scripts/analytics_catalog.py --root <path>`: rebuild the catalog for
