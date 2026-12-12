@@ -18,7 +18,7 @@ import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -513,6 +513,12 @@ def _refuse_held_rows(engine: Any, dataset: Dataset) -> None:
         )
 
 
+#: Digits for the Python fallback sum: 38 for the value and 40 for the
+#: count of rows it could add up, so no sum is ever rounded.
+_SUM_DIGITS = 80
+_SUM_BATCH = 100_000
+
+
 def _reconcile(
     engine: Any,
     reader: GoldReader,
@@ -530,10 +536,8 @@ def _reconcile(
         )
     if not exact:
         return
-    selected = ", ".join(f'sum("{name}")::VARCHAR' for name in exact)
-    staged = engine.execute(f"SELECT {selected} FROM stage").fetchone()
-    for name, text in zip(exact, staged):
-        ours = Decimal(text) if text is not None else None
+    for name in exact:
+        ours = _exact_sum(engine, name)
         theirs = gold_sums.get(name)
         if ours != theirs:
             raise AnalyticsExportError(
@@ -541,6 +545,33 @@ def _reconcile(
                 f"in gold and {ours} in the export. A value did not survive "
                 "exactly; nothing was published for this dataset."
             )
+
+
+def _exact_sum(engine: Any, name: str) -> Decimal | None:
+    """The column's sum, exactly, or `None` when every value is null.
+
+    DuckDB sums a DECIMAL(38, s) into the same type, so a column of
+    high-scale shares overflows it (`tract_decade_change` on OFFICE_LAB,
+    2026-12-12: "Overflow in HUGEINT addition"). Then the values are added
+    in Python with enough digits that no sum is rounded.
+    """
+    import duckdb
+
+    try:
+        text = engine.execute(f'SELECT sum("{name}")::VARCHAR FROM stage').fetchone()[0]
+        return None if text is None else Decimal(text)
+    except duckdb.OutOfRangeException:
+        pass
+    cursor = engine.execute(
+        f'SELECT "{name}"::VARCHAR FROM stage WHERE "{name}" IS NOT NULL'
+    )
+    total: Decimal | None = None
+    with localcontext() as context:
+        context.prec = _SUM_DIGITS
+        while batch := cursor.fetchmany(_SUM_BATCH):
+            for (value,) in batch:
+                total = Decimal(value) if total is None else total + Decimal(value)
+    return total
 
 
 def _move_replaced_aside(
