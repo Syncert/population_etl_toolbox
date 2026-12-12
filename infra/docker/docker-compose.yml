@@ -333,6 +333,18 @@ services:
       # Where `raw_capture_export` writes (DAG-019): a path inside the
       # backup mount below, and deliberately no default.
       CAPTURE_EXPORT_ROOT: ${CAPTURE_EXPORT_ROOT:-}
+      # Where `analytics_export` writes Parquet (DAG-025, ADR-0016): a path
+      # inside the analytics mount below, and deliberately no default; the
+      # hourly task skips while it is unset. It reads through the gold-only
+      # login, never the warehouse owner.
+      ANALYTICS_EXPORT_ROOT: ${ANALYTICS_EXPORT_ROOT:-}
+      ANALYTICS_SCRATCH_DIR: ${ANALYTICS_SCRATCH_DIR:-}
+      ANALYTICS_EXPORT_SOURCES: ${ANALYTICS_EXPORT_SOURCES:-}
+      ANALYTICS_EXPORT_DB_USER: ${ANALYTICS_EXPORT_DB_USER:-${ANALYTICS_API_DB_USER:-}}
+      ANALYTICS_EXPORT_DB_PASSWORD: ${ANALYTICS_EXPORT_DB_PASSWORD:-${ANALYTICS_API_DB_PASSWORD:-}}
+      ANALYTICS_DB_HOST: ${ANALYTICS_DB_HOST:-analytics_postgres}
+      ANALYTICS_DB_PORT: ${ANALYTICS_DB_PORT:-5432}
+      ANALYTICS_DB_NAME: ${ANALYTICS_DB_NAME:-population_etl}
     volumes:
       - ../../:/opt/data_ingestion_toolbox
       # A drive outside the warehouse's volume for the nightly capture export
@@ -340,6 +352,11 @@ services:
       # it is an empty directory beside this file, and the export refuses
       # until CAPTURE_EXPORT_ROOT names a path in it.
       - ${BACKUP_HOST_DIR:-./backups-not-configured}:/opt/backups
+      # The Parquet export's folder (ADR-0016 phase 0: a local drive, on
+      # OFFICE_LAB G:/warehouse_analytics). Unset, it is an empty directory
+      # beside this file, and the export skips until ANALYTICS_EXPORT_ROOT
+      # names /opt/analytics.
+      - ${ANALYTICS_HOST_DIR:-./analytics-not-configured}:/opt/analytics
       # Shared so the webserver reads task logs directly from disk and
       # history survives container recreates.
       - airflow_logs:/opt/airflow/logs

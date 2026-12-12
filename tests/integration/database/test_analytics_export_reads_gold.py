@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Callable
+from decimal import Decimal
 
 import duckdb
 import psycopg2
@@ -21,7 +22,11 @@ from data_ingestion_toolbox.analytics_export import (
     read_current_manifest,
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
-from data_ingestion_toolbox.analytics_export.registry import Dataset, dataset
+from data_ingestion_toolbox.analytics_export.registry import (
+    PERIOD_YEAR,
+    Dataset,
+    dataset,
+)
 from tests.support.postgres import PostgresTestConfig
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -191,6 +196,76 @@ def test_unsized_and_float_derived_numerics_reach_parquet_exactly(
     finally:
         with owner.cursor() as cursor:
             cursor.execute(f"DROP TABLE IF EXISTS {FIGURES}")
+        owner.close()
+
+
+SERIES = "gold_glossary.zz_export_series_fixture"
+
+
+def test_a_new_period_rewrites_only_its_year(
+    gold_only_factory, postgres_connection_factory, tmp_path
+):
+    """Covers: ETL-141 — a new period rewrites only its year's file."""
+    owner = postgres_connection_factory()
+    owner.autocommit = True
+    try:
+        with owner.cursor() as cursor:
+            cursor.execute(f"DROP TABLE IF EXISTS {SERIES}")
+            cursor.execute(
+                f"CREATE TABLE {SERIES} (program_code text, geo_id text, "
+                "observation_date date, value numeric)"
+            )
+            cursor.execute(
+                f"INSERT INTO {SERIES} SELECT program, 'g', month::date, 1.5 "
+                "FROM unnest(ARRAY['la', 'cu']) AS program, "
+                "generate_series('2023-01-01'::date, '2025-12-01', '1 month') AS month"
+            )
+            cursor.execute(f"GRANT SELECT ON {SERIES} TO {SERVING_ROLE}")
+
+        entry = Dataset(
+            source="fixture",
+            name="series",
+            relation=SERIES,
+            publisher_schema=None,
+            partition_by=("program_code", PERIOD_YEAR),
+            sort_by=("geo_id", "observation_date"),
+            year_of="observation_date",
+        )
+        reader = PostgresGoldReader(gold_only_factory)
+        assert export_datasets(reader, tmp_path, [entry]).files_written == 6
+
+        # A new month of one program touches that program's newest year.
+        with owner.cursor() as cursor:
+            cursor.execute(f"INSERT INTO {SERIES} VALUES ('la', 'g', '2026-01-01', 2)")
+        assert export_datasets(reader, tmp_path, [entry]).files_written == 1
+
+        # A revision reaching back rewrites the year it reached, not the rest.
+        with owner.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {SERIES} SET value = 9 "
+                "WHERE program_code = 'cu' AND observation_date = '2024-11-01'"
+            )
+        assert export_datasets(reader, tmp_path, [entry]).files_written == 1
+
+        state = read_current_manifest(tmp_path).datasets[entry.key]
+        assert dict(state.columns)[PERIOD_YEAR] == "INTEGER"
+        assert sorted(
+            (item.keys["program_code"], item.keys[PERIOD_YEAR]) for item in state.files
+        ) == [("cu", 2023), ("cu", 2024), ("cu", 2025)] + [
+            ("la", year) for year in (2023, 2024, 2025, 2026)
+        ]
+        catalog = duckdb.connect(str(build_catalog(tmp_path)), read_only=True)
+        try:
+            catalog.execute(f"SET file_search_path = '{tmp_path.as_posix()}'")
+            assert catalog.execute(
+                "SELECT count(*), sum(value) FROM fixture.series "
+                "WHERE program_code = 'cu' AND period_year = 2024"
+            ).fetchone() == (12, Decimal("25.5"))
+        finally:
+            catalog.close()
+    finally:
+        with owner.cursor() as cursor:
+            cursor.execute(f"DROP TABLE IF EXISTS {SERIES}")
         owner.close()
 
 

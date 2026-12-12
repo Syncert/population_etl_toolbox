@@ -4,7 +4,7 @@
 
 Every dataset the Parquet export writes, for querying with DuckDB or any Parquet reader. How to open them, and the rules the figures follow: [ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md](../user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md).
 
-**196 datasets from 40 sources:** 183 published, 13 derived; 43 of them `_history` datasets that keep every release.
+**195 datasets from 40 sources:** 182 published, 13 derived; 43 of them `_history` datasets that keep every release.
 
 - **In DuckDB** a dataset is the view `<source>.<dataset>` in `catalog/warehouse.duckdb`. **In other readers** its files are under `data/<source>/<dataset>/`.
 - **Files cut by** names the partition columns: folders are named after them, and they are in the files too. A filter on them reads only the matching files.
@@ -18,7 +18,7 @@ Every dataset the Parquet export writes, for querying with DuckDB or any Parquet
 | --- | --- |
 | [`census_acs`](#census_acs) | `observations`, `tables`, `variables`, `tract_relationship`, `age_structure` |
 | [`bls`](#bls) | `observations`, `series`, `measure_list`, `surveys`, `annual_averages`, `calendar_rollups`, `measures` |
-| [`religion_census`](#religion_census) | `observations`, `study_coverage`, `measures`, `observations_history` |
+| [`religion_census`](#religion_census) | `observations`, `measures`, `observations_history` |
 | [`glossary`](#glossary) | `metric_catalog`, `source_system`, `geography`, `geo_relationship` |
 | [`bea`](#bea) | `observations`, `measures`, `observations_history` |
 | [`bls_qcew`](#bls_qcew) | `observations`, `measures`, `observations_history` |
@@ -94,7 +94,7 @@ Columns: `geo_id` VARCHAR · `geo_level` VARCHAR · `state_fips` VARCHAR · `dat
 
 ### `bls.observations`
 
-Copies `gold_bls.rpt_bls_observations`. Kind: published. Files cut by: `program_code`. Newest period: `observation_date`.
+Copies `gold_bls.rpt_bls_observations`. Kind: published. Files cut by: `program_code`, `period_year`. Newest period: `observation_date`.
 
 Columns: `source_code` VARCHAR · `observation_date` DATE · `duration_start` DATE · `duration_end` DATE · `time_sk` INTEGER · `as_of_date` DATE · `updated_at` TIMESTAMPTZ · `geo_id` VARCHAR · `geo_level` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `state_name` VARCHAR · `county_name` VARCHAR · `place_name` VARCHAR · `geo_latitude` DOUBLE · `geo_longitude` DOUBLE · `series_id` VARCHAR · `program_code` VARCHAR · `survey_name` VARCHAR · `series_title` VARCHAR · `measure_name` VARCHAR · `measure_category` VARCHAR · `observation_basis` VARCHAR · `units` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `source_value` VARCHAR · `capture_id` UUID · `value_type` VARCHAR · `seasonal_adjustment_status` VARCHAR · `gold_metric_name` VARCHAR · `comparison_warning` VARCHAR · `metric_code` VARCHAR · `metric_display_name` VARCHAR
 
@@ -118,7 +118,7 @@ Columns: `bls_survey_sk` BIGINT · `program_code` VARCHAR · `survey_name` VARCH
 
 ### `bls.annual_averages`
 
-Copies `gold_bls.provider_annual_average`. Kind: published. Files cut by: one file. Newest period: `year`.
+Copies `gold_bls.provider_annual_average`. Kind: published. Files cut by: `year`. Newest period: `year`.
 
 Columns: `series_id` VARCHAR · `program_code` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `year` INTEGER · `period_start` DATE · `period_end` DATE · `value` DECIMAL · `value_status` VARCHAR · `source_value` VARCHAR · `seasonal_adjustment_status` VARCHAR · `capture_id` UUID · `ingested_at` TIMESTAMPTZ · `time_sk` INTEGER
 
@@ -143,14 +143,6 @@ Sharing: `attribution`.
 Never contains rows where `study_year >= 2000` (held for the publisher's permission).
 
 Columns: `measure_id` VARCHAR · `metric_key` VARCHAR · `metric_family` VARCHAR · `metric_scope` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `study_year` SMALLINT · `study_key` VARCHAR · `study_title` VARCHAR · `publisher` VARCHAR · `coverage_note` VARCHAR · `group_key` VARCHAR · `group_label` VARCHAR · `group_kind` VARCHAR · `group_note` VARCHAR · `denomination_code` VARCHAR · `source_area` VARCHAR · `area_name` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `value_source` VARCHAR · `source_variable` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `release_id` UUID · `published_at` TIMESTAMPTZ
-
-### `religion_census.study_coverage`
-
-Copies `gold_religion_census.study_coverage`. Kind: published. Files cut by: one file. Newest period: none.
-Sharing: `attribution`.
-Never contains rows where `study_year >= 2000` (held for the publisher's permission).
-
-Columns: `study_key` VARCHAR · `study_year` SMALLINT · `title` VARCHAR · `publisher` VARCHAR · `publication` VARCHAR · `participation_note` VARCHAR · `group_count` INTEGER · `adherent_group_count` INTEGER
 
 ### `religion_census.measures`
 
@@ -198,7 +190,7 @@ Columns: `geo_id` VARCHAR · `related_geo_id` VARCHAR · `relationship_type` VAR
 
 ### `bea.observations`
 
-Copies `gold_bea.observation_latest`. Kind: published. Files cut by: one file. Newest period: `year`.
+Copies `gold_bea.observation_latest`. Kind: published. Files cut by: `year`. Newest period: `year`.
 
 Columns: `metric_key` VARCHAR · `table_code` VARCHAR · `table_title` VARCHAR · `line_code` VARCHAR · `description` VARCHAR · `unit` VARCHAR · `dollar_basis` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `release_date` DATE · `release_key` VARCHAR · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `derivation` VARCHAR
 
@@ -210,7 +202,7 @@ Columns: `source_object_key` VARCHAR · `table_code` VARCHAR · `table_title` VA
 
 ### `bea.observations_history`
 
-Copies `gold_bea.observation_revision`. Kind: published. Files cut by: one file. Newest period: `year`.
+Copies `gold_bea.observation_revision`. Kind: published. Files cut by: `year`. Newest period: `year`.
 Note: Every release's figures, beside the newest in bea.observations.
 
 Columns: `metric_key` VARCHAR · `table_code` VARCHAR · `table_title` VARCHAR · `line_code` VARCHAR · `description` VARCHAR · `unit` VARCHAR · `dollar_basis` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `release_date` DATE · `release_key` VARCHAR · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `derivation` VARCHAR
@@ -261,7 +253,7 @@ Columns: `observation_sk` BIGINT · `asset_id` VARCHAR · `dataset_title` VARCHA
 
 ### `cdc_covid_cases.observations`
 
-Copies `gold_cdc_covid_cases.area_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_cdc_covid_cases.area_latest`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 
 Columns: `measure_id` VARCHAR · `age_key` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value` BIGINT · `value_status` VARCHAR · `case_record_count` BIGINT · `unplaced_record_count` BIGINT · `derivation` VARCHAR · `coverage_note` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `snapshot_id` UUID · `published_at` TIMESTAMPTZ
 
@@ -273,7 +265,7 @@ Columns: `source_dataset` VARCHAR · `source_measure_code` VARCHAR · `display_n
 
 ### `cdc_covid_cases.observations_history`
 
-Copies `gold_cdc_covid_cases.area_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_cdc_covid_cases.area_revision`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in cdc_covid_cases.observations.
 
 Columns: `measure_id` VARCHAR · `age_key` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value` BIGINT · `value_status` VARCHAR · `case_record_count` BIGINT · `unplaced_record_count` BIGINT · `derivation` VARCHAR · `coverage_note` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `snapshot_id` UUID · `published_at` TIMESTAMPTZ
@@ -282,7 +274,7 @@ Columns: `measure_id` VARCHAR · `age_key` VARCHAR · `metric_key` VARCHAR · `m
 
 ### `cdc_ilinet.observations`
 
-Copies `gold_cdc_ilinet.area_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_cdc_ilinet.area_latest`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 
 Columns: `measure_id` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `mmwr_year` SMALLINT · `mmwr_week` SMALLINT · `source_region` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `jurisdiction_note` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `value_source` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `release_id` UUID · `published_at` TIMESTAMPTZ
 
@@ -294,7 +286,7 @@ Columns: `source_dataset` VARCHAR · `source_measure_code` VARCHAR · `display_n
 
 ### `cdc_ilinet.observations_history`
 
-Copies `gold_cdc_ilinet.area_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_cdc_ilinet.area_revision`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in cdc_ilinet.observations.
 
 Columns: `measure_id` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `mmwr_year` SMALLINT · `mmwr_week` SMALLINT · `source_region` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `jurisdiction_note` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `value_source` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `release_id` UUID · `published_at` TIMESTAMPTZ
@@ -303,7 +295,7 @@ Columns: `measure_id` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR
 
 ### `census_bps.observations`
 
-Copies `gold_census_bps.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_census_bps.observation_latest`. Kind: published. Files cut by: `year`. Newest period: `period_end`.
 
 Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `structure_type` VARCHAR · `structure_label` VARCHAR · `frequency` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `period_start` DATE · `period_end` DATE · `year` INTEGER · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `reported_value` DECIMAL · `value_status` VARCHAR · `months_reported` INTEGER · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
 
@@ -315,7 +307,7 @@ Columns: `source_object_key` VARCHAR · `measure_id` VARCHAR · `measure_label` 
 
 ### `census_bps.observations_history`
 
-Copies `gold_census_bps.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_census_bps.observation_revision`. Kind: published. Files cut by: `year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in census_bps.observations.
 
 Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `structure_type` VARCHAR · `structure_label` VARCHAR · `frequency` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `period_start` DATE · `period_end` DATE · `year` INTEGER · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `reported_value` DECIMAL · `value_status` VARCHAR · `months_reported` INTEGER · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
@@ -538,7 +530,7 @@ Columns: `metric_key` VARCHAR · `care_type` VARCHAR · `age_group` VARCHAR · `
 
 ### `eia.observations`
 
-Copies `gold_eia.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_eia.observation_latest`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 
 Columns: `metric_key` VARCHAR · `product` VARCHAR · `grade` VARCHAR · `series_id` VARCHAR · `week_start` DATE · `period_start` DATE · `period_end` DATE · `duoarea` VARCHAR · `area_name` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `unit` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_date` DATE · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `route` VARCHAR · `frequency` VARCHAR · `outside_survey_season` BOOLEAN
 
@@ -550,7 +542,7 @@ Columns: `source_object_key` VARCHAR · `product` VARCHAR · `unit` VARCHAR
 
 ### `eia.observations_history`
 
-Copies `gold_eia.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_eia.observation_revision`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in eia.observations.
 
 Columns: `metric_key` VARCHAR · `product` VARCHAR · `grade` VARCHAR · `series_id` VARCHAR · `week_start` DATE · `period_start` DATE · `period_end` DATE · `duoarea` VARCHAR · `area_name` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `unit` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_date` DATE · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `route` VARCHAR · `frequency` VARCHAR · `outside_survey_season` BOOLEAN
@@ -679,7 +671,7 @@ Columns: `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `o
 
 ### `fbi.observations`
 
-Copies `gold_fbi.latest_release_observation`. Kind: published. Files cut by: `product_id`. Newest period: `period_end`.
+Copies `gold_fbi.latest_release_observation`. Kind: published. Files cut by: `product_id`, `period_year`. Newest period: `period_end`.
 
 Columns: `observation_sk` BIGINT · `product_id` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `ucr_program` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `unit` VARCHAR · `reported_status` VARCHAR · `subject_type` VARCHAR · `subject_code` VARCHAR · `subject_label` VARCHAR · `source_geo_level` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geography_status` VARCHAR · `geography_basis` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `population_denominator` DECIMAL · `population` DECIMAL · `participated_population` DECIMAL · `coverage_percent` DECIMAL · `coverage_basis` VARCHAR · `participation_status` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID
 
@@ -721,7 +713,7 @@ Columns: `source_dataset` VARCHAR · `source_measure_code` VARCHAR · `source_of
 
 ### `fbi.observations_history`
 
-Copies `gold_fbi.crime_observation`. Kind: published. Files cut by: `product_id`. Newest period: `period_end`.
+Copies `gold_fbi.crime_observation`. Kind: published. Files cut by: `product_id`, `period_year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in fbi.observations.
 
 Columns: `observation_sk` BIGINT · `product_id` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `ucr_program` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `unit` VARCHAR · `reported_status` VARCHAR · `subject_type` VARCHAR · `subject_code` VARCHAR · `subject_label` VARCHAR · `source_geo_level` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geography_status` VARCHAR · `geography_basis` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `population_denominator` DECIMAL · `population` DECIMAL · `participated_population` DECIMAL · `coverage_percent` DECIMAL · `coverage_basis` VARCHAR · `participation_status` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID
@@ -822,7 +814,7 @@ Columns: `metric_key` VARCHAR · `measure` VARCHAR · `field` VARCHAR · `geo_id
 
 ### `fhfa_hpi.observations`
 
-Copies `gold_fhfa_hpi.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_fhfa_hpi.observation_latest`. Kind: published. Files cut by: `year`. Newest period: `period_end`.
 
 Columns: `metric_key` VARCHAR · `measure` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `fips_code` VARCHAR · `value_source` VARCHAR · `value` DECIMAL(12,2) · `value_status` VARCHAR · `missing_reason` VARCHAR · `provider_vintage` DATE · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
 
@@ -840,7 +832,7 @@ Columns: `measure` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `obse
 
 ### `fhfa_hpi.observations_history`
 
-Copies `gold_fhfa_hpi.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_fhfa_hpi.observation_revision`. Kind: published. Files cut by: `year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in fhfa_hpi.observations.
 
 Columns: `metric_key` VARCHAR · `measure` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `fips_code` VARCHAR · `value_source` VARCHAR · `value` DECIMAL(12,2) · `value_status` VARCHAR · `missing_reason` VARCHAR · `provider_vintage` DATE · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
@@ -849,7 +841,7 @@ Columns: `metric_key` VARCHAR · `measure` VARCHAR · `measure_label` VARCHAR ·
 
 ### `fred.observations`
 
-Copies `gold_fred.rpt_fred_observations`. Kind: published. Files cut by: one file. Newest period: `observation_date`.
+Copies `gold_fred.rpt_fred_observations`. Kind: published. Files cut by: `period_year`. Newest period: `observation_date`.
 
 Columns: `source_code` VARCHAR · `observation_date` DATE · `duration_start` DATE · `duration_end` DATE · `time_sk` INTEGER · `as_of_date` DATE · `updated_at` TIMESTAMPTZ · `geo_id` VARCHAR · `geo_level` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `state_name` VARCHAR · `county_name` VARCHAR · `place_name` VARCHAR · `geo_latitude` DOUBLE · `geo_longitude` DOUBLE · `series_id` VARCHAR · `series_title` VARCHAR · `value` DECIMAL · `value_type` VARCHAR · `units` VARCHAR · `frequency` VARCHAR · `seasonal_adjustment_status` VARCHAR · `source_provider` VARCHAR · `original_source_name` VARCHAR · `is_primary_source_series` BOOLEAN · `is_republished_series` BOOLEAN · `transformation_method` VARCHAR · `realtime_start` DATE · `realtime_end` DATE · `metric_code` VARCHAR · `metric_display_name` VARCHAR
 
@@ -863,7 +855,7 @@ Columns: `fred_series_sk` BIGINT · `series_id` VARCHAR · `series_title` VARCHA
 
 ### `hhs_hospital_capacity.observations`
 
-Copies `gold_hhs_hospital_capacity.area_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_hhs_hospital_capacity.area_latest`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 
 Columns: `measure_id` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `facility_count` INTEGER · `reporting_facility_count` INTEGER · `suppressed_count` INTEGER · `missing_count` INTEGER · `unplaced_facility_count` INTEGER · `derivation` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `snapshot_id` UUID · `published_at` TIMESTAMPTZ
 
@@ -887,7 +879,7 @@ Columns: `source_dataset` VARCHAR · `source_measure_code` VARCHAR · `display_n
 
 ### `hhs_hospital_capacity.observations_history`
 
-Copies `gold_hhs_hospital_capacity.area_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_hhs_hospital_capacity.area_revision`. Kind: published. Files cut by: `period_year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in hhs_hospital_capacity.observations.
 
 Columns: `measure_id` VARCHAR · `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `basis` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `geography_status` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `facility_count` INTEGER · `reporting_facility_count` INTEGER · `suppressed_count` INTEGER · `missing_count` INTEGER · `unplaced_facility_count` INTEGER · `derivation` VARCHAR · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `snapshot_id` UUID · `published_at` TIMESTAMPTZ
@@ -1221,7 +1213,7 @@ Columns: `capture_id` UUID · `dataset_code` VARCHAR · `pep_vintage` SMALLINT �
 
 ### `treasury_mts.observations`
 
-Copies `gold_treasury_mts.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_treasury_mts.observation_latest`. Kind: published. Files cut by: `year`. Newest period: `period_end`.
 
 Columns: `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
 
@@ -1245,7 +1237,7 @@ Columns: `source_object_key` VARCHAR · `measure` VARCHAR · `measure_label` VAR
 
 ### `treasury_mts.observations_history`
 
-Copies `gold_treasury_mts.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Copies `gold_treasury_mts.observation_revision`. Kind: published. Files cut by: `year`. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in treasury_mts.observations.
 
 Columns: `metric_key` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID

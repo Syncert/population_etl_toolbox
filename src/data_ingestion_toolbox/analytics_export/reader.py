@@ -22,6 +22,7 @@ from data_ingestion_toolbox.analytics_export.decimals import (
 )
 from data_ingestion_toolbox.analytics_export.registry import (
     DEFAULT_DECIMAL,
+    PERIOD_YEAR,
     Dataset,
 )
 
@@ -113,6 +114,10 @@ class PostgresGoldReader:
                 kind = ""
                 unmeasured.append(item.name)
             columns.append((item.name, kind))
+        if dataset.year_of:
+            if any(name == PERIOD_YEAR for name, _ in columns):
+                raise ValueError(f"{dataset.relation} already has {PERIOD_YEAR}")
+            columns.append((PERIOD_YEAR, "INTEGER"))
         measured = self._measure(dataset, unmeasured, only or {})
         return [(name, kind or measured[name]) for name, kind in columns]
 
@@ -130,18 +135,10 @@ class PostgresGoldReader:
             )
             for name in names
         )
-        where = (
-            sql.SQL(" AND ").join(
-                # An untyped literal takes the column's type, so a limit on
-                # the year still prunes the table's yearly partitions.
-                sql.SQL("{} = {}").format(sql.Identifier(name), sql.Literal(value))
-                for name, value in only.items()
-            )
-            if only
-            else sql.SQL("true")
-        )
+        # An untyped literal takes the column's type, so a limit on the
+        # year still prunes the table's yearly partitions.
         statement = sql.SQL("SELECT {} FROM {} WHERE {}").format(
-            selected, _relation(dataset), where
+            selected, _relation(dataset), _where(dataset, only)
         )
         with self._connection.cursor() as cursor:
             cursor.execute(statement)
@@ -164,12 +161,19 @@ class PostgresGoldReader:
     def partitions(self, dataset: Dataset) -> list[dict[str, Any]]:
         if not dataset.partition_by:
             return [{}]
-        names = sql.SQL(", ").join(map(sql.Identifier, dataset.partition_by))
+        names = sql.SQL(", ").join(
+            _expression(dataset, name) for name in dataset.partition_by
+        )
         statement = (
             sql.SQL(dataset.partition_query)
             if dataset.partition_query
             else sql.SQL("SELECT DISTINCT {} FROM {} ORDER BY {}").format(
-                names, _relation(dataset), names
+                names,
+                _relation(dataset),
+                sql.SQL(", ").join(
+                    sql.SQL(str(index + 1))
+                    for index in range(len(dataset.partition_by))
+                ),
             )
         )
         with self._connection.cursor() as cursor:
@@ -183,10 +187,13 @@ class PostgresGoldReader:
         keys: Mapping[str, Any],
         path: Path,
     ) -> None:
-        selected = sql.SQL(", ").join(sql.Identifier(name) for name, _ in columns)
+        selected = sql.SQL(", ").join(
+            sql.SQL("{} AS {}").format(_expression(dataset, name), sql.Identifier(name))
+            for name, _ in columns
+        )
         statement = sql.SQL(
             "COPY (SELECT {} FROM {} WHERE {}) TO STDOUT WITH (FORMAT csv, HEADER true)"
-        ).format(selected, _relation(dataset), _where(keys))
+        ).format(selected, _relation(dataset), _where(dataset, keys))
         with self._connection.cursor() as cursor, open(path, "wb") as handle:
             cursor.copy_expert(statement.as_string(self._connection), handle)
 
@@ -197,13 +204,13 @@ class PostgresGoldReader:
         keys: Mapping[str, Any],
     ) -> tuple[int, dict[str, Decimal | None]]:
         sums = [
-            sql.SQL("sum({})::text").format(sql.Identifier(name))
+            sql.SQL("sum({})::text").format(_expression(dataset, name))
             for name in exact_columns
         ]
         statement = sql.SQL("SELECT {} FROM {} WHERE {}").format(
             sql.SQL(", ").join([sql.SQL("count(*)"), *sums]),
             _relation(dataset),
-            _where(keys),
+            _where(dataset, keys),
         )
         with self._connection.cursor() as cursor:
             cursor.execute(statement)
@@ -219,14 +226,39 @@ def _relation(dataset: Dataset) -> sql.Composed:
     return sql.SQL("{}.{}").format(sql.Identifier(schema), sql.Identifier(relation))
 
 
-def _where(keys: Mapping[str, Any]) -> sql.Composable:
+def _expression(dataset: Dataset, name: str) -> sql.Composable:
+    """A column as the export reads it: itself, or for `period_year` the
+    calendar year of the date it is computed from."""
+    if name == PERIOD_YEAR and dataset.year_of:
+        return sql.SQL("extract(year FROM {})::integer").format(
+            sql.Identifier(dataset.year_of)
+        )
+    return sql.Identifier(name)
+
+
+def _where(dataset: Dataset, keys: Mapping[str, Any]) -> sql.Composable:
     if not keys:
         return sql.SQL("true")
     # `=` and `IS NULL`, not `IS NOT DISTINCT FROM`: the planner prunes
-    # partitions and uses indexes only for the former.
-    return sql.SQL(" AND ").join(
-        sql.SQL("{} IS NULL").format(sql.Identifier(name))
-        if value is None
-        else sql.SQL("{} = {}").format(sql.Identifier(name), sql.Literal(value))
-        for name, value in keys.items()
-    )
+    # partitions and uses indexes only for the former. A computed year is
+    # a range on its date for the same reason.
+    conditions = []
+    for name, value in keys.items():
+        if name == PERIOD_YEAR and dataset.year_of:
+            date = sql.Identifier(dataset.year_of)
+            if value is None:
+                conditions.append(sql.SQL("{} IS NULL").format(date))
+                continue
+            year = int(value)
+            conditions.append(
+                sql.SQL(
+                    "{date} >= make_date({y}, 1, 1) AND {date} < make_date({n}, 1, 1)"
+                ).format(date=date, y=sql.Literal(year), n=sql.Literal(year + 1))
+            )
+        elif value is None:
+            conditions.append(sql.SQL("{} IS NULL").format(sql.Identifier(name)))
+        else:
+            conditions.append(
+                sql.SQL("{} = {}").format(sql.Identifier(name), sql.Literal(value))
+            )
+    return sql.SQL(" AND ").join(conditions)

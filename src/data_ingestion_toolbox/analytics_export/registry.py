@@ -28,6 +28,12 @@ DEFAULT_DECIMAL = (38, 6)
 
 _IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
 
+#: The partition key computed from a date column (`Dataset.year_of`): the
+#: calendar year of that date. A new week or month then rewrites one year's
+#: file, not the series' whole history; a revision reaching back rewrites
+#: only the years it touched.
+PERIOD_YEAR = "period_year"
+
 
 @dataclass(frozen=True)
 class Dataset:
@@ -60,6 +66,10 @@ class Dataset:
     #: Where a derived dataset's method was reviewed: an ADR, or the plan
     #: Nick accepted where no ADR exists. Recorded in `meta.freshness`.
     reviewed_by: str | None = None
+    #: A date column whose calendar year becomes the computed partition key
+    #: `period_year`, for series with no year column. The key is written
+    #: into the files too, like every partition key.
+    year_of: str | None = None
     note: str | None = None
 
     def __post_init__(self) -> None:
@@ -74,6 +84,7 @@ class Dataset:
             *self.exclude_columns,
             *self.decimals,
             *self.doubles,
+            *((self.year_of,) if self.year_of else ()),
         ):
             if not _IDENTIFIER.match(identifier):
                 raise ValueError(f"not a plain identifier: {identifier!r}")
@@ -83,6 +94,11 @@ class Dataset:
             raise ValueError(f"{self.key}: unknown kind {self.kind!r}")
         if self.kind == DERIVED and not self.reviewed_by:
             raise ValueError(f"{self.key}: a derived dataset names its ADR")
+        if (PERIOD_YEAR in self.partition_by) != bool(self.year_of):
+            raise ValueError(
+                f"{self.key}: {PERIOD_YEAR} is a partition key exactly when "
+                "year_of names the date it comes from"
+            )
         if self.sharing not in (PUBLIC_DOMAIN, ATTRIBUTION, LOCAL_ONLY):
             raise ValueError(f"{self.key}: unknown sharing {self.sharing!r}")
 
@@ -203,9 +219,10 @@ DATASETS: tuple[Dataset, ...] = (
         name="observations",
         relation="gold_bls.rpt_bls_observations",
         publisher_schema="gold_bls",
-        partition_by=("program_code",),
+        partition_by=("program_code", PERIOD_YEAR),
         sort_by=("metric_code", "geo_id", "observation_date"),
         period_column="observation_date",
+        year_of="observation_date",
     ),
     Dataset(
         source="bls",
@@ -235,6 +252,7 @@ DATASETS: tuple[Dataset, ...] = (
         "bls",
         "annual_averages",
         "gold_bls.provider_annual_average",
+        partition_by=("year",),
         sort_by=("series_id", "geo_id", "year"),
         period_column="year",
     ),
@@ -257,15 +275,6 @@ DATASETS: tuple[Dataset, ...] = (
         period_column="period_end",
         # 2000, 2010 and 2020 are held until ASARB permits reposting.
         must_be_empty="study_year >= 2000",
-    ),
-    Dataset(
-        source="religion_census",
-        name="study_coverage",
-        relation="gold_religion_census.study_coverage",
-        publisher_schema="gold_religion_census",
-        sharing=ATTRIBUTION,
-        sort_by=("study_year",),
-        must_be_empty=_HELD_RELIGION,
     ),
     _published(
         "religion_census",
@@ -311,6 +320,7 @@ DATASETS: tuple[Dataset, ...] = (
         "bea",
         "observations",
         "gold_bea.observation_latest",
+        partition_by=("year",),
         sort_by=("metric_key", "geo_id", "year"),
         period_column="year",
     ),
@@ -337,22 +347,27 @@ DATASETS: tuple[Dataset, ...] = (
         "cdc_covid_cases",
         "observations",
         "gold_cdc_covid_cases.area_latest",
+        partition_by=(PERIOD_YEAR,),
         sort_by=("metric_key", "geo_id", "period_start"),
         period_column="period_end",
+        year_of="period_end",
     ),
     *_measures("cdc_covid_cases", "gold_cdc_covid_cases"),
     _published(
         "cdc_ilinet",
         "observations",
         "gold_cdc_ilinet.area_latest",
+        partition_by=(PERIOD_YEAR,),
         sort_by=("metric_key", "geo_id", "period_start"),
         period_column="period_end",
+        year_of="period_end",
     ),
     *_measures("cdc_ilinet", "gold_cdc_ilinet"),
     _published(
         "census_bps",
         "observations",
         "gold_census_bps.observation_latest",
+        partition_by=("year",),
         sort_by=("metric_key", "geo_id", "period_start"),
         period_column="period_end",
     ),
@@ -463,8 +478,10 @@ DATASETS: tuple[Dataset, ...] = (
         "eia",
         "observations",
         "gold_eia.observation_latest",
+        partition_by=(PERIOD_YEAR,),
         sort_by=("metric_key", "geo_id", "period_start"),
         period_column="period_end",
+        year_of="period_end",
     ),
     *_measures("eia", "gold_eia"),
     _published(
@@ -554,9 +571,10 @@ DATASETS: tuple[Dataset, ...] = (
         "fbi",
         "observations",
         "gold_fbi.latest_release_observation",
-        partition_by=("product_id",),
+        partition_by=("product_id", PERIOD_YEAR),
         sort_by=("measure_id", "geo_id", "period_start"),
         period_column="period_end",
+        year_of="period_end",
     ),
     _published(
         "fbi",
@@ -626,6 +644,7 @@ DATASETS: tuple[Dataset, ...] = (
         "fhfa_hpi",
         "observations",
         "gold_fhfa_hpi.observation_latest",
+        partition_by=("year",),
         sort_by=("metric_key", "geo_id", "period_start"),
         period_column="period_end",
     ),
@@ -634,8 +653,10 @@ DATASETS: tuple[Dataset, ...] = (
         "fred",
         "observations",
         "gold_fred.rpt_fred_observations",
+        partition_by=(PERIOD_YEAR,),
         sort_by=("series_id", "geo_id", "observation_date"),
         period_column="observation_date",
+        year_of="observation_date",
     ),
     Dataset(
         source="fred",
@@ -649,8 +670,10 @@ DATASETS: tuple[Dataset, ...] = (
         "hhs_hospital_capacity",
         "observations",
         "gold_hhs_hospital_capacity.area_latest",
+        partition_by=(PERIOD_YEAR,),
         sort_by=("metric_key", "geo_id", "period_start"),
         period_column="period_end",
+        year_of="period_end",
     ),
     _published(
         "hhs_hospital_capacity",
@@ -818,6 +841,7 @@ DATASETS: tuple[Dataset, ...] = (
         "treasury_mts",
         "observations",
         "gold_treasury_mts.observation_latest",
+        partition_by=("year",),
         sort_by=("metric_key", "period_start"),
         period_column="period_end",
     ),
@@ -1007,6 +1031,11 @@ EXCLUDED_PATTERNS: tuple[tuple[str, str], ...] = (
 
 #: Single gold relations not exported, with why.
 EXCLUDED: dict[str, str] = {
+    "gold_religion_census.study_coverage": (
+        "lists every loaded study, the held 2000-2020 ones included, with their "
+        "group counts; the held lock would refuse it on every run. Exported "
+        "once ASARB permits, with the lock removed"
+    ),
     "gold_census.fact_acs_observation": "the same rows as rpt_acs_observations",
     "gold_census.acs_tract_comparable": "derived (apportioned to 2020 tracts) with no ADR",
     "gold_census.age_structure_summary_build": "build bookkeeping",

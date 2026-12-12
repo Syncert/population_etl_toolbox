@@ -15,9 +15,10 @@ verify:
 ## Status
 
 In progress. Slice 1, the prototype on drive G, is done and its pilot passed
-(2026-12-12). Slice 2a, every source by hand, is being built: Nick, 2026-12-12,
+(2026-12-12). Slice 2a, every source and its history (Nick, 2026-12-12:
 "ideally this would get the gold layer for every source for full analytics
-capabilities".
+capabilities"), is merged. Slice 2b, the hourly export with a weekly full
+pass, is built; none of it is deployed yet.
 Requested by Nick on 2026-12-06: a long-term way to run custom
 analytics without risking the live Postgres warehouse. He chose exporting
 gold to Parquet and querying it with DuckDB ("Designing for 2 is best. I'd
@@ -91,14 +92,25 @@ The rules are in ADR-0016 (rules 2 and 4). In short:
 | `census_acs.observations` at place and tract | `dataset_code`, `vintage_year`, `geo_level`, `state_fips` | `metric_code`, `geo_id` | about 2.35 billion (measured 2026-11-10) |
 | `census_acs.observations` at nation, state, county, metro | `dataset_code`, `vintage_year`, `geo_level` | `metric_code`, `geo_id` | about 280 million (measured 2026-11-10) |
 | Other facts over about 20 million rows | the source's year column, plus `geo_level` where there is more than one | measure, `geo_id`, period | not measured; slice 2 records each |
+| Weekly, monthly and quarterly series (BLS, FRED, CDC ILINet and COVID, HHS, EIA, FBI, Census permits, FHFA, Treasury MTS, BEA, and their history) | the source's year column, or `period_year` computed from the period date where there is none, after any existing key (BLS `program_code`, FBI `product_id`) | measure, `geo_id`, period | not measured |
 | Every other dataset (most sources) | none, one file | measure, `geo_id`, period | not measured |
 | Definitions, coverage notes, glossary lookups | none, one file | key | small |
+
+Why series are cut by year (Nick, 2026-12-12: a new BLS week must not
+rewrite the whole source): only changed partitions are rewritten, so with a
+year in the key a new period rewrites that year's file, and a revision that
+reaches back (LAUS re-benchmarks about five years each spring) rewrites only
+the years it touched. Appending only the new period was not chosen, because
+it would keep revised figures stale. Unchanged partitions are still read
+from Postgres and hashed on each publication of their source; only their
+files are left alone. `period_year` is the calendar year of `period_end` (or
+`observation_date`) and is stored in the files like every partition key.
 
 The measure is a sort key, not a folder, so a query for one measure skips
 the row groups that cannot hold it without creating millions of small files.
 
-Not in the first version: `*_revision` history, boundary geometry, map-tile
-views, `app_api`. Never: silver, raw, control.
+Not in the first version: boundary geometry, map-tile views, `app_api`
+(`*_revision` history was added on 2026-12-12). Never: silver, raw, control.
 
 ## Size and time
 
@@ -311,7 +323,8 @@ One PR each. Each is usable when it merges.
   `paths.py` (`resolve_export_root`, modelled on `capture_export`).
 - Registry entries for: ACS observations, BLS observations, religion
   (`observation_latest`, `study_coverage`, with `must_be_empty:
-  study_year >= 2000`), and the glossary lookups.
+  study_year >= 2000`), and the glossary lookups. (2026-12-12: `study_coverage`
+  left out since; it lists the held 2000-2020 studies, so the lock refused it.)
 - `scripts/analytics_export.py`: `--dataset`, `--full`, `--dry-run` (prints
   what would be read and written, reads only `metric_publisher`).
 - `scripts/analytics_catalog.py --root <path>`: rebuild the catalog for
@@ -389,29 +402,32 @@ sources other than ACS and religion, and that every partition value
 (`product_id`, `asset_id`, years) is usable as a folder name unchanged. A
 value that is not stops that dataset with a message naming it.
 
-### Slice 2b. On a schedule (not started, waits for Nick)
+### Slice 2b. On a schedule (built 2026-12-12, phase 0)
 
-- `analytics-export` compose service (rule 12, option A): the share and a
-  scratch volume, `--watch` mode, `restart: unless-stopped`, a healthcheck
-  that fails when the last check is over two hours old. Share options come
-  from `stack.env` (`ANALYTICS_SHARE_*`), unset by default, in which case
-  the service exits with "share is not configured".
-- DuckDB limits for the export: 4 GB memory, 4 threads, scratch on the
-  scratch volume. The WSL VM is capped at 48 GB and Postgres holds 20 GB.
-- Unit tests on a temporary folder standing in for the share: an interrupted
-  copy leaves the previous snapshot current; a truncated file is recopied;
-  nothing on the share is deleted or overwritten; `current.json` moves last;
-  a name Windows forbids is refused at export time.
-- If the mount test fails: `scripts/analytics_publish.py` and
-  `scripts/register_analytics_publish_task.ps1` instead (option B).
-- Data-quality rules (WARN, daily): `DQ-EXPORT-001` the manifest's row count
-  per dataset equals gold's; `DQ-EXPORT-002` a source whose gold publication
-  is more than a day newer than its export; `DQ-EXPORT-003` any row matching
-  a `must_be_empty` condition (FAIL). These read gold and a status row the
-  export leaves in its log volume; they do not need the share.
-- `docs/user-guides/ANALYTICS_EXPORT_OPERATIONS.md`: run, resume, move the
-  folder, read a failure. Adds one line to the shutdown routine: confirm the
-  export has caught up before the stack goes down.
+Nick, 2026-12-12, chose "Yes, plus a weekly full check": the export runs on
+its own after loads, and once a week reads everything to catch a corrected
+gold view.
+
+- `analytics_export` Airflow DAG (DAG-025), hourly at minute 17, one run at
+  a time, no retries (a stopped run resumes from its checkpoints next hour).
+  It calls `analytics_export.scheduled.run_scheduled_export`. A source that
+  has not published since the current snapshot costs one small query.
+- Full pass: the first run when the last finished full pass
+  (`scheduled_full.json` in the export folder) is seven days old or more.
+  Counted from the last pass, not a clock time, because the stack is often
+  off. One DAG does both so two scheduled writers never share the folder.
+- `census_acs.observations` is not scheduled (`SCHEDULED_EXCLUSIONS`): any
+  ACS publication marks the whole source as published, and reading it all
+  takes about 19 hours. It stays a command, run with the DAG paused, until
+  the export can tell which ACS partitions a publication changed.
+- Phase 0 mount: `ANALYTICS_HOST_DIR` (OFFICE_LAB `G:/warehouse_analytics`)
+  at `/opt/analytics` in the Airflow services, `ANALYTICS_EXPORT_ROOT=/opt/analytics`.
+  Unset root: the task skips. A root the container cannot see: the task fails.
+  This replaces the phase 1 `analytics-export` service for now; rule 12's
+  share design still applies when phase 1 starts.
+- Gold-only login passed to Airflow as `ANALYTICS_EXPORT_DB_USER` (falls back
+  to the serving login), with `ANALYTICS_DB_HOST/PORT/NAME`.
+- Not built yet: the `DQ-EXPORT-001..003` rules and the operations guide.
 
 ### Slice 3. The analyst's guide and housekeeping
 
