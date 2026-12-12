@@ -412,6 +412,12 @@ is an opt-in for one job, not part of the standing design.
 
 ## Size
 
+**Measured 2026-12-12** by the pilot on real rows (ACS 5-year 2023,
+Wisconsin, every level): 6.02 bytes a row, against the 15 assumed below.
+That puts ACS at about 20 GB and all of gold under 30 GB. The plan's "Size
+and time" section holds the measurement; the figures below are the
+planning estimate this record was written with.
+
 | Figure | Value | Basis |
 |---|---|---|
 | ACS reporting rows | 2.63 billion, about 8% more after the tract backfill that finished 2026-11-16 | **Measured** 2026-11-10 (`acs_measure_20261110`), projection from the same file |
