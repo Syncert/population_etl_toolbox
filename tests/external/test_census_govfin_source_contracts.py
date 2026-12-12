@@ -82,7 +82,8 @@ def test_annual_finance_answers_every_registered_aggregate_for_every_state() -> 
         # Census classes fire protection as a local function only; state
         # spending on forest fires is natural resources.
         "state": {"intergovernmental_state", "spend_fire"},
-        "local": {"intergovernmental_local"},
+        # And veterans' services as a state function only.
+        "local": {"intergovernmental_local", "spend_veterans_services"},
     }
     # Census classes the District of Columbia's government as local: there
     # is no DC state government, so the state level answers 50 states.
