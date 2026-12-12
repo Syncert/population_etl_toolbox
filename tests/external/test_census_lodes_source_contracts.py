@@ -1,7 +1,7 @@
 """Isolated live contract checks for the registered LEHD LODES8 files.
 
 One small state's newest registered year: its version file names the
-registered format, its checksum list names every registered file, and the
+registered format, each registered file's own checksum file names it, and the
 residence file matches its listed checksum and the columns this adapter
 reads. They take no credential.
 
@@ -27,7 +27,6 @@ from data_ingestion_toolbox.census_lodes.config import LodesConfig
 from data_ingestion_toolbox.census_lodes.registry import (
     FORMAT_VERSION,
     YEARS,
-    checksum_path,
     files_for,
     version_path,
 )
@@ -55,8 +54,10 @@ def test_the_version_checksums_and_residence_file_answer_as_registered() -> None
         _get(version_path(STATE)).decode("latin-1")
     )
     assert format_version == FORMAT_VERSION
-    listed = parse_checksums(_get(checksum_path(STATE)).decode("latin-1"))
     files = files_for(STATE, NEWEST)
+    listed: dict[str, str] = {}
+    for item in files:
+        listed.update(parse_checksums(_get(item.checksum_path).decode("latin-1")))
     assert {item.name for item in files} <= set(listed)
     residence = files[0]
     raw = _get(residence.path)

@@ -415,7 +415,9 @@ r control.census_lodes_file
     column status text NOT NULL
     column row_count integer NOT NULL DEFAULT 0
     column quarantined_count integer NOT NULL DEFAULT 0
+    column checksum_capture_id uuid
     constraint census_lodes_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint census_lodes_file_checksum_capture_id_fkey FOREIGN KEY (checksum_capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint census_lodes_file_family_check CHECK ((family = ANY (ARRAY['rac'::text, 'wac'::text, 'od_main'::text, 'od_aux'::text])))
     constraint census_lodes_file_listed_sha256_check CHECK (((listed_sha256 IS NULL) OR (listed_sha256 ~ '^[0-9a-f]{64}$'::text)))
     constraint census_lodes_file_pkey PRIMARY KEY (run_id, family)
@@ -433,7 +435,7 @@ r control.census_lodes_slice
     column data_vintage text NOT NULL
     column format_version text NOT NULL
     column version_capture_id uuid NOT NULL
-    column checksum_capture_id uuid NOT NULL
+    column checksum_capture_id uuid
     column status text NOT NULL
     column published_at timestamp with time zone
     column created_at timestamp with time zone NOT NULL DEFAULT now()

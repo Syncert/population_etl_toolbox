@@ -957,7 +957,10 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         datasets=("de:2023",),
         fixtures=(
             "tests/fixtures/census_lodes/version.txt",
-            "tests/fixtures/census_lodes/lodes_de.sha256sum",
+            "tests/fixtures/census_lodes/de_rac_S000_JT00_2023.csv.sha256sum",
+            "tests/fixtures/census_lodes/de_wac_S000_JT00_2023.csv.sha256sum",
+            "tests/fixtures/census_lodes/de_od_main_JT00_2023.csv.sha256sum",
+            "tests/fixtures/census_lodes/de_od_aux_JT00_2023.csv.sha256sum",
             "tests/fixtures/census_lodes/de_rac_S000_JT00_2023.csv.gz",
             "tests/fixtures/census_lodes/de_wac_S000_JT00_2023.csv.gz",
             "tests/fixtures/census_lodes/de_od_main_JT00_2023.csv.gz",

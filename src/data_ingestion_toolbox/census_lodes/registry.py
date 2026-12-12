@@ -1,10 +1,14 @@
 """The registered LEHD LODES8 files, columns and measures.
 
 Read from the LODES dataset structure (format version 8.4) and the Delaware
-files on 2026-10-06. Each state publishes, under
+files on 2026-10-06; registered as format version 8.5 (Rev. 20261019),
+which adds 2024, moves geography to 2025 TIGER/Line and replaces the
+state-wide checksum list with one checksum file beside each data file. The
+directory layout, data file names and columns read here are unchanged. Each state publishes, under
 ``https://lehd.ces.census.gov/data/lodes/LODES8/<st>/``, a ``version.txt``
-naming its data vintage, a ``lodes_<st>.sha256sum`` listing the SHA-256 of
-every *decompressed* CSV, and gzipped CSVs at 2020 census block grain:
+naming its data vintage, and gzipped CSVs at 2020 census block grain, each
+beside a ``<name>.csv.sha256sum`` holding the SHA-256 of the *decompressed*
+CSV:
 
 * ``rac/<st>_rac_S000_JT00_<year>.csv.gz`` -- jobs totalled by home block;
 * ``wac/<st>_wac_S000_JT00_<year>.csv.gz`` -- jobs totalled by work block;
@@ -30,7 +34,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 LODES_BASE_URL = "https://lehd.ces.census.gov/data/lodes/LODES8"
-FORMAT_VERSION = "8.4"
+FORMAT_VERSION = "8.5"
 SEGMENT = "S000"
 JOB_TYPE = "JT00"
 
@@ -91,7 +95,7 @@ STATES: tuple[tuple[str, str], ...] = (
 STATE_FIPS = dict(STATES)
 
 #: Every year the LODES8 vintage covers for most states.
-YEARS: tuple[int, ...] = tuple(range(2002, 2024))
+YEARS: tuple[int, ...] = tuple(range(2002, 2025))
 
 RAC = "rac"
 WAC = "wac"
@@ -193,8 +197,20 @@ class LodesFile:
 
     @property
     def path(self) -> str:
-        directory = self.family if self.family in (RAC, WAC) else "od"
-        return f"/{self.state}/{directory}/{self.name}.gz"
+        return f"/{self.state}/{self._directory}/{self.name}.gz"
+
+    @property
+    def checksum_path(self) -> str:
+        """The file's own SHA256SUM beside it (format 8.5): ``<name>.csv.sha256sum``.
+
+        One line, ``<sha256>  <name>.csv``, the digest of the decompressed CSV.
+        A file the state did not publish has no checksum file either (404).
+        """
+        return f"/{self.state}/{self._directory}/{self.name}.sha256sum"
+
+    @property
+    def _directory(self) -> str:
+        return self.family if self.family in (RAC, WAC) else "od"
 
 
 def files_for(state: str, year: int) -> tuple[LodesFile, ...]:
@@ -207,7 +223,3 @@ def files_for(state: str, year: int) -> tuple[LodesFile, ...]:
 
 def version_path(state: str) -> str:
     return f"/{state}/version.txt"
-
-
-def checksum_path(state: str) -> str:
-    return f"/{state}/lodes_{state}.sha256sum"

@@ -138,15 +138,15 @@ def test_a_state_year_without_workplace_files_serves_no_workplace_row(
 ) -> None:
     """Covers: ETL-063 — a state that published no WAC or OD file (Alaska from 2017) has no jobs row, not zero, and serves no residence count."""
     factory = lodes_warehouse
-    listed = [
-        line
-        for line in lodes.fixture_bytes("lodes_de.sha256sum").decode().splitlines()
-        if "_rac_" in line or not line.endswith("_2023.csv")
-    ]
+    # The state publishes neither the files nor their checksum files.
     _run, status, _rows_written, published = lodes.run_to_gold(
         factory,
         client=lodes.FixtureClient(
-            {"lodes_de.sha256sum": ("\n".join(listed) + "\n").encode()}
+            missing=(
+                "de_wac_S000_JT00_2023.csv.sha256sum",
+                "de_od_main_JT00_2023.csv.sha256sum",
+                "de_od_aux_JT00_2023.csv.sha256sum",
+            )
         ),
     )
     assert (status, published) == ("captured", 1)
@@ -187,17 +187,10 @@ def test_the_same_vintage_fetches_nothing_and_a_new_one_is_kept_beside_it(
     client = lodes.FixtureClient()
     second, status, rows, published = lodes.run_to_gold(factory, client=client)
     assert (status, rows, published) == ("unchanged", 0, 0)
-    assert client.calls == ["version.txt", "lodes_de.sha256sum"]
+    assert client.calls == ["version.txt"]
     revised_rac = gzip.decompress(
         lodes.fixture_bytes("de_rac_S000_JT00_2023.csv.gz")
     ).replace(b"\n100010401001000,45,", b"\n100010401001000,46,")
-    listed = lodes.fixture_bytes("lodes_de.sha256sum").decode().splitlines()
-    listed = [
-        f"{hashlib.sha256(revised_rac).hexdigest()}  de_rac_S000_JT00_2023.csv"
-        if line.endswith("de_rac_S000_JT00_2023.csv")
-        else line
-        for line in listed
-    ]
     third, status, _rows_written, published = lodes.run_to_gold(
         factory,
         client=lodes.FixtureClient(
@@ -205,7 +198,10 @@ def test_the_same_vintage_fetches_nothing_and_a_new_one_is_kept_beside_it(
                 "version.txt": lodes.fixture_bytes("version.txt").replace(
                     b"20251202_1657", b"20261202_0900"
                 ),
-                "lodes_de.sha256sum": ("\n".join(listed) + "\n").encode(),
+                "de_rac_S000_JT00_2023.csv.sha256sum": (
+                    f"{hashlib.sha256(revised_rac).hexdigest()}"
+                    "  de_rac_S000_JT00_2023.csv\n"
+                ).encode(),
                 "de_rac_S000_JT00_2023.csv.gz": gzip.compress(revised_rac),
             }
         ),
