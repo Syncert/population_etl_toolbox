@@ -41,6 +41,7 @@ EXPECTED_DAG_IDS = {
     "warehouse_data_quality",
     "serving_full_reserve",
     "raw_capture_export",
+    "analytics_export",
     "bea_regional_ingest",
     "bls_qcew_ingest",
     "census_building_permits_ingest",
@@ -96,6 +97,9 @@ EXPECTED_SCHEDULES = {
     # Nightly, and early: the export must be finishable before a working day
     # starts, and it is the largest thing this repository writes (ADR-0006).
     "raw_capture_export": "0 3 * * *",
+    # Hourly: the files follow each publication; a source that published
+    # nothing costs one small query (DAG-025).
+    "analytics_export": "17 * * * *",
     # Operator-triggered only: a full re-serve must never happen on a schedule.
     "serving_full_reserve": None,
     # Weekly: county income lands in November and county GDP in December.
@@ -204,6 +208,8 @@ EXPECTED_DEFAULT_RETRIES = {
     "glossary_reconciliation": 1,
     "warehouse_data_quality": 1,
     "raw_capture_export": 1,
+    # None: a stopped run resumes from its checkpoints on the next hour.
+    "analytics_export": 0,
     # Three, not one, because this task runs for hours and resumes: a
     # restart picks up at the year it stopped on. One retry was
     # consumed by the same scheduler sweep that killed the task, and a
