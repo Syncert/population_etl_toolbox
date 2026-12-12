@@ -20,9 +20,10 @@ PUBLIC_DOMAIN = "public_domain"
 ATTRIBUTION = "attribution"
 LOCAL_ONLY = "local_only"
 
-#: Where a `numeric` column's scale is not declared. Wide enough for every
-#: dollar figure the warehouse holds; a value that does not fit fails the
-#: export's exact-sum check, it is never rounded quietly.
+#: For a `numeric` column with no declared scale and no rows to measure.
+#: Where there are rows, the reader measures the scale the values need
+#: (`PostgresGoldReader.columns`); a value that does not fit its column
+#: fails the export's exact-sum check, it is never rounded quietly.
 DEFAULT_DECIMAL = (38, 6)
 
 _IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
@@ -43,6 +44,10 @@ class Dataset:
     partition_by: tuple[str, ...] = ()
     sort_by: tuple[str, ...] = ()
     decimals: dict[str, tuple[int, int]] = field(default_factory=dict)
+    #: `numeric` columns that hold the result of a floating-point division
+    #: upstream. Their digits are a float's, of no fixed scale, so they are
+    #: carried as the float they came from and not summed for the exact check.
+    doubles: tuple[str, ...] = ()
     exclude_columns: tuple[str, ...] = ()
     #: A condition no exported row may meet: the second lock on a study held
     #: for its publisher's permission. Removed in the change that serves it.
@@ -67,6 +72,7 @@ class Dataset:
             *self.sort_by,
             *self.exclude_columns,
             *self.decimals,
+            *self.doubles,
         ):
             if not _IDENTIFIER.match(identifier):
                 raise ValueError(f"not a plain identifier: {identifier!r}")
@@ -114,6 +120,9 @@ DATASETS: tuple[Dataset, ...] = (
         sort_by=("metric_code", "geo_id"),
         period_column="observation_date",
         partition_query=_ACS_PARTITIONS,
+        # margin / estimate * 100, divided in floating point by the silver
+        # transform and stored as the float's digits.
+        doubles=("margin_of_error_pct",),
         note=(
             "Pilot entry: the partition query and decimal scale are confirmed "
             "on the live warehouse before the first full export (plan, live step 2)."

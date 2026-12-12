@@ -15,6 +15,11 @@ from typing import Any
 
 from psycopg2 import extensions, sql
 
+from data_ingestion_toolbox.analytics_export.decimals import (
+    decimal_type,
+    declared_size,
+    sized_decimal,
+)
 from data_ingestion_toolbox.analytics_export.registry import (
     DEFAULT_DECIMAL,
     Dataset,
@@ -81,26 +86,80 @@ class PostgresGoldReader:
             None if published is None else published.isoformat(),
         )
 
-    def columns(self, dataset: Dataset) -> list[Column]:
+    def columns(
+        self, dataset: Dataset, only: Mapping[str, str] | None = None
+    ) -> list[Column]:
         with self._connection.cursor() as cursor:
             cursor.execute(
                 sql.SQL("SELECT * FROM {} LIMIT 0").format(_relation(dataset))
             )
             described = cursor.description
         columns: list[Column] = []
+        unmeasured: list[str] = []
         for item in described:
             if item.name in dataset.exclude_columns:
                 continue
-            if item.type_code == _NUMERIC_OID:
-                precision, scale = dataset.decimals.get(item.name, DEFAULT_DECIMAL)
-                if item.name not in dataset.decimals and item.precision:
-                    precision, scale = item.precision, item.scale or 0
-                columns.append((item.name, f"DECIMAL({precision},{scale})"))
+            if item.type_code != _NUMERIC_OID:
+                kind = _DUCKDB_TYPES.get(item.type_code, "VARCHAR")
+            elif item.name in dataset.doubles:
+                kind = "DOUBLE"
+            elif item.name in dataset.decimals:
+                kind = decimal_type(*dataset.decimals[item.name])
+            elif declared_size(item.precision, item.scale):
+                kind = decimal_type(item.precision, item.scale)
             else:
-                columns.append(
-                    (item.name, _DUCKDB_TYPES.get(item.type_code, "VARCHAR"))
-                )
-        return columns
+                # `numeric` with no precision: Postgres reports 65535 for
+                # both, which is not a size. Measure what the values need.
+                kind = ""
+                unmeasured.append(item.name)
+            columns.append((item.name, kind))
+        measured = self._measure(dataset, unmeasured, only or {})
+        return [(name, kind or measured[name]) for name, kind in columns]
+
+    def _measure(
+        self, dataset: Dataset, names: Sequence[str], only: Mapping[str, str]
+    ) -> dict[str, str]:
+        """The decimal type each unsized `numeric` column needs, from the
+        values the run will read: the most digits before and after the
+        point. One scan of those columns."""
+        if not names:
+            return {}
+        selected = sql.SQL(", ").join(
+            sql.SQL("max(length(trunc(abs({c}))::text)), max(min_scale({c}))").format(
+                c=sql.Identifier(name)
+            )
+            for name in names
+        )
+        where = (
+            sql.SQL(" AND ").join(
+                # An untyped literal takes the column's type, so a limit on
+                # the year still prunes the table's yearly partitions.
+                sql.SQL("{} = {}").format(sql.Identifier(name), sql.Literal(value))
+                for name, value in only.items()
+            )
+            if only
+            else sql.SQL("true")
+        )
+        statement = sql.SQL("SELECT {} FROM {} WHERE {}").format(
+            selected, _relation(dataset), where
+        )
+        with self._connection.cursor() as cursor:
+            cursor.execute(statement)
+            row = cursor.fetchone()
+        measured: dict[str, str] = {}
+        for index, name in enumerate(names):
+            whole, scale = row[2 * index], row[2 * index + 1]
+            if whole is None or scale is None:
+                measured[name] = decimal_type(*DEFAULT_DECIMAL)
+                continue
+            try:
+                measured[name] = sized_decimal(int(whole), int(scale))
+            except ValueError as error:
+                raise ValueError(
+                    f"{dataset.key}: column {name} {error}. If it holds "
+                    "floating-point results, name it in the entry's `doubles`."
+                ) from None
+        return measured
 
     def partitions(self, dataset: Dataset) -> list[dict[str, Any]]:
         if not dataset.partition_by:
@@ -163,9 +222,11 @@ def _relation(dataset: Dataset) -> sql.Composed:
 def _where(keys: Mapping[str, Any]) -> sql.Composable:
     if not keys:
         return sql.SQL("true")
+    # `=` and `IS NULL`, not `IS NOT DISTINCT FROM`: the planner prunes
+    # partitions and uses indexes only for the former.
     return sql.SQL(" AND ").join(
-        sql.SQL("{} IS NOT DISTINCT FROM {}").format(
-            sql.Identifier(name), sql.Literal(value)
-        )
+        sql.SQL("{} IS NULL").format(sql.Identifier(name))
+        if value is None
+        else sql.SQL("{} = {}").format(sql.Identifier(name), sql.Literal(value))
         for name, value in keys.items()
     )

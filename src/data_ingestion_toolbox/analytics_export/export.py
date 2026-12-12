@@ -21,6 +21,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
 
+from data_ingestion_toolbox.analytics_export.decimals import widest_decimal
 from data_ingestion_toolbox.analytics_export.manifest import (
     DatasetState,
     Manifest,
@@ -64,8 +65,11 @@ class GoldReader(Protocol):
     def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
         """(source watermark, publication time) of a source, or `None`."""
 
-    def columns(self, dataset: Dataset) -> list[Column]:
-        """Exported column names with their DuckDB types, in order."""
+    def columns(
+        self, dataset: Dataset, only: Mapping[str, str] | None = None
+    ) -> list[Column]:
+        """Exported column names with their DuckDB types, in order. `only`
+        is the run's partition limit, for a reader that measures values."""
 
     def partitions(self, dataset: Dataset) -> list[dict[str, Any]]: ...
 
@@ -247,7 +251,7 @@ def _export_dataset(
     ):
         return None, DatasetOutcome(dataset.key, "skipped", rows=prior.rows)
 
-    columns = reader.columns(dataset)
+    columns = _never_narrower(reader.columns(dataset, only), prior)
     names = [name for name, _ in columns]
     for required in (*dataset.partition_by, *dataset.sort_by):
         if required not in names:
@@ -359,6 +363,23 @@ def _export_dataset(
         files=files,
     )
     return state, outcome
+
+
+def _never_narrower(
+    columns: Sequence[Column], prior: DatasetState | None
+) -> list[Column]:
+    """Keep a decimal column at least as wide as the snapshot has it, so
+    measuring a few partitions (a pilot) or newer data never narrows a type
+    and rewrites files for nothing. A column that must widen changes the
+    dataset's shape, and every file is written again with the wider type."""
+    before = {name: kind for name, kind in prior.columns} if prior else {}
+    result: list[Column] = []
+    for name, kind in columns:
+        earlier = before.get(name, "")
+        if kind.startswith("DECIMAL(") and earlier.startswith("DECIMAL("):
+            kind = widest_decimal(kind, earlier)
+        result.append((name, kind))
+    return result
 
 
 def _stage(engine: Any, csv_path: Path, columns: Sequence[Column]) -> None:

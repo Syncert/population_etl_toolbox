@@ -32,6 +32,18 @@ on a folder on OFFICE_LAB's drive G (SATA SSD) before any network setup, and
 for the export to suit many setups. See "Phase 0". The share becomes phase
 1. He gave the go for the prototype (slice 1) the same day.
 
+**First pilot, 2026-12-12: failed, fixed.** The small tables exported
+(glossary and religion study coverage, 3 files, 286,233 bytes). Every
+dataset with a `numeric` column stopped before writing: Postgres describes
+`numeric` with no precision as precision 65535, and that was passed to
+DuckDB as a decimal size. No test had a real unsized `numeric`. The fix
+measures the digits such a column's values use, in one scan of the
+partitions being read, and sizes the decimal to them. A second fault was
+found by reading the code before it could fail the rerun: ACS
+`margin_of_error_pct` is divided in floating point upstream, has no fixed
+scale, and is now carried as a float. The fix was run end to end against a
+local Postgres 16. No ACS bytes per row yet; the pilot is rerun.
+
 This is stage 1 of
 [`THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md`](../to_do/THE_WEBSITE_READS_A_SERVING_LAYER_NOT_THE_WAREHOUSE_PLAN.md).
 Its trigger ("a question needs an ad-hoc scan and cannot become a gold
