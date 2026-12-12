@@ -192,3 +192,24 @@ def test_unsized_and_float_derived_numerics_reach_parquet_exactly(
         with owner.cursor() as cursor:
             cursor.execute(f"DROP TABLE IF EXISTS {FIGURES}")
         owner.close()
+
+
+def test_every_registered_dataset_exports_from_the_warehouse_schema(
+    gold_only_factory, tmp_path
+):
+    """Covers: ETL-141 — every registered dataset exports from the warehouse schema."""
+    from data_ingestion_toolbox.analytics_export.registry import DATASETS
+
+    # The disposable warehouse holds the real gold schema and few rows, so
+    # this proves every entry's relation, columns, partition listing and
+    # types work through the gold-only login, not the row counts.
+    reader = PostgresGoldReader(gold_only_factory)
+    failures = []
+    for entry in DATASETS:
+        try:
+            export_datasets(reader, tmp_path, [entry])
+        except Exception as error:  # noqa: BLE001 - collect every failure
+            failures.append(f"{entry.key}: {type(error).__name__}: {error}")
+    assert failures == []
+    state = read_current_manifest(tmp_path)
+    assert set(state.datasets) == {entry.key for entry in DATASETS}

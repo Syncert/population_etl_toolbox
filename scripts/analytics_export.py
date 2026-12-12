@@ -71,6 +71,12 @@ def main() -> int:
         "--dataset", action="append", help="source.dataset; repeat for several"
     )
     parser.add_argument(
+        "--source",
+        action="append",
+        help="every dataset of a source, for example bls; repeat for several. "
+        "With neither --dataset nor --source, every registered dataset",
+    )
+    parser.add_argument(
         "--only",
         action="append",
         default=[],
@@ -99,7 +105,14 @@ def main() -> int:
     root = (
         Path(args.root) if args.root else resolve_export_root(environment=environment)
     )
-    chosen = [dataset(key) for key in args.dataset] if args.dataset else list(DATASETS)
+    chosen = [dataset(key) for key in args.dataset or []]
+    if args.source:
+        unknown = set(args.source) - {entry.source for entry in DATASETS}
+        if unknown:
+            parser.error(f"no registered source named {', '.join(sorted(unknown))}")
+        chosen += [entry for entry in DATASETS if entry.source in args.source]
+    if not args.dataset and not args.source:
+        chosen = list(DATASETS)
     reader = PostgresGoldReader(connection_factory(values))
 
     if args.dry_run:

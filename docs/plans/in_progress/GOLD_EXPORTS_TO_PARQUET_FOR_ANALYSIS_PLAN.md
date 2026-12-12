@@ -14,7 +14,10 @@ verify:
 
 ## Status
 
-In progress: slice 1, the prototype on drive G (Nick's go, 2026-12-11).
+In progress. Slice 1, the prototype on drive G, is done and its pilot passed
+(2026-12-12). Slice 2a, every source by hand, is being built: Nick, 2026-12-12,
+"ideally this would get the gold layer for every source for full analytics
+capabilities".
 Requested by Nick on 2026-12-06: a long-term way to run custom
 analytics without risking the live Postgres warehouse. He chose exporting
 gold to Parquet and querying it with DuckDB ("Designing for 2 is best. I'd
@@ -338,10 +341,49 @@ Tests:
 
 Ends with the pilot on OFFICE_LAB (see "Live steps").
 
-### Slice 2. Every source, on a schedule
+### Slice 2a. Every source, run by hand (built 2026-12-12)
 
-- Registry entries for every publisher schema, or a written exclusion. Unit
-  test: a schema with `metric_publisher` and neither fails the build.
+- 152 registry entries across 40 sources: each source's newest figures
+  (`observation_latest` or its own `*_latest` views), its own fact and
+  lookup views (contest results, storm events, facilities, stations,
+  series lists), its measure list (`measure_export`) and definitions, the
+  shared glossary and geography, and derived views that name their review.
+- Written exclusions for the other 145 gold relations, each with a reason:
+  revision history, publication state, serving copies of the same rows,
+  map tiles, geometry, build bookkeeping, every-release views where a
+  newest view is exported, and derived views with no accepted review.
+- Unit tests against the committed schema snapshot: every gold relation is
+  exported or excluded, never both; every entry's relation and columns
+  exist; every publishing source is covered; the religion lock is on every
+  religion relation with a study year. A new gold view fails the build
+  until someone decides.
+- Database test: every entry exports from the disposable warehouse through
+  the gold-only login.
+- `--source` limits a run to some sources; with no limit a run covers every
+  dataset and skips the sources that have published nothing since.
+
+Derived views exported, and the review each names:
+
+| View | Review |
+|---|---|
+| `bls` and `fbi` `derived_calendar_rollup` | ADR-0007 |
+| `census_acs.age_structure_summary` | ADR-0013 |
+| `fbi.latest_county_rollup`, `latest_county_agency_rate` | ADR-0012 |
+| `census_govfin.tax_mix`, `spending_mix` | ADR-0009 (cited in the view) |
+| `census_govfin.tax_burden` | Taxes and public money plan T-5; no ADR, and its inputs are two programs |
+| `treasury_mts.outlays_by_function`, `usaspending.awards_by_*` | Where public money goes plan; no ADR |
+
+Not exported until reviewed: the elections lean groups and governor fiscal
+views (ADR-0014 is proposed, not accepted), ACS figures apportioned to 2020
+tracts (`acs_tract_comparable`), and BEA real disposable income.
+
+Not verified until the first all-sources run: row counts and sizes of the
+sources other than ACS and religion, and that every partition value
+(`product_id`, `asset_id`, years) is usable as a folder name unchanged. A
+value that is not stops that dataset with a message naming it.
+
+### Slice 2b. On a schedule (not started, waits for Nick)
+
 - `analytics-export` compose service (rule 12, option A): the share and a
   scratch volume, `--watch` mode, `restart: unless-stopped`, a healthcheck
   that fails when the last check is over two hours old. Share options come
