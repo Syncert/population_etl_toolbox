@@ -613,3 +613,22 @@ def test_a_stopped_dataset_resumes_at_the_next_partition(gold, tmp_path):
     reads.clear()
     _run(gold, tmp_path, full=True)
     assert len(reads) == 4
+
+
+def test_a_high_scale_decimal_sums_exactly_without_overflow():
+    """Covers: ETL-141 — a DECIMAL(38,37) column that overflows DuckDB's sum is still checked exactly."""
+    from data_ingestion_toolbox.analytics_export.export import _exact_sum
+
+    engine = duckdb.connect()
+    share = "0.9876543210987654321098765432109876543"
+    engine.execute(
+        f"CREATE TABLE stage AS SELECT '{share}'::DECIMAL(38,37) AS share, "
+        "NULL::DECIMAL(38,37) AS empty, 2::DECIMAL(18,0) AS small FROM range(50)"
+    )
+    with pytest.raises(duckdb.OutOfRangeException):
+        engine.execute("SELECT sum(share) FROM stage").fetchone()
+    assert _exact_sum(engine, "share") == Decimal(
+        "49.382716054938271605493827160549382715"
+    )
+    assert _exact_sum(engine, "empty") is None
+    assert _exact_sum(engine, "small") == Decimal(100)
