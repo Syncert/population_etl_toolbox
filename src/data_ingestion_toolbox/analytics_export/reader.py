@@ -45,6 +45,19 @@ _DUCKDB_TYPES = {
 _NUMERIC_OID = 1700
 PUBLISHER_VIEW = "metric_publisher"
 
+#: Each publisher's newest row, as `glossary_harvest` copied it: the rows the
+#: publisher still emits (`current` or `ended`), ordered as
+#: `_read_publisher_state` orders the view itself.
+_CATALOG_STATES = """
+SELECT DISTINCT ON (physical_lineage ->> 'schema')
+       physical_lineage ->> 'schema', source_watermark, publication_time
+FROM gold_glossary.dim_metric_catalog
+WHERE freshness_state IN ('current', 'ended')
+  AND physical_lineage ->> 'schema' IS NOT NULL
+ORDER BY physical_lineage ->> 'schema',
+         publication_time DESC, source_watermark DESC
+"""
+
 
 class PostgresGoldReader:
     """Reads gold relations through one read-only connection."""
@@ -58,6 +71,7 @@ class PostgresGoldReader:
         # publication landing mid-run is seen by the next run: the state
         # kept here can only be older than the rows read, never newer.
         self._publisher_states: dict[str, tuple[str | None, str | None] | None] = {}
+        self._catalog_states: dict[str, tuple[str | None, str | None]] | None = None
 
     def begin(self) -> None:
         self._connection = self._connection_factory()
@@ -78,9 +92,37 @@ class PostgresGoldReader:
                 self._connection = None
 
     def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
-        if schema not in self._publisher_states:
-            self._publisher_states[schema] = self._read_publisher_state(schema)
-        return self._publisher_states[schema]
+        """The newest (watermark, publication time) a source has published.
+
+        Read from the glossary's copy of every publisher (one small table,
+        one query for all sources) rather than from each `metric_publisher`
+        view, which aggregates over the source's facts: 38 of them took
+        358 s on OFFICE_LAB, 2026-12-12. The copy is the same rows, taken
+        by `glossary_harvest` within minutes of a publication and by the
+        nightly reconciliation; a source it has not taken yet is read from
+        its view. Either way the pair is the newest row's, so the two agree.
+        """
+        if schema in self._publisher_states:
+            return self._publisher_states[schema]
+        if self._catalog_states is None:
+            self._catalog_states = self._read_catalog_states()
+        state = self._catalog_states.get(schema)
+        if state is None:
+            state = self._read_publisher_state(schema)
+        self._publisher_states[schema] = state
+        return state
+
+    def _read_catalog_states(self) -> dict[str, tuple[str | None, str | None]]:
+        with self._connection.cursor() as cursor:
+            cursor.execute(_CATALOG_STATES)
+            rows = cursor.fetchall()
+        return {
+            schema: (
+                None if watermark is None else str(watermark),
+                None if published is None else published.isoformat(),
+            )
+            for schema, watermark, published in rows
+        }
 
     def _read_publisher_state(
         self, schema: str

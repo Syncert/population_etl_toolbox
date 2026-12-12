@@ -26,7 +26,12 @@ class _Cursor:
         self.log.append(str(statement))
 
     def fetchone(self) -> tuple[str, datetime]:
-        return ("2024", datetime(2026, 12, 1, tzinfo=timezone.utc))
+        return ("2023", datetime(2026, 11, 1, tzinfo=timezone.utc))
+
+    def fetchall(self) -> list[tuple[str, str, datetime]]:
+        return [
+            ("gold_census_govfin", "2024", datetime(2026, 12, 1, tzinfo=timezone.utc))
+        ]
 
 
 class _Connection:
@@ -46,8 +51,8 @@ class _Connection:
         return None
 
 
-def test_each_publisher_is_read_once_per_run():
-    """Covers: ETL-141 — a source's publication state is read once per run, not per dataset."""
+def test_publication_states_come_from_one_catalog_read():
+    """Covers: ETL-141 — one catalog query answers every source; a source not yet in it reads its own view, once."""
     log: list[str] = []
     reader = PostgresGoldReader(lambda: _Connection(log))
     states = []
@@ -55,10 +60,14 @@ def test_each_publisher_is_read_once_per_run():
         reader.begin()
         states.append(reader.publisher_state("gold_census_govfin"))
         reader.end()
-    reader.begin()
-    reader.publisher_state("gold_bls")
-    reader.end()
+    for _ in range(2):  # a source the harvest has not copied yet
+        reader.begin()
+        fallback = reader.publisher_state("gold_bls")
+        reader.end()
 
-    reads = [line for line in log if "metric_publisher" in line]
-    assert len(reads) == 2
+    catalog_reads = [line for line in log if "dim_metric_catalog" in line]
+    view_reads = [line for line in log if "metric_publisher" in line]
+    assert len(catalog_reads) == 1
+    assert len(view_reads) == 1 and "gold_bls" in view_reads[0]
     assert states == [("2024", "2026-12-01T00:00:00+00:00")] * 3
+    assert fallback == ("2023", "2026-11-01T00:00:00+00:00")

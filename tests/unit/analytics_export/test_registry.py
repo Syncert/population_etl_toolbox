@@ -110,3 +110,27 @@ def test_the_registry_covers_every_source_that_publishes():
     }
     covered = {entry.publisher_schema for entry in DATASETS}
     assert sorted(publishing - covered) == []
+
+
+def test_every_publisher_names_its_own_schema_in_its_lineage():
+    """Covers: ETL-141 — the catalog's lineage schema identifies each source's publisher."""
+    bodies: dict[str, str] = {}
+    current = None
+    for line in SNAPSHOT.read_text(encoding="utf-8").splitlines():
+        header = re.match(r"^\w (\S+)$", line)
+        if header:
+            current = header.group(1)
+            bodies[current] = ""
+        elif current and line.strip().startswith("body "):
+            bodies[current] += line.strip()[5:] + " "
+    problems = []
+    for schema in sorted({e.publisher_schema for e in DATASETS if e.publisher_schema}):
+        named = set(
+            re.findall(
+                r"'schema'(?:::text)?, '([a-z_0-9]+)'",
+                bodies.get(f"{schema}.metric_publisher", ""),
+            )
+        )
+        if named != {schema}:
+            problems.append(f"{schema}.metric_publisher lineage names {sorted(named)}")
+    assert problems == []
