@@ -14,6 +14,10 @@ read it. What the new sources add up to, and the measures derived from them, is 
 
 Interactive version: [Warehouse Source Map](https://claude.ai/artifact/R8x3zkZjRAXFcPEYNr45s7). Table structures: [erd.md](erd.md).
 
+**Querying the Parquet export:** every exported dataset with its columns is in
+[analytics-datasets.md](analytics-datasets.md) (generated); how to open it with DuckDB, the data rules and example queries are in
+[ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md](../user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md).
+
 **Live version (admins):** the site's `/admin/warehouse` page shows this map and the schema atlas read from the
 warehouse each time it opens: grains and metric counts from `gold_glossary.dim_metric_catalog`, years per grain
 measured from each source's serving relations (kept until a new release lands), and every table and view from `pg_catalog`. The
