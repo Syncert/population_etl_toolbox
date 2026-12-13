@@ -1062,6 +1062,7 @@ EXCLUDED: dict[str, str] = {
     "gold_fbi.agency_observation_area_filter": "a filter helper for the site",
     "gold_fbi.latest_release_fact": "release bookkeeping",
     "gold_fbi.release_fact_count": "release bookkeeping",
+    "gold_fbi.product_refresh": "refresh bookkeeping",
     "gold_fbi.calendar_window_observation": "a reading of derived_calendar_rollup",
     "gold_fred.fact_fred_observation": "the same rows as rpt_fred_observations",
     "gold_glossary.dim_geo_latest": "carries geometry; dim_geography is exported",

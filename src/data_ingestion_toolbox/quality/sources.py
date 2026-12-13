@@ -771,16 +771,20 @@ def fbi_county_agency_rate_is_current(
     Also fails a published product with county-linked agency reports whose
     stored county roll-up was never computed.
 
-    ``gold_fbi.county_agency_rate_month`` is recomputed per product in the
-    transaction that publishes it, so its rows are never older than the
-    product's newest publication. A product with county-linked agencies
-    and a published release but no served rows was never computed (a
-    deployment that skipped the first fill); one whose rows predate its
-    newest publication was published by a path that skipped the refresh.
+    ``gold_fbi.refresh_county_agency_rate`` recomputes a product's rate rows,
+    fact counts and county roll-up in the transaction that publishes it, and
+    stamps ``gold_fbi.product_refresh``. A published product whose stamp is
+    missing or older than its newest publication was published by a path that
+    skipped the refresh. The served rows' own ``refreshed_at`` cannot say
+    that: the refresh rewrites only rows that changed (the churn rule), so a
+    republication that changes nothing leaves every row's stamp older than
+    the publication. A product with county-linked agencies and a published
+    release but no served rows was never computed (a deployment that skipped
+    the first fill); likewise a product with published facts but no counts.
     """
     del scope
     object_name = "gold_fbi.county_agency_rate_month"
-    offenders, offenders_total = _offenders(
+    refreshes, refreshes_total = _offenders(
         cursor,
         """
         WITH published AS (
@@ -788,57 +792,51 @@ def fbi_county_agency_rate_is_current(
               FROM silver_fbi.dim_ucr_dataset_release
              WHERE status = 'published'
              GROUP BY product_id
-        ), served AS (
-            SELECT product_id, MIN(refreshed_at) AS refreshed_at
-              FROM gold_fbi.county_agency_rate_month
-             GROUP BY product_id
         )
         SELECT published.product_id || CASE
-                   WHEN served.product_id IS NULL THEN ' never computed'
-                   ELSE ' computed before its newest publication'
+                   WHEN marker.product_id IS NULL THEN ' never refreshed'
+                   ELSE ' refreshed before its newest publication'
                END
           FROM published
-          LEFT JOIN served USING (product_id)
-         WHERE (served.product_id IS NULL
-                AND EXISTS (
-                    SELECT 1
-                      FROM silver_fbi.agency_geography_relationship AS link
-                     WHERE link.product_id = published.product_id
-                       AND link.relationship_type = 'county'
-                       AND link.resolution_status = 'resolved'
-                ))
-            OR served.refreshed_at < published.published_at
+          LEFT JOIN gold_fbi.product_refresh AS marker USING (product_id)
+         WHERE marker.product_id IS NULL
+            OR marker.refreshed_at < published.published_at
         """,
         order_by="1",
     )
-    # The admin coverage counts are refreshed with the rate, so a product
-    # with published facts has counts no older than its newest publication.
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT published.product_id || ' never computed'
+          FROM (SELECT DISTINCT product_id
+                  FROM silver_fbi.dim_ucr_dataset_release
+                 WHERE status = 'published') AS published
+         WHERE NOT EXISTS (
+                   SELECT 1 FROM gold_fbi.county_agency_rate_month AS served
+                    WHERE served.product_id = published.product_id)
+           AND EXISTS (
+                   SELECT 1
+                     FROM silver_fbi.agency_geography_relationship AS link
+                    WHERE link.product_id = published.product_id
+                      AND link.relationship_type = 'county'
+                      AND link.resolution_status = 'resolved')
+        """,
+        order_by="1",
+    )
     counted, counted_total = _offenders(
         cursor,
         """
-        WITH published AS (
-            SELECT product_id, MAX(published_at) AS published_at
-              FROM silver_fbi.dim_ucr_dataset_release
-             WHERE status = 'published'
-             GROUP BY product_id
-        ), counted AS (
-            SELECT product_id, MIN(refreshed_at) AS refreshed_at
-              FROM gold_fbi.release_fact_count
-             GROUP BY product_id
-        )
-        SELECT published.product_id || CASE
-                   WHEN counted.product_id IS NULL THEN ' never counted'
-                   ELSE ' counted before its newest publication'
-               END
-          FROM published
-          LEFT JOIN counted USING (product_id)
-         WHERE (counted.product_id IS NULL
-                AND EXISTS (
-                    SELECT 1
-                      FROM silver_fbi.fact_crime_observation AS fact
-                     WHERE fact.product_id = published.product_id
-                ))
-            OR counted.refreshed_at < published.published_at
+        SELECT published.product_id || ' never counted'
+          FROM (SELECT DISTINCT product_id
+                  FROM silver_fbi.dim_ucr_dataset_release
+                 WHERE status = 'published') AS published
+         WHERE NOT EXISTS (
+                   SELECT 1 FROM gold_fbi.release_fact_count AS counted
+                    WHERE counted.product_id = published.product_id)
+           AND EXISTS (
+                   SELECT 1
+                     FROM silver_fbi.fact_crime_observation AS fact
+                    WHERE fact.product_id = published.product_id)
         """,
         order_by="1",
     )
@@ -875,6 +873,13 @@ def fbi_county_agency_rate_is_current(
         order_by="1",
     )
     return [
+        RuleOutcome(
+            "gold_fbi.product_refresh",
+            "fail" if refreshes else "pass",
+            observed_count=refreshes_total,
+            expected_count=0,
+            evidence=refreshes[:EVIDENCE_LIMIT],
+        ),
         RuleOutcome(
             object_name,
             "fail" if offenders else "pass",

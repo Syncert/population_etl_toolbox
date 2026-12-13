@@ -1985,6 +1985,18 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         empty_behavior="empty only before the first published release",
     ),
     _obj(
+        "gold_fbi.product_refresh",
+        "gold",
+        "FBI_UCR",
+        grain="product_id",
+        lineage="gold_fbi.county_agency_rate_month, gold_fbi.release_fact_count, "
+        "gold_fbi.county_rollup_month",
+        scope_method="one row per product, stamped by every refresh of its "
+        "rate rows, fact counts and county roll-up",
+        cadence="per publication",
+        empty_behavior="empty only before the first published release",
+    ),
+    _obj(
         "gold_fbi.latest_release_fact",
         "gold",
         "FBI_UCR",
@@ -7738,13 +7750,14 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "DQ-FBI-014",
         "BLOCK",
         "freshness",
-        "The served county crime rate rows of every product were computed in "
-        "or after that product's newest publication, and a product with "
-        "county-linked agencies and a published release has served rows; "
-        "likewise every published product's fact counts, and a product with "
-        "county-linked agencies and a published release has stored county "
-        "roll-up rows.",
+        "Every published product's county crime rate, fact counts and stored "
+        "county roll-up were refreshed in or after that product's newest "
+        "publication (the refresh stamp, not the row stamps, which the churn "
+        "rule leaves on unchanged rows); a product with county-linked "
+        "agencies and a published release has served rate rows and stored "
+        "county roll-up rows, and a product with published facts has counts.",
         (
+            "gold_fbi.product_refresh",
             "gold_fbi.county_agency_rate_month",
             "gold_fbi.release_fact_count",
             "gold_fbi.county_rollup_month",
