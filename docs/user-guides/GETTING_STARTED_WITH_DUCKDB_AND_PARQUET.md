@@ -224,7 +224,7 @@ WITH expected AS (
 reported AS (
     SELECT DISTINCT geo_id
     FROM bea.observations
-    WHERE metric_key = 'BEA:CAINC1:3' AND year = 2022 AND value IS NOT NULL
+    WHERE metric_key = 'CAINC1:3' AND year = 2022 AND value IS NOT NULL
 )
 SELECT count(*) AS counties, count(reported.geo_id) AS with_a_figure
 FROM expected
@@ -236,7 +236,7 @@ The same check by year and `value_status`, for a series that may have gaps:
 ```sql
 SELECT year, value_status, count(*) AS rows, count(value) AS with_a_figure
 FROM bea.observations
-WHERE metric_key = 'BEA:CAINC1:3' AND geo_id LIKE 'state:55|county:%'
+WHERE metric_key = 'CAINC1:3' AND geo_id LIKE 'state:55|county:%'
 GROUP BY ALL
 ORDER BY ALL;
 ```
@@ -269,8 +269,8 @@ SELECT inc.geo_id, inc.year,
 FROM bea.observations AS inc
 JOIN bls_qcew.observations AS wage
   ON wage.geo_id = inc.geo_id AND wage.year = inc.year
-WHERE inc.metric_key = 'BEA:CAINC1:3'
-  AND wage.metric_key = 'BLS_QCEW:annual_avg_weekly_wage:10:0'
+WHERE inc.metric_key = 'CAINC1:3'
+  AND wage.metric_key = 'annual_avg_weekly_wage:10:0'
   AND inc.geo_id LIKE 'state:55|county:%'
   AND inc.year BETWEEN 2015 AND 2022
 ORDER BY inc.geo_id, inc.year;
@@ -339,7 +339,7 @@ SELECT year,
        arg_max(value, release_date) AS latest_release,
        count(DISTINCT release_key)  AS releases
 FROM bea.observations_history
-WHERE geo_id = 'state:55|county:025' AND metric_key = 'BEA:CAINC1:3'
+WHERE geo_id = 'state:55|county:025' AND metric_key = 'CAINC1:3'
 GROUP BY year
 ORDER BY year;
 ```
@@ -359,8 +359,8 @@ SELECT num.geo_id, num.year,
 FROM bea.observations AS num
 JOIN bea.observations AS den
   ON den.geo_id = num.geo_id AND den.year = num.year AND den.release_key = num.release_key
-WHERE num.metric_key = 'BEA:CAINC35:1000'
-  AND den.metric_key = 'BEA:CAINC1:1'
+WHERE num.metric_key = 'CAINC35:1000'
+  AND den.metric_key = 'CAINC1:1'
   AND num.unit = den.unit
   AND num.geo_id LIKE 'state:55|county:%'
 ORDER BY num.geo_id, num.year;
@@ -372,7 +372,7 @@ first, then match the year, and keep the population beside the result:
 ```sql
 SELECT metric_code, metric_display_name, units, valid_time_grains
 FROM glossary.metric_catalog
-WHERE source_code = 'CENSUS_PEP' AND metric_display_name ILIKE '%population%'
+WHERE source_code ILIKE '%PEP%' AND metric_display_name ILIKE '%population%'
 ORDER BY metric_code;
 ```
 
@@ -391,7 +391,7 @@ per_person = con.sql(
     FROM wh.bea.observations AS t
     JOIN wh.pep.estimates AS p
       ON p.geo_id = t.geo_id AND p.observation_year = t.year AND p.metric_code = $population
-    WHERE t.metric_key = 'BEA:CAINC35:1000' AND t.geo_id LIKE 'state:55|county:%'
+    WHERE t.metric_key = 'CAINC35:1000' AND t.geo_id LIKE 'state:55|county:%'
     """,
     params={"population": POPULATION_CODE},
 ).pl()
@@ -419,8 +419,8 @@ SELECT care.geo_id, care.county_name, care.year, care.care_type, care.age_group,
 FROM dol_childcare.observations AS care
 JOIN bls_qcew.observations AS wage
   ON wage.geo_id = care.geo_id AND wage.year = care.year
-WHERE care.metric_key = 'DOL_CHILDCARE:center_infant'
-  AND wage.metric_key = 'BLS_QCEW:annual_avg_weekly_wage:10:0'
+WHERE care.metric_key = 'center_infant'
+  AND wage.metric_key = 'annual_avg_weekly_wage:10:0'
   AND care.value IS NOT NULL AND wage.value > 0
   AND care.geo_id = 'state:55|county:025'
 ORDER BY care.year;
@@ -520,10 +520,11 @@ The SQL blocks in this guide are run by the unit suite
 (`tests/unit/analytics_export/test_guide.py`) against empty tables that have
 every dataset's real columns and types, so a renamed or removed column fails
 CI. The Python blocks are parsed there, not run. The metric keys
-(`BEA:CAINC1:3`, `BEA:CAINC35:1000`, `BLS_QCEW:annual_avg_weekly_wage:10:0`,
-`DOL_CHILDCARE:center_infant`) are taken from
-`docs/semantics/derived_ratios.json`; whether each is loaded for the years in
-a query is a question for the data.
+(`CAINC1:3`, `CAINC35:1000`, `annual_avg_weekly_wage:10:0`, `center_infant`)
+are the keys the loaders write, as the export holds them; the source prefix
+in `docs/semantics/derived_ratios.json` (`BEA:CAINC1:3`) is not part of the
+`metric_key` column. Whether each is loaded for the years in a query is a
+question for the data.
 
 Not checked: any query on real rows, any timing, the `winget` package ids,
 the Census boundary file name, and the plotting code. The library file
