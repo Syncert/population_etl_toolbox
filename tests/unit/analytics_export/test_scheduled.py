@@ -32,6 +32,7 @@ NOW = datetime(2026, 12, 12, 14, 17, tzinfo=timezone.utc)
 class _Outcome:
     key: str
     status: str
+    error: str | None = None
 
 
 @dataclass
@@ -39,6 +40,10 @@ class _Summary:
     snapshot_id: str | None
     outcomes: list[_Outcome] = field(default_factory=list)
     files_written: int = 0
+
+    @property
+    def failures(self) -> list[_Outcome]:
+        return [item for item in self.outcomes if item.status == "failed"]
 
 
 class _Export:
@@ -168,3 +173,34 @@ def test_a_deployment_can_limit_the_schedule_to_some_sources(tmp_path):
     assert {entry.source for entry in export.calls[0]["datasets"]} == {"bls", "fred"}
     with pytest.raises(AnalyticsExportError, match="no registered source: blss"):
         _run(tmp_path, _Export(_Summary(None)), ANALYTICS_EXPORT_SOURCES="blss")
+
+
+def test_a_failed_dataset_fails_the_task_after_the_rest_finish(tmp_path):
+    """Covers: DAG-025 — one slow or refused dataset does not stop the others."""
+    export = _Export(
+        _Summary(
+            "20261212T141700Z",
+            [
+                _Outcome("fbi.observations", "changed"),
+                _Outcome("fbi.county_agency_rates", "failed", "QueryCanceled: timeout"),
+            ],
+            2,
+        )
+    )
+    built: list[Path] = []
+    with pytest.raises(
+        AnalyticsExportError, match="1 dataset.*county_agency_rates.*timeout"
+    ):
+        run_scheduled_export(
+            {
+                "ANALYTICS_EXPORT_ROOT": str(tmp_path),
+                "ANALYTICS_STATEMENT_TIMEOUT_MS": "60000",
+            },
+            now=lambda: NOW,
+            export=export,
+            catalog=built.append,
+            connection_factory=lambda values: lambda: None,
+        )
+    assert export.calls[0]["keep_going"] is True
+    assert built == [tmp_path]  # what finished is usable
+    assert (tmp_path / FULL_RECORD).exists()  # the weekly pass is not repeated hourly

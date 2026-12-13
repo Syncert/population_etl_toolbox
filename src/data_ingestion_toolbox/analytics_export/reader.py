@@ -45,12 +45,35 @@ _DUCKDB_TYPES = {
 _NUMERIC_OID = 1700
 PUBLISHER_VIEW = "metric_publisher"
 
+#: 15 minutes. The longest single read measured is one ACS partition: all of
+#: Wisconsin's 2023 ACS took 57 s on OFFICE_LAB (2026-12-12). 0 turns it off.
+DEFAULT_STATEMENT_TIMEOUT_MS = 15 * 60 * 1000
+
+#: Each publisher's newest row, as `glossary_harvest` copied it: the rows the
+#: publisher still emits (`current` or `ended`), ordered as
+#: `_read_publisher_state` orders the view itself.
+_CATALOG_STATES = """
+SELECT DISTINCT ON (physical_lineage ->> 'schema')
+       physical_lineage ->> 'schema', source_watermark, publication_time
+FROM gold_glossary.dim_metric_catalog
+WHERE freshness_state IN ('current', 'ended')
+  AND physical_lineage ->> 'schema' IS NOT NULL
+ORDER BY physical_lineage ->> 'schema',
+         publication_time DESC, source_watermark DESC
+"""
+
 
 class PostgresGoldReader:
     """Reads gold relations through one read-only connection."""
 
-    def __init__(self, connection_factory: Callable[[], Any]) -> None:
+    def __init__(
+        self,
+        connection_factory: Callable[[], Any],
+        *,
+        statement_timeout_ms: int = DEFAULT_STATEMENT_TIMEOUT_MS,
+    ) -> None:
         self._connection_factory = connection_factory
+        self._statement_timeout_ms = int(statement_timeout_ms)
         self._connection: Any = None
         # One read of each source's publication state per run. A publisher
         # view aggregates over the source's facts (48 s for govfin on
@@ -58,6 +81,7 @@ class PostgresGoldReader:
         # publication landing mid-run is seen by the next run: the state
         # kept here can only be older than the rows read, never newer.
         self._publisher_states: dict[str, tuple[str | None, str | None] | None] = {}
+        self._catalog_states: dict[str, tuple[str | None, str | None]] | None = None
 
     def begin(self) -> None:
         self._connection = self._connection_factory()
@@ -68,6 +92,11 @@ class PostgresGoldReader:
         with self._connection.cursor() as cursor:
             cursor.execute("SET LOCAL TIME ZONE 'UTC'")
             cursor.execute("SET LOCAL application_name = 'analytics_export'")
+            # One slow view must not hold the run: a statement past this is
+            # cancelled by Postgres and that dataset fails (`keep_going`).
+            cursor.execute(
+                "SET LOCAL statement_timeout = %s", (self._statement_timeout_ms,)
+            )
 
     def end(self) -> None:
         if self._connection is not None:
@@ -78,9 +107,37 @@ class PostgresGoldReader:
                 self._connection = None
 
     def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
-        if schema not in self._publisher_states:
-            self._publisher_states[schema] = self._read_publisher_state(schema)
-        return self._publisher_states[schema]
+        """The newest (watermark, publication time) a source has published.
+
+        Read from the glossary's copy of every publisher (one small table,
+        one query for all sources) rather than from each `metric_publisher`
+        view, which aggregates over the source's facts: 38 of them took
+        358 s on OFFICE_LAB, 2026-12-12. The copy is the same rows, taken
+        by `glossary_harvest` within minutes of a publication and by the
+        nightly reconciliation; a source it has not taken yet is read from
+        its view. Either way the pair is the newest row's, so the two agree.
+        """
+        if schema in self._publisher_states:
+            return self._publisher_states[schema]
+        if self._catalog_states is None:
+            self._catalog_states = self._read_catalog_states()
+        state = self._catalog_states.get(schema)
+        if state is None:
+            state = self._read_publisher_state(schema)
+        self._publisher_states[schema] = state
+        return state
+
+    def _read_catalog_states(self) -> dict[str, tuple[str | None, str | None]]:
+        with self._connection.cursor() as cursor:
+            cursor.execute(_CATALOG_STATES)
+            rows = cursor.fetchall()
+        return {
+            schema: (
+                None if watermark is None else str(watermark),
+                None if published is None else published.isoformat(),
+            )
+            for schema, watermark, published in rows
+        }
 
     def _read_publisher_state(
         self, schema: str

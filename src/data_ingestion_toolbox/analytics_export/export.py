@@ -100,10 +100,11 @@ class GoldReader(Protocol):
 @dataclass
 class DatasetOutcome:
     key: str
-    status: str  # skipped | unchanged | changed
+    status: str  # skipped | unchanged | changed | failed
     files_written: int = 0
     bytes_written: int = 0
     rows: int = 0
+    error: str | None = None
 
 
 @dataclass
@@ -114,6 +115,10 @@ class ExportSummary:
     @property
     def files_written(self) -> int:
         return sum(item.files_written for item in self.outcomes)
+
+    @property
+    def failures(self) -> list[DatasetOutcome]:
+        return [item for item in self.outcomes if item.status == "failed"]
 
 
 def resolve_export_root(
@@ -148,6 +153,7 @@ def export_datasets(
     threads: int = 4,
     scratch_directory: str | Path | None = None,
     only: Mapping[str, str] | None = None,
+    keep_going: bool = False,
 ) -> ExportSummary:
     """Bring the files in line with gold, rewriting nothing that is unchanged.
 
@@ -157,6 +163,11 @@ def export_datasets(
     `only` limits the run to partitions whose keys have these values (a
     pilot). Files of other partitions are kept as they are, and the dataset
     is recorded as incomplete until a run without `only` has read it all.
+
+    `keep_going`: a dataset that fails (a refused check, a statement past the
+    reader's timeout) is recorded as `failed` with its reason and the run
+    goes on to the next; nothing of it is published, and its checkpoint is
+    kept. Without it, the first failure stops the run.
     """
     import duckdb
 
@@ -193,6 +204,18 @@ def export_datasets(
                     snapshot_id=snapshot_id,
                     now=now,
                 )
+            except Exception as error:
+                if not keep_going:
+                    raise
+                LOGGER.error("%s failed: %s", dataset.key, error)
+                summary.outcomes.append(
+                    DatasetOutcome(
+                        dataset.key,
+                        "failed",
+                        error=f"{type(error).__name__}: {error}".strip()[:500],
+                    )
+                )
+                continue
             finally:
                 reader.end()
             summary.outcomes.append(outcome)

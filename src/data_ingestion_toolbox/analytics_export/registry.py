@@ -590,13 +590,6 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     _derived(
         "fbi",
-        "county_rollups",
-        "gold_fbi.latest_county_rollup",
-        "ADR-0012",
-        sort_by=("measure_id", "geo_id", "period_start"),
-    ),
-    _derived(
-        "fbi",
         "county_agency_rates",
         "gold_fbi.latest_county_agency_rate",
         "ADR-0012",
@@ -942,7 +935,6 @@ _REVISIONS: dict[str, str] = {
     "gold_elections.observation_latest": "gold_elections.observation_revision",
     "gold_epa_aqs.observation_latest": "gold_epa_aqs.observation_revision",
     "gold_fbi.latest_release_observation": "gold_fbi.crime_observation",
-    "gold_fbi.latest_county_rollup": "gold_fbi.county_rollup",
     "gold_fbi.latest_county_agency_rate": "gold_fbi.county_agency_rate",
     "gold_fcc_bdc.observation_latest": "gold_fcc_bdc.observation_revision",
     "gold_fema_nri.observation_latest": "gold_fema_nri.observation_revision",
@@ -1031,6 +1023,13 @@ EXCLUDED_PATTERNS: tuple[tuple[str, str], ...] = (
 
 #: Single gold relations not exported, with why.
 EXCLUDED: dict[str, str] = {
+    "gold_fbi.latest_county_rollup": (
+        "computed on every read (ADR-0012 roll-up over agency links): a full "
+        "read ran 2 h 50 min on OFFICE_LAB, 2026-12-12, without finishing. "
+        "Recomputable from fbi.observations and fbi.agency_geography; "
+        "exported once a stored copy exists"
+    ),
+    "gold_fbi.county_rollup": "every release of latest_county_rollup; the same cost",
     "gold_religion_census.study_coverage": (
         "lists every loaded study, the held 2000-2020 ones included, with their "
         "group counts; the held lock would refuse it on every run. Exported "
