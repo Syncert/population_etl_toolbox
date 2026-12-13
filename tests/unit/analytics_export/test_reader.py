@@ -22,8 +22,8 @@ class _Cursor:
     def __exit__(self, *_: object) -> None:
         return None
 
-    def execute(self, statement: Any) -> None:
-        self.log.append(str(statement))
+    def execute(self, statement: Any, parameters: Any = None) -> None:
+        self.log.append(f"{statement} {parameters or ''}")
 
     def fetchone(self) -> tuple[str, datetime]:
         return ("2023", datetime(2026, 11, 1, tzinfo=timezone.utc))
@@ -71,3 +71,13 @@ def test_publication_states_come_from_one_catalog_read():
     assert len(view_reads) == 1 and "gold_bls" in view_reads[0]
     assert states == [("2024", "2026-12-01T00:00:00+00:00")] * 3
     assert fallback == ("2023", "2026-11-01T00:00:00+00:00")
+
+
+def test_every_transaction_carries_the_statement_timeout():
+    """Covers: ETL-141 — a slow view is cancelled by Postgres instead of holding the run."""
+    log: list[str] = []
+    PostgresGoldReader(lambda: _Connection(log), statement_timeout_ms=1234).begin()
+    assert any("statement_timeout" in line and "1234" in line for line in log)
+    log.clear()
+    PostgresGoldReader(lambda: _Connection(log)).begin()
+    assert any("statement_timeout" in line and "900000" in line for line in log)

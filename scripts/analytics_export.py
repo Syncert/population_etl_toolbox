@@ -123,7 +123,11 @@ def main() -> int:
     for key in args.except_dataset:
         dataset(key)  # an unknown name is an error, not a silent no-op
     chosen = [entry for entry in chosen if entry.key not in args.except_dataset]
-    reader = PostgresGoldReader(connection_factory(values))
+    timeout = str(environment.get("ANALYTICS_STATEMENT_TIMEOUT_MS") or "").strip()
+    reader = PostgresGoldReader(
+        connection_factory(values),
+        **({"statement_timeout_ms": int(timeout)} if timeout else {}),
+    )
 
     if args.dry_run:
         current = read_current_manifest(root) if root.exists() else None
@@ -157,16 +161,25 @@ def main() -> int:
         scratch_directory=args.scratch
         or environment.get("ANALYTICS_SCRATCH_DIR")
         or None,
+        # A dataset that fails is reported below; the others still run.
+        keep_going=True,
     )
     for outcome in summary.outcomes:
         print(
             f"{outcome.key:40} {outcome.status:10} rows={outcome.rows:,} "
             f"new files={outcome.files_written} new bytes={outcome.bytes_written:,}"
+            + (f"  {outcome.error}" if outcome.error else "")
         )
     if summary.snapshot_id:
         print(f"snapshot {summary.snapshot_id}; catalog {build_catalog(root)}")
     else:
         print("nothing had been published since the current snapshot")
+    if summary.failures:
+        print(
+            f"{len(summary.failures)} dataset(s) failed: "
+            + ", ".join(item.key for item in summary.failures)
+        )
+        return 1
     return 0
 
 

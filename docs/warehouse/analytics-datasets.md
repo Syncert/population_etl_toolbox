@@ -4,7 +4,7 @@
 
 Every dataset the Parquet export writes, for querying with DuckDB or any Parquet reader. How to open them, and the rules the figures follow: [ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md](../user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md).
 
-**195 datasets from 40 sources:** 182 published, 13 derived; 43 of them `_history` datasets that keep every release.
+**193 datasets from 40 sources:** 182 published, 11 derived; 42 of them `_history` datasets that keep every release.
 
 - **In DuckDB** a dataset is the view `<source>.<dataset>` in `catalog/warehouse.duckdb`. **In other readers** its files are under `data/<source>/<dataset>/`.
 - **Files cut by** names the partition columns: folders are named after them, and they are in the files too. A filter on them reads only the matching files.
@@ -36,7 +36,7 @@ Every dataset the Parquet export writes, for querying with DuckDB or any Parquet
 | [`eia`](#eia) | `observations`, `measures`, `observations_history` |
 | [`elections`](#elections) | `contest_results`, `candidate_totals`, `observations`, `seat_terms`, `governor_tenures`, `county_house_districts`, `district_county_shares`, `district_plans`, `house_plan_years`, `offices`, `parties`, `measures`, `measure_definitions`, `observations_history` |
 | [`epa_aqs`](#epa_aqs) | `observations`, `monitor_observations`, `measures`, `measure_definitions`, `observations_history` |
-| [`fbi`](#fbi) | `observations`, `reporting_coverage`, `agency_geography`, `county_rollups`, `county_agency_rates`, `calendar_rollups`, `measures`, `observations_history`, `county_rollups_history`, `county_agency_rates_history` |
+| [`fbi`](#fbi) | `observations`, `reporting_coverage`, `agency_geography`, `county_agency_rates`, `calendar_rollups`, `measures`, `observations_history`, `county_agency_rates_history` |
 | [`fcc_bdc`](#fcc_bdc) | `observations`, `measures`, `measure_definitions`, `observations_history`, `availability_history` |
 | [`fema_nri`](#fema_nri) | `observations`, `declaration_counts`, `declaration_counts_by_incident`, `measures`, `measure_definitions`, `observations_history`, `nri_history` |
 | [`fhfa_hpi`](#fhfa_hpi) | `observations`, `measures`, `measure_definitions`, `observations_history` |
@@ -687,12 +687,6 @@ Copies `gold_fbi.agency_geography`. Kind: published. Files cut by: one file. New
 
 Columns: `relationship_sk` BIGINT · `ori` VARCHAR · `state_code` VARCHAR · `agency_name` VARCHAR · `agency_type` VARCHAR · `county_labels` VARCHAR · `relationship_type` VARCHAR · `source_label` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `resolution_method` VARCHAR · `resolution_status` VARCHAR · `confidence_class` VARCHAR · `reason_code` VARCHAR · `effective_start` DATE · `effective_end` DATE · `geography_vintage` INTEGER · `evidence_source` VARCHAR · `evidence_capture_id` UUID · `release_key` VARCHAR · `agency_geo_sk` BIGINT
 
-### `fbi.county_rollups`
-
-Copies `gold_fbi.latest_county_rollup`. Kind: derived, reviewed in ADR-0012. Files cut by: one file. Newest period: none.
-
-Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `ucr_program` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `unit` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `county_name` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `value` DECIMAL · `contributing_oris` VARCHAR · `reporting_agency_count` BIGINT · `mapped_agency_count` BIGINT · `includes_multi_county_agency` BOOLEAN · `derived` BOOLEAN · `derivation_method` VARCHAR · `result_label` VARCHAR · `methodology_note` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR
-
 ### `fbi.county_agency_rates`
 
 Copies `gold_fbi.latest_county_agency_rate`. Kind: derived, reviewed in ADR-0012. Files cut by: one file. Newest period: none.
@@ -717,13 +711,6 @@ Copies `gold_fbi.crime_observation`. Kind: published. Files cut by: `product_id`
 Note: Every release's figures, beside the newest in fbi.observations.
 
 Columns: `observation_sk` BIGINT · `product_id` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `ucr_program` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `unit` VARCHAR · `reported_status` VARCHAR · `subject_type` VARCHAR · `subject_code` VARCHAR · `subject_label` VARCHAR · `source_geo_level` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geography_status` VARCHAR · `geography_basis` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `population_denominator` DECIMAL · `population` DECIMAL · `participated_population` DECIMAL · `coverage_percent` DECIMAL · `coverage_basis` VARCHAR · `participation_status` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID
-
-### `fbi.county_rollups_history`
-
-Copies `gold_fbi.county_rollup`. Kind: derived, reviewed in ADR-0012. Files cut by: one file. Newest period: none.
-Note: Every release's figures, beside the newest in fbi.county_rollups.
-
-Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `ucr_program` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `unit` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `county_name` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `value` DECIMAL · `contributing_oris` VARCHAR · `reporting_agency_count` BIGINT · `mapped_agency_count` BIGINT · `includes_multi_county_agency` BOOLEAN · `derived` BOOLEAN · `derivation_method` VARCHAR · `result_label` VARCHAR · `methodology_note` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR
 
 ### `fbi.county_agency_rates_history`
 

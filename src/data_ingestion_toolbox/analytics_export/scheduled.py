@@ -61,6 +61,10 @@ SCHEDULED_EXCLUSIONS: dict[str, str] = {
 #: carries the full national geography.
 SOURCES_SETTING = "ANALYTICS_EXPORT_SOURCES"
 
+#: Milliseconds a single statement may run before Postgres cancels it and
+#: that dataset fails; empty is `reader.DEFAULT_STATEMENT_TIMEOUT_MS`.
+TIMEOUT_SETTING = "ANALYTICS_STATEMENT_TIMEOUT_MS"
+
 FULL_EVERY = timedelta(days=7)
 FULL_RECORD = "scheduled_full.json"
 
@@ -134,18 +138,34 @@ def run_scheduled_export(
             "Is ANALYTICS_HOST_DIR mounted?"
         )
     full = full_pass_due(root, now())
-    reader = PostgresGoldReader(connection_factory(environment))
+    timeout = str(environment.get(TIMEOUT_SETTING) or "").strip()
+    reader = PostgresGoldReader(
+        connection_factory(environment),
+        **({"statement_timeout_ms": int(timeout)} if timeout else {}),
+    )
     summary = export(
         reader,
         root,
         scheduled_datasets(str(environment.get(SOURCES_SETTING) or "")),
         full=full,
         scratch_directory=str(environment.get(SCRATCH_SETTING) or "").strip() or None,
+        keep_going=True,
     )
     statuses = {outcome.key: outcome.status for outcome in summary.outcomes}
     if full:
-        # Only reached when every dataset finished; a failure raised above.
+        # Every dataset was attempted. One that failed is read again next
+        # hour anyway (its source still reads as unpublished to it), so the
+        # weekly pass is not repeated for it.
         _record_full_pass(root, now())
+    if summary.snapshot_id:
+        catalog(root)
+    if summary.failures:
+        # After the record and the catalog, so what finished is usable; the
+        # task still fails, so the failure is seen in Airflow.
+        raise AnalyticsExportError(
+            f"{len(summary.failures)} dataset(s) failed, the rest finished: "
+            + "; ".join(f"{item.key}: {item.error}" for item in summary.failures)
+        )
     if not summary.snapshot_id:
         return ScheduledRun(
             "unchanged",
@@ -153,7 +173,6 @@ def run_scheduled_export(
             full=full,
             datasets=statuses,
         )
-    catalog(root)
     return ScheduledRun(
         "exported",
         f"snapshot {summary.snapshot_id}",
