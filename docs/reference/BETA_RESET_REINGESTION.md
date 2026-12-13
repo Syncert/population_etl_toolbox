@@ -1286,7 +1286,9 @@ fewer tables published, take 30-40 min. The two drivers loaded tract
 
 FBI Return A master files load all 26,000 agencies a year in about 1.5 min
 a year (2025-2015 in 18 min), then about 160 s to rebuild
-`gold_fbi.county_agency_rate_month` for every published product.
+`gold_fbi.county_agency_rate_month` for every published product (measured
+before the same refresh also stored `gold_fbi.county_rollup_month`, which
+adds a comparable pass; not yet measured).
 
 ### Guards that stop a run, and what each means
 

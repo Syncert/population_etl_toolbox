@@ -8775,74 +8775,30 @@ v gold_fbi.county_rollup
     column counted_entity_note text
     column methodology_url text
     column documentation_url text
-    body WITH county_link AS (
-    body          SELECT relationship.product_id,
-    body             relationship.ori,
-    body             relationship.geo_id,
-    body             relationship.geo_sk,
-    body             relationship.effective_start,
-    body             relationship.effective_end
-    body            FROM silver_fbi.agency_geography_relationship relationship
-    body           WHERE relationship.relationship_type = 'county'::text AND relationship.resolution_status = 'resolved'::text
-    body         ), contribution AS (
-    body          SELECT DISTINCT observation.product_id,
-    body             observation.release_key,
-    body             observation.measure_id,
-    body             link.geo_id,
-    body             link.geo_sk,
-    body             observation.period,
-    body             observation.period_start,
-    body             observation.period_end,
-    body             observation.subject_code AS ori,
-    body             observation.value,
-    body             observation.value_status,
-    body             ( SELECT count(DISTINCT sibling.geo_id) > 1
-    body                    FROM county_link sibling
-    body                   WHERE sibling.product_id = observation.product_id AND sibling.ori = observation.subject_code AND observation.period_start >= sibling.effective_start AND observation.period_end <= sibling.effective_end) AS is_multi_county
-    body            FROM gold_fbi.crime_observation observation
-    body              JOIN county_link link ON link.product_id = observation.product_id AND link.ori = observation.subject_code AND observation.period_start >= link.effective_start AND observation.period_end <= link.effective_end
-    body           WHERE observation.subject_type = 'agency'::text AND observation.measure_form = 'absolute_total'::text AND (observation.counted_entity_basis = ANY (ARRAY['offense'::text, 'clearance'::text]))
-    body         ), summed AS (
-    body          SELECT contribution.product_id,
-    body             contribution.release_key,
-    body             contribution.measure_id,
-    body             contribution.geo_id,
-    body             contribution.geo_sk,
-    body             contribution.period,
-    body             contribution.period_start,
-    body             contribution.period_end,
-    body             sum(contribution.value) FILTER (WHERE contribution.value_status = 'reported'::text) AS value,
-    body             array_agg(DISTINCT contribution.ori ORDER BY contribution.ori) FILTER (WHERE contribution.value_status = 'reported'::text) AS contributing_oris,
-    body             count(DISTINCT contribution.ori) FILTER (WHERE contribution.value_status = 'reported'::text) AS reporting_agency_count,
-    body             bool_or(contribution.is_multi_county) FILTER (WHERE contribution.value_status = 'reported'::text) AS includes_multi_county_agency
-    body            FROM contribution
-    body           GROUP BY contribution.product_id, contribution.release_key, contribution.measure_id, contribution.geo_id, contribution.geo_sk, contribution.period, contribution.period_start, contribution.period_end
-    body          HAVING count(*) FILTER (WHERE contribution.value_status = 'reported'::text) > 0
-    body         )
-    body  SELECT summed.product_id,
-    body     summed.release_key,
+    body SELECT served.product_id,
+    body     served.release_key,
     body     release.refresh_date,
     body     release.max_data_month,
     body     release.ucr_program,
     body     measure.offense_code,
     body     measure.offense_label,
-    body     summed.measure_id,
+    body     served.measure_id,
     body     measure.measure_form,
     body     measure.counted_entity_basis,
     body     measure.unit,
-    body     summed.geo_id,
-    body     summed.geo_sk,
-    body     county.county_name,
-    body     county.state_fips,
-    body     county.county_fips,
-    body     summed.period,
-    body     summed.period_start,
-    body     summed.period_end,
-    body     summed.value,
-    body     summed.contributing_oris,
-    body     summed.reporting_agency_count,
-    body     mapped.mapped_agency_count,
-    body     summed.includes_multi_county_agency,
+    body     served.geo_id,
+    body     served.geo_sk,
+    body     served.county_name,
+    body     served.state_fips,
+    body     served.county_fips,
+    body     served.period,
+    body     served.period_start,
+    body     served.period_end,
+    body     served.value,
+    body     served.contributing_oris,
+    body     served.reporting_agency_count,
+    body     served.mapped_agency_count,
+    body     served.includes_multi_county_agency,
     body     true AS derived,
     body     'sum_of_agency_reported_totals'::text AS derivation_method,
     body     'derived county roll-up of agency-reported totals'::text AS result_label,
@@ -8850,13 +8806,33 @@ v gold_fbi.county_rollup
     body     release.counted_entity_note,
     body     release.methodology_url,
     body     release.documentation_url
-    body    FROM summed
-    body      JOIN silver_fbi.dim_offense_measure measure ON measure.product_id = summed.product_id AND measure.measure_id = summed.measure_id
-    body      JOIN silver_fbi.dim_ucr_dataset_release release ON release.product_id = summed.product_id AND release.release_key = summed.release_key
-    body      JOIN silver_ref.dim_geo_current county ON county.geo_id = summed.geo_id
-    body      JOIN LATERAL ( SELECT count(DISTINCT county_link.ori) AS mapped_agency_count
-    body            FROM county_link
-    body           WHERE county_link.product_id = summed.product_id AND county_link.geo_id = summed.geo_id AND summed.period_start >= county_link.effective_start AND summed.period_end <= county_link.effective_end) mapped ON true;
+    body    FROM gold_fbi.county_rollup_month served
+    body      JOIN silver_fbi.dim_offense_measure measure ON measure.product_id = served.product_id AND measure.measure_id = served.measure_id
+    body      JOIN silver_fbi.dim_ucr_dataset_release release ON release.product_id = served.product_id AND release.release_key = served.release_key
+    body   WHERE release.status = 'published'::text;
+
+r gold_fbi.county_rollup_month
+    column product_id text NOT NULL
+    column release_key text NOT NULL
+    column measure_id text NOT NULL
+    column geo_id text NOT NULL
+    column geo_sk bigint
+    column county_name text
+    column state_fips text
+    column county_fips text
+    column period text NOT NULL
+    column period_start date NOT NULL
+    column period_end date NOT NULL
+    column value numeric NOT NULL
+    column contributing_oris text[] NOT NULL
+    column reporting_agency_count bigint NOT NULL
+    column mapped_agency_count bigint NOT NULL
+    column includes_multi_county_agency boolean
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint county_rollup_month_pkey PRIMARY KEY (product_id, release_key, measure_id, geo_id, period)
+    index county_rollup_month_pkey CREATE UNIQUE INDEX county_rollup_month_pkey ON gold_fbi.county_rollup_month USING btree (product_id, release_key, measure_id, geo_id, period)
+    index fbi_county_rollup_geo_idx CREATE INDEX fbi_county_rollup_geo_idx ON gold_fbi.county_rollup_month USING btree (geo_id, product_id, measure_id, period_start DESC)
+    index fbi_county_rollup_state_idx CREATE INDEX fbi_county_rollup_state_idx ON gold_fbi.county_rollup_month USING btree (state_fips, product_id, measure_id, period_start DESC)
 
 v gold_fbi.crime_observation
     column observation_sk bigint

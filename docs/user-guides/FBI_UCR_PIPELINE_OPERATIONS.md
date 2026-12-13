@@ -63,7 +63,14 @@ arson, and the rape definition changed in 2013.
   one county counts in full in each, so county values are **not additive to
   state totals**; a county period with no reporting agency publishes no row
   rather than a zero; and no rate is derived — the state program rate stays
-  the only published rate.
+  the only published rate. Its rows are stored in
+  `gold_fbi.county_rollup_month`, recomputed per product by
+  `gold_fbi.refresh_county_rollup` inside `refresh_county_agency_rate`, in
+  the transaction that publishes the product. After a deploy that adds the
+  table, fill it once with
+  `SELECT gold_fbi.refresh_county_agency_rate(product_id) FROM (SELECT DISTINCT product_id FROM silver_fbi.dim_ucr_dataset_release WHERE status = 'published') AS p;`
+  (DQ-FBI-014 fails a published product with county-linked reports and no
+  stored roll-up rows).
 - A month the provider did not publish for a subject is `not_reported` with a
   null value. It is never zero, and a published zero stays a published zero.
 - Offenses and clearances are different counted entities, and absolute totals

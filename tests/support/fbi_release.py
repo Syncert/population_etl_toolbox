@@ -135,6 +135,7 @@ CLEANUP_STATEMENTS: tuple[str, ...] = (
     "DELETE FROM control.fbi_return_a_year",
     # The publication-time tables, recomputed per product on publish.
     "DELETE FROM gold_fbi.county_agency_rate_month",
+    "DELETE FROM gold_fbi.county_rollup_month",
     "DELETE FROM gold_fbi.release_fact_count",
     "DELETE FROM silver_fbi.return_a_county_crosswalk",
     "DELETE FROM silver_fbi.return_a_source_row",

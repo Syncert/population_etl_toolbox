@@ -768,6 +768,9 @@ def fbi_county_agency_rate_is_current(
 ) -> list[RuleOutcome]:
     """DQ-FBI-014 — the served county rate and fact counts postdate publication.
 
+    Also fails a published product with county-linked agency reports whose
+    stored county roll-up was never computed.
+
     ``gold_fbi.county_agency_rate_month`` is recomputed per product in the
     transaction that publishes it, so its rows are never older than the
     product's newest publication. A product with county-linked agencies
@@ -839,6 +842,38 @@ def fbi_county_agency_rate_is_current(
         """,
         order_by="1",
     )
+    # The stored county roll-up is refreshed by the same function. Its rows
+    # are compared and only changed ones rewritten, so their stamps say when
+    # each row last changed, not when the product was published: the check
+    # is that a published product with county-linked reports has rows at all
+    # (a deployment that skipped the first fill).
+    rolled, rolled_total = _offenders(
+        cursor,
+        """
+        SELECT published.product_id || ' never rolled up'
+          FROM (SELECT DISTINCT product_id
+                  FROM silver_fbi.dim_ucr_dataset_release
+                 WHERE status = 'published') AS published
+         WHERE NOT EXISTS (
+                   SELECT 1 FROM gold_fbi.county_rollup_month AS served
+                    WHERE served.product_id = published.product_id)
+           AND EXISTS (
+                   SELECT 1
+                     FROM silver_fbi.agency_geography_relationship AS link
+                    WHERE link.product_id = published.product_id
+                      AND link.relationship_type = 'county'
+                      AND link.resolution_status = 'resolved')
+           AND EXISTS (
+                   SELECT 1
+                     FROM gold_fbi.crime_observation AS observation
+                    WHERE observation.product_id = published.product_id
+                      AND observation.subject_type = 'agency'
+                      AND observation.measure_form = 'absolute_total'
+                      AND observation.counted_entity_basis
+                          IN ('offense', 'clearance'))
+        """,
+        order_by="1",
+    )
     return [
         RuleOutcome(
             object_name,
@@ -853,6 +888,13 @@ def fbi_county_agency_rate_is_current(
             observed_count=counted_total,
             expected_count=0,
             evidence=counted[:EVIDENCE_LIMIT],
+        ),
+        RuleOutcome(
+            "gold_fbi.county_rollup_month",
+            "fail" if rolled else "pass",
+            observed_count=rolled_total,
+            expected_count=0,
+            evidence=rolled[:EVIDENCE_LIMIT],
         ),
     ]
 

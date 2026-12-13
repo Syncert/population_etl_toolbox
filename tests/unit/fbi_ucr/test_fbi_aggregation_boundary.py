@@ -91,7 +91,15 @@ def test_no_provider_faithful_view_aggregates_observation_values() -> None:
 
 def test_the_derived_rollup_sums_only_the_observation_value() -> None:
     """Covers: ETL-053 — the roll-up sums counts, never a rate or denominator."""
-    body = _gold_view_bodies()["county_rollup"]
+    # The view reads stored rows; the sum is in the function computing them.
+    sql = GOLD_DDL.read_text(encoding="utf-8")
+    match = re.search(
+        r"FUNCTION gold_fbi\.county_rollup_rows\(.*?\$rollup\$(?P<body>.*?)\$rollup\$",
+        sql,
+        re.DOTALL,
+    )
+    assert match is not None, "gold_fbi.county_rollup_rows is not defined"
+    body = match.group("body")
     aggregate = re.compile(r"\b(?:SUM|AVG|MIN|MAX)\s*\(\s*([\w.]+)", re.IGNORECASE)
 
     assert {match.upper() for match in aggregate.findall(body)} == {

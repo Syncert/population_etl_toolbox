@@ -8,7 +8,11 @@ from uuid import UUID
 
 
 def refresh_county_agency_rate(cursor: Any, product_id: str) -> int:
-    """Recompute one product's served county rate rows; returns their count."""
+    """Recompute one product's served county rate rows; returns their count.
+
+    The same database function refreshes the product's fact counts and its
+    stored county roll-up rows, so every publish path refreshes all three.
+    """
     cursor.execute("SELECT gold_fbi.refresh_county_agency_rate(%s)", (product_id,))
     return int(cursor.fetchone()[0])
 

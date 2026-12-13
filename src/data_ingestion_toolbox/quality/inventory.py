@@ -1897,12 +1897,25 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         empty_behavior="empty when no agency resolves to the filtered area",
     ),
     _obj(
+        "gold_fbi.county_rollup_month",
+        "gold",
+        "FBI_UCR",
+        grain="product_id, release_key, measure_id, county geo_id, period",
+        lineage="gold_fbi.crime_observation, silver_fbi.agency_geography_relationship",
+        scope_method="every county period of one product, recomputed by "
+        "gold_fbi.refresh_county_rollup (called by "
+        "gold_fbi.refresh_county_agency_rate) in the transaction that "
+        "publishes that product",
+        cadence="per publication",
+        empty_behavior="empty only before the first published release",
+    ),
+    _obj(
         "gold_fbi.county_rollup",
         "gold",
         "FBI_UCR",
         grain="product_id, release_key, measure_id, county geo_id, period "
         "(declared-derived aggregate; ETL-053)",
-        lineage="gold_fbi.crime_observation, silver_fbi.agency_geography_relationship",
+        lineage="gold_fbi.county_rollup_month",
         scope_method="derived sum of reported agency absolute totals through "
         "resolved effective-dated county relationships; a multi-county "
         "agency counts in full in each of its counties",
@@ -7667,11 +7680,12 @@ ALL_RULES: tuple[QualityRule, ...] = (
         ),
         automation="unimplemented",
         automation_note=(
-            "Unimplemented as a measured rule: both relations are "
-            "non-materialized views, so every read recomputes the "
-            "derivation from `gold_fbi.crime_observation` and the resolved "
-            "county relationships, and no drift between the sum and its "
-            "inputs can persist between reads. The derivation semantics -- "
+            "Unimplemented as a measured rule: both views read "
+            "`gold_fbi.county_rollup_month`, recomputed from "
+            "`gold_fbi.crime_observation` and the resolved county "
+            "relationships in the transaction that publishes each product, "
+            "and DQ-FBI-014 fails a published product whose rows were never "
+            "computed. The derivation semantics -- "
             "reported-only summation, the no-zero rule, the multi-county "
             "whole-count rule, and the derived labeling -- are pinned by "
             "the ETL-053 static contract tests in "
@@ -7727,8 +7741,14 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "The served county crime rate rows of every product were computed in "
         "or after that product's newest publication, and a product with "
         "county-linked agencies and a published release has served rows; "
-        "likewise every published product's fact counts.",
-        ("gold_fbi.county_agency_rate_month", "gold_fbi.release_fact_count"),
+        "likewise every published product's fact counts, and a product with "
+        "county-linked agencies and a published release has stored county "
+        "roll-up rows.",
+        (
+            "gold_fbi.county_agency_rate_month",
+            "gold_fbi.release_fact_count",
+            "gold_fbi.county_rollup_month",
+        ),
     ),
     _rule(
         "DQ-FBI-011",
