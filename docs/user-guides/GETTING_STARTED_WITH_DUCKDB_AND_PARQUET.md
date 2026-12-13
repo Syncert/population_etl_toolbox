@@ -346,19 +346,22 @@ ORDER BY year;
 
 ### 5.4 Shares and per-capita figures you derive
 
-A share divides two figures from the same source, release and year. BEA
-transfer receipts over personal income, county by county (the same pairing
-the site shows as a share; `unit` must match on both sides):
+A share divides two figures from the same source and year. BEA transfer
+receipts over personal income, county by county (the same pairing the site
+shows as a share; `unit` must match on both sides). The two BEA tables come
+from different releases, so both release keys are shown, and the share ends
+at the last year of the older table (2022 in the first full export):
 
 ```sql
 SELECT num.geo_id, num.year,
        num.value AS transfer_receipts,
        den.value AS personal_income,
        num.value / nullif(den.value, 0) AS share,           -- yours: derived, say so
-       num.release_key AS release
+       num.release_key AS transfer_receipts_release,
+       den.release_key AS personal_income_release
 FROM bea.observations AS num
 JOIN bea.observations AS den
-  ON den.geo_id = num.geo_id AND den.year = num.year AND den.release_key = num.release_key
+  ON den.geo_id = num.geo_id AND den.year = num.year
 WHERE num.metric_key = 'CAINC35:1000'
   AND den.metric_key = 'CAINC1:1'
   AND num.unit = den.unit
