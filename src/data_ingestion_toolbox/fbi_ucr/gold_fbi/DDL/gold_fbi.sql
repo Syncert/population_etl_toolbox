@@ -175,6 +175,21 @@ CREATE INDEX IF NOT EXISTS fbi_county_rollup_state_idx
     );
 
 -- The roll-up rows of one product, computed from its published agency months.
+--
+-- Staged through indexed, analysed temp tables rather than one SQL statement.
+-- The single-statement form looked up each contribution's sibling counties
+-- and each county-month's mapped agencies with a per-row scan of the
+-- materialised link set (225,702 links for return_a_property_crime, planned
+-- as 1,129): about 1.5 trillion row checks, and the first fill ran over 7 h
+-- on one product without finishing (2026-12-13). Each figure is now one
+-- grouped pass:
+-- * An observation's sibling counties are exactly the links its own join
+--   matched (same product, ORI, and covering window), so the multi-county
+--   flag is the count of distinct counties per ORI and period over the
+--   contributions, computed once per ORI-period.
+-- * The mapped agencies of a county period are the links covering that
+--   period, counted by one grouped join over the distinct county periods.
+-- The output is the same row for row.
 CREATE OR REPLACE FUNCTION gold_fbi.county_rollup_rows(p_product_id TEXT)
 RETURNS TABLE (
     product_id TEXT, release_key TEXT, measure_id TEXT, geo_id TEXT,
@@ -183,82 +198,113 @@ RETURNS TABLE (
     contributing_oris TEXT[], reporting_agency_count BIGINT,
     mapped_agency_count BIGINT, includes_multi_county_agency BOOLEAN
 )
-LANGUAGE sql STABLE AS $rollup$
-    WITH county_link AS (
-        SELECT relationship.product_id, relationship.ori, relationship.geo_id,
-               relationship.geo_sk, relationship.effective_start,
-               relationship.effective_end
-        FROM silver_fbi.agency_geography_relationship AS relationship
-        WHERE relationship.product_id = p_product_id
-          AND relationship.relationship_type = 'county'
-          AND relationship.resolution_status = 'resolved'
-    ), contribution AS (
-        SELECT DISTINCT observation.product_id, observation.release_key,
-               observation.measure_id, link.geo_id, link.geo_sk,
-               observation.period, observation.period_start,
-               observation.period_end, observation.subject_code AS ori,
-               observation.value, observation.value_status,
-               (SELECT COUNT(DISTINCT sibling.geo_id) > 1
-                FROM county_link AS sibling
-                WHERE sibling.product_id = observation.product_id
-                  AND sibling.ori = observation.subject_code
-                  AND observation.period_start >= sibling.effective_start
-                  AND observation.period_end <= sibling.effective_end
-               ) AS is_multi_county
-        FROM gold_fbi.crime_observation AS observation
-        JOIN county_link AS link
-          ON link.product_id = observation.product_id
-         AND link.ori = observation.subject_code
-         -- The relationship is effective-dated, so a contribution follows the
-         -- observation's period rather than the release it was confirmed in.
-         AND observation.period_start >= link.effective_start
-         AND observation.period_end <= link.effective_end
-        WHERE observation.product_id = p_product_id
-          AND observation.subject_type = 'agency'
-          AND observation.measure_form = 'absolute_total'
-          AND observation.counted_entity_basis IN ('offense', 'clearance')
-    ), summed AS (
-        SELECT contribution.product_id, contribution.release_key,
-               contribution.measure_id, contribution.geo_id, contribution.geo_sk,
-               contribution.period, contribution.period_start,
-               contribution.period_end,
-               SUM(contribution.value)
-                   FILTER (WHERE contribution.value_status = 'reported') AS value,
-               ARRAY_AGG(DISTINCT contribution.ori ORDER BY contribution.ori)
-                   FILTER (WHERE contribution.value_status = 'reported')
-                   AS contributing_oris,
-               COUNT(DISTINCT contribution.ori)
-                   FILTER (WHERE contribution.value_status = 'reported')
-                   AS reporting_agency_count,
-               BOOL_OR(contribution.is_multi_county)
-                   FILTER (WHERE contribution.value_status = 'reported')
-                   AS includes_multi_county_agency
-        FROM contribution
-        GROUP BY contribution.product_id, contribution.release_key,
-                 contribution.measure_id, contribution.geo_id, contribution.geo_sk,
-                 contribution.period, contribution.period_start,
-                 contribution.period_end
-        -- A county period where no mapped agency reported publishes no row:
-        -- an empty sum is never presented as a zero observation.
-        HAVING COUNT(*) FILTER (WHERE contribution.value_status = 'reported') > 0
-    )
-    SELECT summed.product_id, summed.release_key, summed.measure_id,
+LANGUAGE plpgsql VOLATILE AS $rollup$
+BEGIN
+    DROP TABLE IF EXISTS pg_temp.county_rollup_link;
+    CREATE TEMP TABLE county_rollup_link ON COMMIT DROP AS
+    SELECT relationship.ori, relationship.geo_id, relationship.geo_sk,
+           relationship.effective_start, relationship.effective_end
+    FROM silver_fbi.agency_geography_relationship AS relationship
+    WHERE relationship.product_id = p_product_id
+      AND relationship.relationship_type = 'county'
+      AND relationship.resolution_status = 'resolved';
+    CREATE INDEX ON pg_temp.county_rollup_link (ori, effective_start);
+    CREATE INDEX ON pg_temp.county_rollup_link (geo_id, effective_start);
+    ANALYZE pg_temp.county_rollup_link;
+
+    DROP TABLE IF EXISTS pg_temp.county_rollup_contribution;
+    CREATE TEMP TABLE county_rollup_contribution ON COMMIT DROP AS
+    SELECT DISTINCT observation.release_key, observation.measure_id,
+           link.geo_id, link.geo_sk, observation.period,
+           observation.period_start, observation.period_end,
+           observation.subject_code AS ori, observation.value,
+           observation.value_status
+    FROM gold_fbi.crime_observation AS observation
+    JOIN pg_temp.county_rollup_link AS link
+      ON link.ori = observation.subject_code
+     -- The relationship is effective-dated, so a contribution follows the
+     -- observation's period rather than the release it was confirmed in.
+     AND observation.period_start >= link.effective_start
+     AND observation.period_end <= link.effective_end
+    WHERE observation.product_id = p_product_id
+      AND observation.subject_type = 'agency'
+      AND observation.measure_form = 'absolute_total'
+      AND observation.counted_entity_basis IN ('offense', 'clearance');
+    ANALYZE pg_temp.county_rollup_contribution;
+
+    -- One flag per ORI and period: the distinct counties its covering links
+    -- resolve to, which are the counties its contributions were joined to.
+    DROP TABLE IF EXISTS pg_temp.county_rollup_multi;
+    CREATE TEMP TABLE county_rollup_multi ON COMMIT DROP AS
+    SELECT sibling.ori, sibling.period_start, sibling.period_end,
+           COUNT(DISTINCT sibling.geo_id) > 1 AS is_multi_county
+    FROM pg_temp.county_rollup_contribution AS sibling
+    GROUP BY sibling.ori, sibling.period_start, sibling.period_end;
+    CREATE INDEX ON pg_temp.county_rollup_multi (ori, period_start, period_end);
+    ANALYZE pg_temp.county_rollup_multi;
+
+    DROP TABLE IF EXISTS pg_temp.county_rollup_summed;
+    CREATE TEMP TABLE county_rollup_summed ON COMMIT DROP AS
+    SELECT contribution.release_key, contribution.measure_id,
+           contribution.geo_id, contribution.geo_sk, contribution.period,
+           contribution.period_start, contribution.period_end,
+           SUM(contribution.value)
+               FILTER (WHERE contribution.value_status = 'reported') AS value,
+           ARRAY_AGG(DISTINCT contribution.ori ORDER BY contribution.ori)
+               FILTER (WHERE contribution.value_status = 'reported')
+               AS contributing_oris,
+           COUNT(DISTINCT contribution.ori)
+               FILTER (WHERE contribution.value_status = 'reported')
+               AS reporting_agency_count,
+           BOOL_OR(multi.is_multi_county)
+               FILTER (WHERE contribution.value_status = 'reported')
+               AS includes_multi_county_agency
+    FROM pg_temp.county_rollup_contribution AS contribution
+    JOIN pg_temp.county_rollup_multi AS multi
+      ON multi.ori = contribution.ori
+     AND multi.period_start = contribution.period_start
+     AND multi.period_end = contribution.period_end
+    GROUP BY contribution.release_key, contribution.measure_id,
+             contribution.geo_id, contribution.geo_sk, contribution.period,
+             contribution.period_start, contribution.period_end
+    -- A county period where no mapped agency reported publishes no row:
+    -- an empty sum is never presented as a zero observation.
+    HAVING COUNT(*) FILTER (WHERE contribution.value_status = 'reported') > 0;
+    ANALYZE pg_temp.county_rollup_summed;
+
+    -- Mapped agencies per distinct county period, in one grouped join.
+    DROP TABLE IF EXISTS pg_temp.county_rollup_mapped;
+    CREATE TEMP TABLE county_rollup_mapped ON COMMIT DROP AS
+    SELECT summed.geo_id, summed.period_start, summed.period_end,
+           COUNT(DISTINCT county_link.ori) AS mapped_agency_count
+    FROM (
+        SELECT DISTINCT served_period.geo_id, served_period.period_start,
+               served_period.period_end
+        FROM pg_temp.county_rollup_summed AS served_period
+    ) AS summed
+    JOIN pg_temp.county_rollup_link AS county_link
+      ON county_link.geo_id = summed.geo_id
+     AND summed.period_start >= county_link.effective_start
+     AND summed.period_end <= county_link.effective_end
+    GROUP BY summed.geo_id, summed.period_start, summed.period_end;
+    CREATE INDEX ON pg_temp.county_rollup_mapped (geo_id, period_start, period_end);
+    ANALYZE pg_temp.county_rollup_mapped;
+
+    RETURN QUERY
+    SELECT p_product_id, summed.release_key, summed.measure_id,
            summed.geo_id, summed.geo_sk, county.county_name, county.state_fips,
            county.county_fips, summed.period, summed.period_start,
            summed.period_end, summed.value, summed.contributing_oris,
            summed.reporting_agency_count, mapped.mapped_agency_count,
            summed.includes_multi_county_agency
-    FROM summed
+    FROM pg_temp.county_rollup_summed AS summed
     JOIN silver_ref.dim_geo_current AS county
       ON county.geo_id = summed.geo_id
-    JOIN LATERAL (
-        SELECT COUNT(DISTINCT county_link.ori) AS mapped_agency_count
-        FROM county_link
-        WHERE county_link.product_id = summed.product_id
-          AND county_link.geo_id = summed.geo_id
-          AND summed.period_start >= county_link.effective_start
-          AND summed.period_end <= county_link.effective_end
-    ) AS mapped ON TRUE
+    JOIN pg_temp.county_rollup_mapped AS mapped
+      ON mapped.geo_id = summed.geo_id
+     AND mapped.period_start = summed.period_start
+     AND mapped.period_end = summed.period_end;
+END
 $rollup$;
 
 -- Replace one product's stored roll-up rows; returns how many it now has.
@@ -686,6 +732,35 @@ BEGIN
     RETURN refreshed;
 END
 $refresh$;
+
+-- The one-time fill after a deploy, one product per transaction: progress is
+-- visible as each product commits, and a cancel loses only the product in
+-- flight. Run it with `CALL gold_fbi.fill_county_rollups();` outside an
+-- explicit transaction block (a COMMIT inside a procedure needs that).
+CREATE OR REPLACE PROCEDURE gold_fbi.fill_county_rollups()
+LANGUAGE plpgsql AS $fill$
+DECLARE
+    product RECORD;
+    started TIMESTAMPTZ;
+    filled BIGINT;
+BEGIN
+    FOR product IN
+        SELECT DISTINCT published.product_id
+          FROM silver_fbi.dim_ucr_dataset_release AS published
+         WHERE published.status = 'published'
+         ORDER BY published.product_id
+    LOOP
+        started := clock_timestamp();
+        filled := gold_fbi.refresh_county_agency_rate(product.product_id);
+        COMMIT;
+        RAISE NOTICE '% committed: % rate rows, % roll-up rows, %',
+            product.product_id, filled,
+            (SELECT COUNT(*) FROM gold_fbi.county_rollup_month AS served
+              WHERE served.product_id = product.product_id),
+            clock_timestamp() - started;
+    END LOOP;
+END
+$fill$;
 
 CREATE OR REPLACE VIEW gold_fbi.county_agency_rate AS
 SELECT served.product_id, served.release_key, release.refresh_date,

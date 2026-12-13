@@ -67,8 +67,10 @@ arson, and the rape definition changed in 2013.
   `gold_fbi.county_rollup_month`, recomputed per product by
   `gold_fbi.refresh_county_rollup` inside `refresh_county_agency_rate`, in
   the transaction that publishes the product. After a deploy that adds the
-  table, fill it once with
-  `SELECT gold_fbi.refresh_county_agency_rate(product_id) FROM (SELECT DISTINCT product_id FROM silver_fbi.dim_ucr_dataset_release WHERE status = 'published') AS p;`
+  table, fill it once with `CALL gold_fbi.fill_county_rollups();` in psql
+  outside a transaction block. It refreshes and commits one published
+  product at a time and prints a NOTICE per product, so progress is visible
+  and a cancel loses only the product in flight
   (DQ-FBI-014 fails a published product with county-linked reports and no
   stored roll-up rows).
 - A month the provider did not publish for a subject is `not_reported` with a
