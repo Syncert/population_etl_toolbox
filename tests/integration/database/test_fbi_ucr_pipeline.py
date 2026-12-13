@@ -1010,6 +1010,182 @@ def _refresh_county_rates(cursor) -> None:
     )
 
 
+# The single-statement roll-up as PR 418 shipped it, kept as the reference
+# the staged function must reproduce. Its per-row scans of the link set made
+# the first warehouse fill run over 7 h on one product (2026-12-13), so it is
+# only ever run here, on the fixture.
+_REFERENCE_ROLLUP_SQL = """
+    WITH county_link AS (
+        SELECT relationship.product_id, relationship.ori, relationship.geo_id,
+               relationship.geo_sk, relationship.effective_start,
+               relationship.effective_end
+        FROM silver_fbi.agency_geography_relationship AS relationship
+        WHERE relationship.product_id = %(product)s
+          AND relationship.relationship_type = 'county'
+          AND relationship.resolution_status = 'resolved'
+    ), contribution AS (
+        SELECT DISTINCT observation.product_id, observation.release_key,
+               observation.measure_id, link.geo_id, link.geo_sk,
+               observation.period, observation.period_start,
+               observation.period_end, observation.subject_code AS ori,
+               observation.value, observation.value_status,
+               (SELECT COUNT(DISTINCT sibling.geo_id) > 1
+                FROM county_link AS sibling
+                WHERE sibling.product_id = observation.product_id
+                  AND sibling.ori = observation.subject_code
+                  AND observation.period_start >= sibling.effective_start
+                  AND observation.period_end <= sibling.effective_end
+               ) AS is_multi_county
+        FROM gold_fbi.crime_observation AS observation
+        JOIN county_link AS link
+          ON link.product_id = observation.product_id
+         AND link.ori = observation.subject_code
+         AND observation.period_start >= link.effective_start
+         AND observation.period_end <= link.effective_end
+        WHERE observation.product_id = %(product)s
+          AND observation.subject_type = 'agency'
+          AND observation.measure_form = 'absolute_total'
+          AND observation.counted_entity_basis IN ('offense', 'clearance')
+    ), summed AS (
+        SELECT contribution.product_id, contribution.release_key,
+               contribution.measure_id, contribution.geo_id, contribution.geo_sk,
+               contribution.period, contribution.period_start,
+               contribution.period_end,
+               SUM(contribution.value)
+                   FILTER (WHERE contribution.value_status = 'reported') AS value,
+               ARRAY_AGG(DISTINCT contribution.ori ORDER BY contribution.ori)
+                   FILTER (WHERE contribution.value_status = 'reported')
+                   AS contributing_oris,
+               COUNT(DISTINCT contribution.ori)
+                   FILTER (WHERE contribution.value_status = 'reported')
+                   AS reporting_agency_count,
+               BOOL_OR(contribution.is_multi_county)
+                   FILTER (WHERE contribution.value_status = 'reported')
+                   AS includes_multi_county_agency
+        FROM contribution
+        GROUP BY contribution.product_id, contribution.release_key,
+                 contribution.measure_id, contribution.geo_id, contribution.geo_sk,
+                 contribution.period, contribution.period_start,
+                 contribution.period_end
+        HAVING COUNT(*) FILTER (WHERE contribution.value_status = 'reported') > 0
+    )
+    SELECT summed.product_id, summed.release_key, summed.measure_id,
+           summed.geo_id, summed.geo_sk, county.county_name, county.state_fips,
+           county.county_fips, summed.period, summed.period_start,
+           summed.period_end, summed.value, summed.contributing_oris,
+           summed.reporting_agency_count, mapped.mapped_agency_count,
+           summed.includes_multi_county_agency
+    FROM summed
+    JOIN silver_ref.dim_geo_current AS county
+      ON county.geo_id = summed.geo_id
+    JOIN LATERAL (
+        SELECT COUNT(DISTINCT county_link.ori) AS mapped_agency_count
+        FROM county_link
+        WHERE county_link.product_id = summed.product_id
+          AND county_link.geo_id = summed.geo_id
+          AND summed.period_start >= county_link.effective_start
+          AND summed.period_end <= county_link.effective_end
+    ) AS mapped ON TRUE
+"""
+
+
+def _rollup_rows_match_reference(cursor) -> list[tuple]:
+    cursor.execute(
+        "SELECT DISTINCT product_id FROM silver_fbi.dim_ucr_dataset_release "
+        "ORDER BY product_id"
+    )
+    every_row: list[tuple] = []
+    for (product_id,) in cursor.fetchall():
+        cursor.execute(
+            f"SELECT * FROM ({_REFERENCE_ROLLUP_SQL}) AS reference ORDER BY 2, 3, 4, 9",
+            {"product": product_id},
+        )
+        expected = cursor.fetchall()
+        cursor.execute(
+            "SELECT * FROM gold_fbi.county_rollup_rows(%s) ORDER BY 2, 3, 4, 9",
+            (product_id,),
+        )
+        assert cursor.fetchall() == expected, product_id
+        every_row.extend(expected)
+    return every_row
+
+
+def test_staged_county_rollup_reproduces_the_single_statement_rollup(
+    fbi_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-053 — the staged roll-up returns the same rows, row for row.
+
+    Edgerton (WI0540300) serves Dane and Rock, so it is multi-county; ending
+    its Rock link before 2023 makes the flag differ by period, which the
+    staged per-ORI-period flag and grouped mapped count must both follow.
+    """
+    captured = _persist_fixture_release(fbi_warehouse)
+    _run_pipeline(fbi_warehouse, captured)
+    reader = fbi_warehouse()
+    try:
+        with reader.cursor() as cursor:
+            rows = _rollup_rows_match_reference(cursor)
+            assert rows
+            assert any(row[15] for row in rows)
+            cursor.execute(
+                """
+                UPDATE silver_fbi.agency_geography_relationship
+                SET effective_end = '2022-12-31'
+                WHERE ori = 'WI0540300' AND relationship_type = 'county'
+                  AND geo_id <> 'state:55|county:025'
+                """
+            )
+            assert cursor.rowcount > 0
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_crime_observation
+                SET value = NULL, value_status = 'not_reported'
+                WHERE subject_code = 'WI0130000' AND period = '01-2023'
+                  AND measure_id = 'V:offense:absolute_total'
+                """
+            )
+            rows = _rollup_rows_match_reference(cursor)
+            assert rows
+            # Called twice in one transaction, as a multi-product refresh does.
+            _refresh_county_rates(cursor)
+            _refresh_county_rates(cursor)
+    finally:
+        reader.rollback()
+        reader.close()
+
+
+def test_fill_procedure_commits_each_published_product(
+    fbi_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-053 — the post-deploy fill commits one product at a time."""
+    captured = _persist_fixture_release(fbi_warehouse)
+    _run_pipeline(fbi_warehouse, captured)
+    filler = fbi_warehouse()
+    try:
+        with filler.cursor() as cursor:
+            cursor.execute("DELETE FROM gold_fbi.county_rollup_month")
+        filler.commit()
+        # A COMMIT inside a procedure needs a call outside a transaction block.
+        filler.autocommit = True
+        with filler.cursor() as cursor:
+            cursor.execute("CALL gold_fbi.fill_county_rollups()")
+            cursor.execute(
+                """
+                SELECT published.product_id, COUNT(served.product_id)
+                FROM (SELECT DISTINCT product_id
+                        FROM silver_fbi.dim_ucr_dataset_release
+                       WHERE status = 'published') AS published
+                LEFT JOIN gold_fbi.county_rollup_month AS served
+                  ON served.product_id = published.product_id
+                GROUP BY published.product_id
+                """
+            )
+            counts = cursor.fetchall()
+        assert counts and all(count > 0 for _, count in counts)
+    finally:
+        filler.close()
+
+
 def test_county_agency_rate_divides_the_same_agencies_and_refuses_thin_coverage(
     fbi_warehouse: Callable[[], connection],
 ) -> None:
