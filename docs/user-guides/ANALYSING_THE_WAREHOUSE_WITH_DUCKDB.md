@@ -5,6 +5,7 @@ Python or any Parquet reader, with the warehouse stack switched off.
 
 | You want | Read |
 | --- | --- |
+| Installing on Windows, a persistent analysis database, Python packages, analysis patterns | [`GETTING_STARTED_WITH_DUCKDB_AND_PARQUET.md`](GETTING_STARTED_WITH_DUCKDB_AND_PARQUET.md) |
 | What datasets exist, their columns and types | [`docs/warehouse/analytics-datasets.md`](../warehouse/analytics-datasets.md) (generated, always matches the export registry) |
 | Where each source comes from, its years and geographic levels | [`docs/warehouse/data-sources.md`](../warehouse/data-sources.md) |
 | What a measure means | `meta.metric_definitions` in the catalog (below) |

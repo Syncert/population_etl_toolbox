@@ -9,6 +9,7 @@ Covers: ETL-141
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from pathlib import Path
@@ -34,12 +35,21 @@ GUIDE = (
     Path(__file__).resolve().parents[3]
     / "docs/user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md"
 )
+GETTING_STARTED = GUIDE.with_name("GETTING_STARTED_WITH_DUCKDB_AND_PARQUET.md")
 GOLD = read_gold_columns()
 
 
+def _blocks(language: str) -> list[str]:
+    """The fenced blocks of one language in the analyst guide and its setup companion."""
+    found: list[str] = []
+    for path in (GUIDE, GETTING_STARTED):
+        text = path.read_text(encoding="utf-8")
+        found += re.findall(rf"```{language}\n(.*?)```", text, flags=re.DOTALL)
+    return found
+
+
 def _queries() -> list[str]:
-    text = GUIDE.read_text(encoding="utf-8")
-    return re.findall(r"```sql\n(.*?)```", text, flags=re.DOTALL)
+    return _blocks("sql")
 
 
 def _empty_catalog() -> duckdb.DuckDBPyConnection:
@@ -76,7 +86,7 @@ def test_the_reference_names_every_dataset_and_leaves_out_excluded_columns():
 
 
 def test_every_example_query_in_the_guide_runs_against_the_real_columns():
-    """Covers: ETL-141 — every example query in the guide runs against the real columns."""
+    """Covers: ETL-141 — every example query in the guides runs against the real columns and every Python example parses."""
     queries = _queries()
     assert len(queries) >= 6
     connection = _empty_catalog()
@@ -85,6 +95,10 @@ def test_every_example_query_in_the_guide_runs_against_the_real_columns():
             connection.execute(query).fetchall()
     finally:
         connection.close()
+    python_blocks = _blocks("python")
+    assert len(python_blocks) >= 6
+    for block in python_blocks:
+        ast.parse(block)
 
 
 def test_the_metric_codes_the_guide_uses_have_definitions():
