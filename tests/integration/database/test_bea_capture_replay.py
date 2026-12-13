@@ -396,3 +396,146 @@ def test_a_count_left_behind_by_an_earlier_backfill_is_corrected_from_the_file(
 
     bea.run_to_gold(factory, "CAINC4")
     assert _rows(factory, scope, (str(first),)) == [(true_scope, corrected_at)]
+
+
+def _revised_cainc1() -> bea.FixtureClient:
+    def revise(content: bytes) -> bytes:
+        content = content.replace(
+            b"Last updated: February 5, 2026", b"Last updated: November 19, 2026"
+        )
+        return content.replace(b",55474", b",55500")
+
+    return bea.FixtureClient(
+        {"CAINC1": httpx.Response(200, content=_rezip("CAINC1", revise))}
+    )
+
+
+def _crash_mid_replay(
+    factory: Callable[[], connection],
+    client: bea.FixtureClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Capture CAINC1, then stop the process part-way through its replay.
+
+    The capture commits before the replay starts; the replay's one
+    transaction rolls back. That is what a stack restart mid-load leaves
+    behind (CAINC5N on OFFICE_LAB, 2026-12-03): a run whose capture stays
+    ``captured`` with nothing replayed under it.
+    """
+    from data_ingestion_toolbox.bea.capture import capture_table
+    from data_ingestion_toolbox.bea.config import BeaConfig
+    from data_ingestion_toolbox.bea.silver_bea import load
+
+    run_id, _capture = capture_table(
+        factory,
+        registry.get_table("CAINC1"),
+        config=BeaConfig(min_spacing_seconds=0, max_attempts=1),
+        client=client,
+    )
+
+    def stopped(*_args, **_kwargs):
+        raise KeyboardInterrupt("stack stopped mid-replay")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(load, "parse_table", stopped)
+        with pytest.raises(KeyboardInterrupt):
+            load.replay_run(factory, run_id=run_id)
+    return run_id
+
+
+_CAPTURE_STATE = """
+    SELECT status, superseded_by_run_id::TEXT FROM control.bea_table_capture
+    WHERE run_id = %s
+"""
+
+
+def test_a_capture_a_crash_left_unreplayed_is_superseded_by_the_next_run(
+    bea_warehouse, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Covers: ETL-058 — a stopped replay leaves `captured`; the next published run supersedes it.
+
+    OFFICE_LAB, 2026-12-03: the stack restarted while CAINC5N was replaying.
+    Its capture stayed ``captured`` and DQ-BEA-002 failed every day after,
+    although later runs loaded the table.
+    """
+    from data_ingestion_toolbox.bea.silver_bea.load import publish_run, replay_run
+
+    factory = bea_warehouse
+    first, _f, _p = bea.run_to_gold(factory, "CAINC1")
+    orphan = _crash_mid_replay(factory, _revised_cainc1(), monkeypatch)
+    assert _rows(factory, _CAPTURE_STATE, (str(orphan),)) == [("captured", None)]
+    assert _rows(
+        factory,
+        "SELECT COUNT(*) FROM silver_bea.observation_revision WHERE run_id = %s",
+        (str(orphan),),
+    ) == [(0,)]
+    # Until a later run loads the table, the table owes a load.
+    assert _outcome(factory) == ("fail", 1)
+
+    # A refused file serves nothing, so it supersedes nothing.
+    no_release = _rezip(
+        "CAINC1", lambda content: content.replace(b"Last updated:", b"Updated:")
+    )
+    refused, _f, _p = bea.run_to_gold(
+        factory,
+        "CAINC1",
+        client=bea.FixtureClient({"CAINC1": httpx.Response(200, content=no_release)}),
+    )
+    assert _rows(factory, _CAPTURE_STATE, (str(refused),)) == [("quarantined", None)]
+    assert _rows(factory, _CAPTURE_STATE, (str(orphan),)) == [("captured", None)]
+    assert _outcome(factory) == ("fail", 1)
+
+    # The next good read of the table publishes and closes the orphan.
+    third, facts, published = bea.run_to_gold(
+        factory, "CAINC1", client=_revised_cainc1()
+    )
+    assert facts > 0 and published == 1
+    assert _rows(factory, _CAPTURE_STATE, (str(orphan),)) == [
+        ("superseded", str(third))
+    ]
+    assert _rows(factory, _CAPTURE_STATE, (str(first),)) == [("published", None)]
+    assert _outcome(factory) == ("pass", 0)
+
+    # Driving the orphan's own run again replays and publishes nothing.
+    assert replay_run(factory, run_id=orphan) == 0
+    assert publish_run(factory, run_id=orphan) == 0
+    assert _rows(factory, _CAPTURE_STATE, (str(orphan),)) == [
+        ("superseded", str(third))
+    ]
+    assert _rows(
+        factory,
+        "SELECT COUNT(*) FROM silver_bea.observation_revision WHERE run_id = %s",
+        (str(orphan),),
+    ) == [(0,)]
+
+    # A superseded capture must name a later served run of its table.
+    writer = factory()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute(
+                "UPDATE control.bea_table_capture SET superseded_by_run_id = %s "
+                "WHERE run_id = %s",
+                (str(refused), str(orphan)),
+            )
+        writer.commit()
+    finally:
+        writer.close()
+    assert _outcome(factory) == ("fail", 1)
+
+
+def test_an_unchanged_read_also_supersedes_a_capture_a_crash_left(
+    bea_warehouse, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Covers: ETL-058 — a later run that reads the served bytes closes the orphan too."""
+    factory = bea_warehouse
+    bea.run_to_gold(factory, "CAINC1")
+    revised = _crash_mid_replay(factory, _revised_cainc1(), monkeypatch)
+    assert _rows(factory, _CAPTURE_STATE, (str(revised),)) == [("captured", None)]
+    assert _outcome(factory) == ("fail", 1)
+    later, facts, published = bea.run_to_gold(factory, "CAINC1")
+    assert (facts, published) == (0, 0)
+    assert _rows(factory, _CAPTURE_STATE, (str(later),)) == [("unchanged", None)]
+    assert _rows(factory, _CAPTURE_STATE, (str(revised),)) == [
+        ("superseded", str(later))
+    ]
+    assert _outcome(factory) == ("pass", 0)

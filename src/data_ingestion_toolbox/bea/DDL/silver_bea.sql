@@ -5,7 +5,10 @@
 CREATE SCHEMA IF NOT EXISTS silver_bea;
 
 -- One row per captured table zip. A read whose bytes equal the table's last
--- published capture is `unchanged` and replays nothing (capture.py).
+-- published capture is `unchanged` and replays nothing (capture.py). A
+-- capture a crash left `captured` (never replayed) is `superseded` by the
+-- next run of its table that publishes or is recorded unchanged; that run is
+-- `superseded_by_run_id` (silver_bea/load.py, 2026-12-13).
 CREATE TABLE IF NOT EXISTS control.bea_table_capture (
     run_id UUID PRIMARY KEY REFERENCES control.ingestion_run(run_id),
     table_code TEXT NOT NULL CONSTRAINT bea_table_capture_table_code_check
@@ -16,7 +19,9 @@ CREATE TABLE IF NOT EXISTS control.bea_table_capture (
     captured_row_count INTEGER NOT NULL DEFAULT 0 CHECK (captured_row_count >= 0),
     in_scope_row_count INTEGER NOT NULL DEFAULT 0 CHECK (in_scope_row_count >= 0),
     status TEXT NOT NULL CONSTRAINT bea_table_capture_status_check
-        CHECK (status IN ('captured', 'unchanged', 'silver_ready', 'quarantined', 'published')),
+        CHECK (status IN (
+            'captured', 'unchanged', 'silver_ready', 'quarantined', 'published', 'superseded'
+        )),
     published_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -27,6 +32,11 @@ CREATE TABLE IF NOT EXISTS control.bea_table_capture (
 );
 
 CREATE INDEX IF NOT EXISTS bea_table_capture_capture_idx ON control.bea_table_capture (capture_id);
+
+-- Added after the table: a new column goes last on fresh and existing
+-- warehouses alike. No foreign key, so marking a capture superseded never
+-- locks control.ingestion_run.
+ALTER TABLE control.bea_table_capture ADD COLUMN IF NOT EXISTS superseded_by_run_id UUID;
 
 CREATE TABLE IF NOT EXISTS silver_bea.dim_line (
     table_code TEXT NOT NULL,
@@ -149,11 +159,16 @@ BEGIN
         SELECT 1 FROM pg_constraint
         WHERE conrelid = 'control.bea_table_capture'::regclass
           AND conname = 'bea_table_capture_status_check'
-          AND pg_get_constraintdef(oid) NOT LIKE '%unchanged%'
+          AND pg_get_constraintdef(oid) NOT LIKE '%superseded%'
     ) THEN
+        -- A capture a crash left unreplayed is `superseded` by the next run
+        -- of its table (2026-12-13). The older `unchanged` step is folded in:
+        -- the new definition names both.
         ALTER TABLE control.bea_table_capture DROP CONSTRAINT bea_table_capture_status_check;
         ALTER TABLE control.bea_table_capture ADD CONSTRAINT bea_table_capture_status_check
-            CHECK (status IN ('captured', 'unchanged', 'silver_ready', 'quarantined', 'published'));
+            CHECK (status IN (
+                'captured', 'unchanged', 'silver_ready', 'quarantined', 'published', 'superseded'
+            ));
     END IF;
     -- The implicit regional price deflator adds `price_index`.
     IF EXISTS (

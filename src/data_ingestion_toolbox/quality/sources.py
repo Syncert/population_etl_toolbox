@@ -1126,7 +1126,14 @@ def nass_slice_ledger(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome
 def bea_table_reconciliation(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
-    """DQ-BEA-002 — every in-scope captured row is replayed; no table is left unreplayed."""
+    """DQ-BEA-002 — every in-scope captured row is replayed; no table is left unreplayed.
+
+    A capture still ``captured`` was never replayed: until a later run of its
+    table publishes, that table owes a load. The later run marks it
+    ``superseded`` (a stack restart left CAINC5N ``captured`` on 2026-12-03),
+    which passes only while it names a later run of the same table that was
+    published or read the bytes already served.
+    """
     del scope
     total = _count(cursor, "SELECT COUNT(*) FROM control.bea_table_capture")
     if total == 0:
@@ -1144,6 +1151,15 @@ def bea_table_reconciliation(
          WHERE capture.status = 'captured'
             OR (capture.status IN ('silver_ready', 'published')
                 AND parsed.rows_replayed <> capture.in_scope_row_count)
+            OR (capture.status = 'superseded'
+                AND NOT EXISTS (
+                    SELECT 1
+                      FROM control.bea_table_capture AS later
+                     WHERE later.run_id = capture.superseded_by_run_id
+                       AND later.table_code = capture.table_code
+                       AND later.status IN ('published', 'unchanged')
+                       AND later.created_at > capture.created_at
+                ))
         """,
         order_by="1, 2",
     )

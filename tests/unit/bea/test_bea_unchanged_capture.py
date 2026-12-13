@@ -172,8 +172,11 @@ def test_the_same_bytes_as_the_last_publication_are_unchanged_and_replay_nothing
         for sql, _p in replayed[1:]
     )
     assert any("in_scope_row_count" in sql for sql, _p in replayed)
+    # The status read locks the run's own row (FOR UPDATE); nothing is written.
     assert not any(
-        "INSERT" in sql or "UPDATE" in sql or "load_captured" in sql
+        "INSERT" in sql
+        or "UPDATE" in sql.replace("FOR UPDATE", "")
+        or "load_captured" in sql
         for sql, _p in replayed
     )
 

@@ -47,6 +47,7 @@ r control.bea_table_capture
     column published_at timestamp with time zone
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    column superseded_by_run_id uuid
     constraint bea_capture_published_has_release CHECK (((status <> 'published'::text) OR ((published_at IS NOT NULL) AND (release_date IS NOT NULL))))
     constraint bea_capture_scope_within_rows CHECK ((in_scope_row_count <= captured_row_count))
     constraint bea_table_capture_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
@@ -54,7 +55,7 @@ r control.bea_table_capture
     constraint bea_table_capture_in_scope_row_count_check CHECK ((in_scope_row_count >= 0))
     constraint bea_table_capture_pkey PRIMARY KEY (run_id)
     constraint bea_table_capture_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
-    constraint bea_table_capture_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint bea_table_capture_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text, 'superseded'::text])))
     constraint bea_table_capture_table_code_check CHECK ((table_code ~ '^(CA|SA|MA|PA)[A-Z0-9]+$'::text))
     index bea_table_capture_capture_idx CREATE INDEX bea_table_capture_capture_idx ON control.bea_table_capture USING btree (capture_id)
     index bea_table_capture_pkey CREATE UNIQUE INDEX bea_table_capture_pkey ON control.bea_table_capture USING btree (run_id)
