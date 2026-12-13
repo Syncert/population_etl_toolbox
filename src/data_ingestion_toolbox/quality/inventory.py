@@ -8155,7 +8155,9 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "QUARANTINE",
         "reconciliation",
         "Each replayed table accounts for every in-scope captured row, and no "
-        "captured table is left unreplayed.",
+        "captured table is left unreplayed; a capture a stopped run left "
+        "unreplayed passes only once a later published or unchanged run of "
+        "its table has superseded it.",
         (
             "control.bea_table_capture",
             "silver_bea.observation_revision",

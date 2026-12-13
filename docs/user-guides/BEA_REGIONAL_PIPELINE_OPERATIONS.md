@@ -207,6 +207,15 @@ FROM gold_bea.observation_latest GROUP BY dollar_basis, value_status;
   that count to the current registry's; a weekly unchanged run re-derives a
   count that still disagrees by re-parsing the capture (CAINC4, 2026-11-08:
   9,471 recorded, 12,628 replayed after line 46 was added).
+  A capture still `captured` was never replayed and fails the rule: the
+  process stopped between the capture and the end of its replay (the stack
+  restarted mid-load on 2026-12-03 and left CAINC5N `captured`). Nothing is
+  edited by hand. The next run of that table that publishes, or that reads
+  the bytes already served (`unchanged`), marks the orphan `superseded` and
+  records itself in `superseded_by_run_id`; the rule then passes. A
+  quarantined run supersedes nothing, so a table whose newest read was
+  refused keeps failing. To clear an orphan, run `bea_regional_ingest` (or
+  wait for the Wednesday run) and rerun the sweep.
 - `DQ-BEA-004` (year continuity) is declared and not yet executed.
 - `DQ-BEA-005` fails a price parity table whose national all-items parity is
   not 100 in a published year; it runs in the weekly sweep.

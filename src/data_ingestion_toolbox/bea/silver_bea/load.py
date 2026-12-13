@@ -11,6 +11,7 @@ the capture found ``unchanged`` replays nothing.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
@@ -25,6 +26,8 @@ from ..config import SOURCE_CODE
 from ..registry import BeaTable, get_table
 from .metro import derive_metro_observations
 from .parse import parse_table
+
+logger = logging.getLogger(__name__)
 
 OBSERVATION_BASIS = (
     "BEA regional economic accounts: the county as an economy (income and "
@@ -184,10 +187,13 @@ def replay_run(connection_factory: Callable[[], Any], *, run_id: UUID) -> int:
     connection = connection_factory()
     try:
         with connection.cursor() as cursor:
+            # The row stays locked until this replay commits, so a later run
+            # of the table cannot mark it superseded part-way through.
             cursor.execute(
                 """
                 SELECT table_code, capture_id::TEXT, status
                 FROM control.bea_table_capture WHERE run_id = %s
+                FOR UPDATE
                 """,
                 (str(run_id),),
             )
@@ -195,6 +201,10 @@ def replay_run(connection_factory: Callable[[], Any], *, run_id: UUID) -> int:
             if row is None:
                 raise BeaReconciliationError("run has no captured BEA table")
             table_code, capture_id, status = row
+            if status == "superseded":
+                # A newer read of the table is already served.
+                connection.commit()
+                return 0
             table = get_table(table_code)
             backfill: frozenset[str] = frozenset()
             if status == "unchanged":
@@ -344,7 +354,7 @@ def replay_run(connection_factory: Callable[[], Any], *, run_id: UUID) -> int:
                 UPDATE control.bea_table_capture
                    SET member_name = %s, release_date = %s, captured_row_count = %s,
                        in_scope_row_count = %s, status = %s, updated_at = NOW()
-                 WHERE run_id = %s AND status NOT IN ('published', 'unchanged')
+                 WHERE run_id = %s AND status NOT IN ('published', 'unchanged', 'superseded')
                 """,
                 (
                     parsed.member,
@@ -526,8 +536,47 @@ def _run_wrote_facts(cursor: Any, run_id: UUID) -> bool:
     return bool(cursor.fetchone()[0])
 
 
+#: Older captures of this run's table that nothing replayed: the process that
+#: captured them stopped before its replay committed (the stack restarted
+#: mid-load on 2026-12-03 and left CAINC5N `captured`). Only a run that is
+#: published, or that read the bytes already served (`unchanged`), supersedes
+#: them; a quarantined run serves nothing and supersedes nothing. A replay in
+#: flight holds its row locked, and is `silver_ready` once this sees it.
+_SUPERSEDE_ORPHANED_SQL = """
+    UPDATE control.bea_table_capture AS orphan
+       SET status = 'superseded', superseded_by_run_id = current.run_id,
+           updated_at = NOW()
+      FROM control.bea_table_capture AS current
+     WHERE current.run_id = %s
+       AND current.status IN ('published', 'unchanged')
+       AND orphan.table_code = current.table_code
+       AND orphan.status = 'captured'
+       AND orphan.run_id <> current.run_id
+       AND orphan.created_at < current.created_at
+    RETURNING orphan.run_id::TEXT
+"""
+
+
+def supersede_orphaned_captures(cursor: Any, run_id: UUID) -> list[str]:
+    """Mark older never-replayed captures of this run's table superseded."""
+    cursor.execute(_SUPERSEDE_ORPHANED_SQL, (str(run_id),))
+    superseded = sorted(row[0] for row in cursor.fetchall())
+    if superseded:
+        logger.warning(
+            "BEA run %s supersedes %d capture(s) left unreplayed by a stopped run: %s",
+            run_id,
+            len(superseded),
+            ", ".join(superseded),
+        )
+    return superseded
+
+
 def publish_run(connection_factory: Callable[[], Any], *, run_id: UUID) -> int:
-    """Expose a reconciled table through the gold views."""
+    """Expose a reconciled table through the gold views.
+
+    In the same transaction, older captures of the table that a stopped run
+    left unreplayed are marked ``superseded`` by this run.
+    """
     connection = connection_factory()
     try:
         with connection.cursor() as cursor:
@@ -552,6 +601,7 @@ def publish_run(connection_factory: Callable[[], Any], *, run_id: UUID) -> int:
             # published capture: those lines are served now, so the glossary
             # must name them.
             backfilled = row[0] == "unchanged" and _run_wrote_facts(cursor, run_id)
+            supersede_orphaned_captures(cursor, run_id)
         connection.commit()
     except BaseException:
         connection.rollback()
