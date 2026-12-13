@@ -458,7 +458,15 @@ def test_a_county_read_is_an_index_lookup_on_rows_computed_at_publication(
             assert [(o.result, o.observed_count) for o in outcomes] == [
                 ("pass", 0),
                 ("pass", 0),
+                ("pass", 0),
             ]
+            # The county roll-up is stored at publication too (ETL-053).
+            cursor.execute(
+                "SELECT COUNT(*) FROM gold_fbi.county_rollup_month "
+                "WHERE product_id = 'return_a_violent_crime' AND geo_id = %s",
+                (DANE,),
+            )
+            assert cursor.fetchone()[0] > 0
 
             # On a table this small the planner may pick either scan through
             # the index; both read one county, so take the plain index scan.
@@ -514,6 +522,14 @@ def test_a_county_read_is_an_index_lookup_on_rows_computed_at_publication(
                 "return_a_property_crime counted before its newest publication",
                 "return_a_violent_crime never counted",
             ]
+            # ...and a product whose county roll-up was never stored.
+            assert outcomes[2].result == "pass"
+            cursor.execute(
+                "DELETE FROM gold_fbi.county_rollup_month "
+                "WHERE product_id = 'return_a_violent_crime'"
+            )
+            outcomes = fbi_county_agency_rate_is_current(cursor, {})
+            assert outcomes[2].evidence == ["return_a_violent_crime never rolled up"]
     finally:
         reader.rollback()
         reader.close()

@@ -946,7 +946,11 @@ def test_fbi_fixture_reuses_existing_geographies_without_capture_residue(
 def test_county_rollup_retains_reported_zero_and_partial_coverage(
     fbi_warehouse: Callable[[], connection],
 ) -> None:
-    """Covers: ETL-053 — missing reports stay absent; a reported zero stays zero."""
+    """Covers: ETL-053 — missing reports stay absent; a reported zero stays zero.
+
+    The roll-up is stored at publication, so each silver edit below is
+    followed by the refresh a publication runs.
+    """
     captured = _persist_fixture_release(fbi_warehouse)
     _run_pipeline(fbi_warehouse, captured)
     reader = fbi_warehouse()
@@ -967,6 +971,7 @@ def test_county_rollup_retains_reported_zero_and_partial_coverage(
                 WHERE geo_id = 'state:55|county:025' AND period = '01-2023'
                   AND counted_entity_basis = 'offense'
             """
+            _refresh_county_rates(cursor)
             cursor.execute(query)
             assert cursor.fetchall() == []
             cursor.execute(
@@ -977,6 +982,7 @@ def test_county_rollup_retains_reported_zero_and_partial_coverage(
                   AND measure_id = 'V:offense:absolute_total'
                 """
             )
+            _refresh_county_rates(cursor)
             cursor.execute(query)
             assert cursor.fetchall() == [(0, ["WI0130000"], 1, 3, False)]
             # Even a numeric report cannot contribute outside the mapping's
@@ -988,6 +994,7 @@ def test_county_rollup_retains_reported_zero_and_partial_coverage(
                 WHERE ori = 'WI0130000' AND relationship_type = 'county'
                 """
             )
+            _refresh_county_rates(cursor)
             cursor.execute(query)
             assert cursor.fetchall() == []
     finally:
