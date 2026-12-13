@@ -692,6 +692,17 @@ BEGIN
 END
 $count$;
 
+-- When each product's precomputed reads (rate rows, fact counts, county
+-- roll-up) were last recomputed. Those tables keep unchanged rows as they are
+-- (the churn rule), so their own stamps say when a row last changed, not
+-- when the refresh last ran: a republication that changes nothing leaves
+-- every stamp older than the publication. One row per product, stamped by
+-- every refresh, is what DQ-FBI-014 compares with the newest publication.
+CREATE TABLE IF NOT EXISTS gold_fbi.product_refresh (
+    product_id TEXT PRIMARY KEY,
+    refreshed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE OR REPLACE FUNCTION gold_fbi.refresh_county_agency_rate(p_product_id TEXT)
 RETURNS BIGINT
 LANGUAGE plpgsql AS $refresh$
@@ -729,6 +740,10 @@ BEGIN
     -- publish paths and the one-time fill after a deploy refresh all of them.
     PERFORM gold_fbi.refresh_release_fact_count(p_product_id);
     PERFORM gold_fbi.refresh_county_rollup(p_product_id);
+    INSERT INTO gold_fbi.product_refresh AS marker (product_id, refreshed_at)
+    VALUES (p_product_id, NOW())
+    ON CONFLICT (product_id) DO UPDATE
+       SET refreshed_at = EXCLUDED.refreshed_at;
     RETURN refreshed;
 END
 $refresh$;

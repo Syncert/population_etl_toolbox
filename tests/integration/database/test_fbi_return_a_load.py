@@ -459,6 +459,7 @@ def test_a_county_read_is_an_index_lookup_on_rows_computed_at_publication(
                 ("pass", 0),
                 ("pass", 0),
                 ("pass", 0),
+                ("pass", 0),
             ]
             # The county roll-up is stored at publication too (ETL-053).
             cursor.execute(
@@ -488,48 +489,91 @@ def test_a_county_read_is_an_index_lookup_on_rows_computed_at_publication(
             cursor.execute("RESET enable_seqscan")
             cursor.execute("RESET enable_bitmapscan")
 
+            # A republication that changes no row passes: the refresh keeps
+            # unchanged rows and their old stamps (the churn rule), so the
+            # rule reads the refresh stamp, not the rows' (12-13: every
+            # summarized product failed on row stamps older than its
+            # newest publication).
+            cursor.execute(
+                "UPDATE gold_fbi.county_agency_rate_month "
+                "SET refreshed_at = refreshed_at - INTERVAL '30 days'"
+            )
+            cursor.execute(
+                "UPDATE gold_fbi.release_fact_count "
+                "SET refreshed_at = refreshed_at - INTERVAL '30 days'"
+            )
+            cursor.execute(
+                "UPDATE silver_fbi.dim_ucr_dataset_release "
+                "SET published_at = clock_timestamp() - INTERVAL '1 hour' "
+                "WHERE product_id = 'return_a_property_crime'"
+            )
+            cursor.execute(
+                "UPDATE gold_fbi.product_refresh "
+                "SET refreshed_at = clock_timestamp() - INTERVAL '1 hour' "
+                "WHERE product_id = 'return_a_property_crime'"
+            )
+            cursor.execute(
+                "SELECT gold_fbi.refresh_county_agency_rate('return_a_property_crime')"
+            )
+            cursor.execute(
+                "SELECT bool_and(refreshed_at < NOW() - INTERVAL '29 days') "
+                "FROM gold_fbi.county_agency_rate_month "
+                "WHERE product_id = 'return_a_property_crime'"
+            )
+            assert cursor.fetchone()[0] is True
+            outcomes = fbi_county_agency_rate_is_current(cursor, {})
+            assert [(o.result, o.observed_count) for o in outcomes] == [
+                ("pass", 0),
+                ("pass", 0),
+                ("pass", 0),
+                ("pass", 0),
+            ]
+
             # A publication that skipped the refresh is caught...
             cursor.execute(
                 "UPDATE silver_fbi.dim_ucr_dataset_release "
-                "SET published_at = published_at + INTERVAL '1 hour' "
+                "SET published_at = NOW() + INTERVAL '1 hour' "
                 "WHERE product_id = 'return_a_property_crime'"
             )
             outcomes = fbi_county_agency_rate_is_current(cursor, {})
             assert outcomes[0].result == "fail"
             assert outcomes[0].evidence == [
-                "return_a_property_crime computed before its newest publication"
+                "return_a_property_crime refreshed before its newest publication"
             ]
-            # ...and so is a product whose rows were never computed.
+            # ...and so is one with no refresh stamp at all...
+            cursor.execute(
+                "DELETE FROM gold_fbi.product_refresh "
+                "WHERE product_id = 'return_a_violent_crime'"
+            )
+            outcomes = fbi_county_agency_rate_is_current(cursor, {})
+            assert outcomes[0].evidence == [
+                "return_a_property_crime refreshed before its newest publication",
+                "return_a_violent_crime never refreshed",
+            ]
+            # ...and a product whose rows were never computed.
+            assert outcomes[1].result == "pass"
             cursor.execute(
                 "DELETE FROM gold_fbi.county_agency_rate_month "
                 "WHERE product_id = 'return_a_violent_crime'"
             )
             outcomes = fbi_county_agency_rate_is_current(cursor, {})
-            assert outcomes[0].evidence == [
-                "return_a_property_crime computed before its newest publication",
-                "return_a_violent_crime never computed",
-            ]
-            # The admin coverage counts are held to the same publication.
-            assert outcomes[1].evidence == [
-                "return_a_property_crime counted before its newest publication"
-            ]
+            assert outcomes[1].evidence == ["return_a_violent_crime never computed"]
+            # The admin coverage counts must exist too.
+            assert outcomes[2].result == "pass"
             cursor.execute(
                 "DELETE FROM gold_fbi.release_fact_count "
                 "WHERE product_id = 'return_a_violent_crime'"
             )
             outcomes = fbi_county_agency_rate_is_current(cursor, {})
-            assert outcomes[1].evidence == [
-                "return_a_property_crime counted before its newest publication",
-                "return_a_violent_crime never counted",
-            ]
+            assert outcomes[2].evidence == ["return_a_violent_crime never counted"]
             # ...and a product whose county roll-up was never stored.
-            assert outcomes[2].result == "pass"
+            assert outcomes[3].result == "pass"
             cursor.execute(
                 "DELETE FROM gold_fbi.county_rollup_month "
                 "WHERE product_id = 'return_a_violent_crime'"
             )
             outcomes = fbi_county_agency_rate_is_current(cursor, {})
-            assert outcomes[2].evidence == ["return_a_violent_crime never rolled up"]
+            assert outcomes[3].evidence == ["return_a_violent_crime never rolled up"]
     finally:
         reader.rollback()
         reader.close()

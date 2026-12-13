@@ -137,6 +137,7 @@ CLEANUP_STATEMENTS: tuple[str, ...] = (
     "DELETE FROM gold_fbi.county_agency_rate_month",
     "DELETE FROM gold_fbi.county_rollup_month",
     "DELETE FROM gold_fbi.release_fact_count",
+    "DELETE FROM gold_fbi.product_refresh",
     "DELETE FROM silver_fbi.return_a_county_crosswalk",
     "DELETE FROM silver_fbi.return_a_source_row",
     "DELETE FROM silver_fbi.fact_crime_observation",
