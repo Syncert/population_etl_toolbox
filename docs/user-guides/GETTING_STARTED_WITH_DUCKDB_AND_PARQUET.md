@@ -367,34 +367,25 @@ ORDER BY num.geo_id, num.year;
 ```
 
 A per-capita figure divides by a population. Find the population measure
-first, then match the year, and keep the population beside the result:
+first (the catalog prefixes the source, `CENSUS_PEP:POPESTIMATE`; `pep.estimates.metric_code` holds the bare `POPESTIMATE`), then match the year, and keep the population beside the result:
 
 ```sql
 SELECT metric_code, metric_display_name, units, valid_time_grains
 FROM glossary.metric_catalog
-WHERE source_code ILIKE '%PEP%' AND metric_display_name ILIKE '%population%'
+WHERE source_code = 'CENSUS_PEP' AND metric_code ILIKE '%POP%'
 ORDER BY metric_code;
 ```
 
-```python
-from wh import connect
-
-con = connect()
-POPULATION_CODE = "CENSUS_PEP:..."   # the code the query above shows for resident population
-
-per_person = con.sql(
-    """
-    SELECT t.geo_id, t.year,
-           t.value * 1000 AS transfer_receipts_dollars,      -- CAINC35 is in thousands of dollars: check bea.measures.unit
-           p.value        AS population,
-           t.value * 1000 / p.value AS dollars_per_resident  -- derived by you
-    FROM wh.bea.observations AS t
-    JOIN wh.pep.estimates AS p
-      ON p.geo_id = t.geo_id AND p.observation_year = t.year AND p.metric_code = $population
-    WHERE t.metric_key = 'CAINC35:1000' AND t.geo_id LIKE 'state:55|county:%'
-    """,
-    params={"population": POPULATION_CODE},
-).pl()
+```sql
+SELECT t.geo_id, t.year,
+       t.value * 1000 AS transfer_receipts_dollars,     -- CAINC35 is in thousands of dollars (bea.measures.unit)
+       p.value        AS population,
+       t.value * 1000 / p.value AS dollars_per_resident -- derived by you
+FROM bea.observations AS t
+JOIN pep.estimates AS p
+  ON p.geo_id = t.geo_id AND p.observation_year = t.year AND p.metric_code = 'POPESTIMATE'
+WHERE t.metric_key = 'CAINC35:1000' AND t.geo_id LIKE 'state:55|county:%'
+ORDER BY t.geo_id, t.year;
 ```
 
 Only the years both sources have appear. The site's own approved pairings,
