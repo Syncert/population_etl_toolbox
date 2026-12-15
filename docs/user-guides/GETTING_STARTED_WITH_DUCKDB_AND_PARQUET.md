@@ -21,8 +21,8 @@ datasets arrive with the next export after PR #418 is deployed.
 winget install Python.Python.3.13
 winget install DuckDB.cli            # the duckdb.exe shell (package id not checked here)
 
-mkdir G:\public_data_parquet_analyses   # skip if it exists
-cd G:\public_data_parquet_analyses
+mkdir G:\warehouse_analytics\workspace   # skip if it exists
+cd G:\warehouse_analytics\workspace
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -73,15 +73,22 @@ in, from lightest to most set up.
 
 ### 3.0 The workspace folder
 
-Your own files live in `G:\public_data_parquet_analyses`, next to the export
-and not inside it. The export folder is rewritten by every export run (the
-catalog is rebuilt, replaced files move to `superseded\`); the workspace is
-yours and is never touched by it. `python scaffold_analysis_workspace.py G:/public_data_parquet_analyses`
-(project library) creates the layout below, the example `.sql` files from this guide in
-`examples\`, and the helper scripts, and never overwrites a file that exists.
+Your own files live in `G:\warehouse_analytics\workspace`, one folder beside
+`data\`, `manifest\` and `catalog\`, so the analyses sit with the data they
+read. The export only writes `data\<source>\<dataset>`, `manifest\`,
+`progress\`, `catalog\`, `current.json`, `scheduled_full.json` and
+`superseded\`; it moves replaced files from `data\` to `superseded\` and
+deletes nothing of its own (read from `target.py` and `export.py`, not tested
+on the live folder). It does not scan or clean other folders. Two things to
+keep in mind: a manual clean-up of the export root should skip `workspace\`,
+and a later move of the export to a share (ADR-0016 rule 12) moves the
+workspace with it. `python scaffold_analysis_workspace.py G:/warehouse_analytics/workspace`
+(project library) creates the layout below, the example `.sql` files from
+this guide in `examples\`, and the helper scripts, and never overwrites a
+file that exists.
 
 ```text
-G:\public_data_parquet_analyses\
+G:\warehouse_analytics\workspace\
   analyses\                    one folder per question you investigate
     wi_income_and_wages\       a name that says the question
       README.md                the question, sources and snapshot_id used, coverage notes, result
@@ -145,7 +152,7 @@ tables survive a rebuild and nothing of yours sits in the export folder.
 
 ```duckdb
 SET file_search_path = 'G:/warehouse_analytics';   -- the catalog's views hold relative paths
-SET temp_directory   = 'G:/public_data_parquet_analyses/tmp';   -- spill files
+SET temp_directory   = 'G:/warehouse_analytics/workspace/tmp';   -- spill files
 SET memory_limit     = '24GB';                     -- leave room for the browser and notebook
 ATTACH 'G:/warehouse_analytics/catalog/warehouse.duckdb' AS wh (READ_ONLY);
 USE wh;                                            -- the guide's queries then run as written
@@ -186,8 +193,8 @@ from pathlib import Path
 
 import duckdb
 
-ROOT = "G:/warehouse_analytics"
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.as_posix()   # the export root: workspace\ sits inside it
 
 
 def connect(memory_limit: str = "24GB") -> duckdb.DuckDBPyConnection:
@@ -569,7 +576,7 @@ values = con.sql(
 
 # Census cartographic boundary file for the county vintage you want:
 # https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html
-counties = gpd.read_file("G:/public_data_parquet_analyses/shapes/cb_2023_us_county_500k.zip")
+counties = gpd.read_file("G:/warehouse_analytics/workspace/shapes/cb_2023_us_county_500k.zip")
 counties = counties[counties["STATEFP"] == "55"]
 
 merged = counties.merge(values, on="GEOID", how="left").set_index("GEOID")
@@ -579,7 +586,7 @@ fig = px.choropleth(
     merged, geojson=merged.geometry.__geo_interface__, locations=merged.index, color="value"
 )
 fig.update_geos(fitbounds="locations", visible=False)
-fig.write_html("G:/public_data_parquet_analyses/out/wi_county_income.html")
+fig.write_html("G:/warehouse_analytics/workspace/out/wi_county_income.html")
 ```
 
 A map is a join on `geo_id`, so check the boundary vintage against
@@ -588,8 +595,8 @@ Connecticut planning regions are an example). To hand the frame to another
 tool, write it out:
 
 ```python
-con.execute("COPY (SELECT * FROM analysis.mine.wi_county_income) TO 'G:/public_data_parquet_analyses/out/wi_county_income.csv' (HEADER)")
-con.execute("COPY (SELECT * FROM analysis.mine.wi_county_income) TO 'G:/public_data_parquet_analyses/out/wi_county_income.parquet' (FORMAT parquet)")
+con.execute("COPY (SELECT * FROM analysis.mine.wi_county_income) TO 'G:/warehouse_analytics/workspace/out/wi_county_income.csv' (HEADER)")
+con.execute("COPY (SELECT * FROM analysis.mine.wi_county_income) TO 'G:/warehouse_analytics/workspace/out/wi_county_income.parquet' (FORMAT parquet)")
 ```
 
 ### 5.7 Keep derived work reproducible
