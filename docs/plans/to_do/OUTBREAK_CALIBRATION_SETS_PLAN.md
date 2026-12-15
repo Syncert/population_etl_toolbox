@@ -66,7 +66,7 @@ The New York Times county series is **not** used (non-commercial licence).
   withholds is shown as withheld, and the coverage note says counts are of
   records CDC published, not all cases.
 - CMS weekly nursing-home cases join the facilities of
-  [`nursing-home-locations`](NURSING_HOME_LOCATIONS_PLAN.md) by
+  [`nursing-home-locations`](../needs_review/NURSING_HOME_LOCATIONS_PLAN.md) by
   certification number (CCN).
 - ILINet weekly by state, as published, with the reporting-provider count.
 - All three are frozen or seasonal; the DAG requests only weeks or months

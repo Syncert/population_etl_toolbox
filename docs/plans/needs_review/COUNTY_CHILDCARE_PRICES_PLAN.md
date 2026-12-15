@@ -19,7 +19,7 @@ verify:
 ## Status
 
 Built (2026-11-08), awaiting review. Slice 4 of
-[`EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md`](EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md),
+[`EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md`](../to_do/EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md),
 approved by Nick 2026-11-06 18:15Z. Decisions made while building:
 
 - **One release.** `NDCP2022.xlsx` holds study years 2008 to 2022 and

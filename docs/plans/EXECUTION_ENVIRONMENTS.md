@@ -46,30 +46,18 @@ document grepped the criteria instead and put two plans here wrongly: "`ok` on
 the integration stack" and "the round-trip test passes" name no keyword a
 grep was looking for.
 
-**24 plans.**
+**12 plans.**
 
 | Plan | Complexity | Verification beyond the base tiers | Depends on |
 | --- | --- | --- | --- |
 | [`acs-commute-departure-time`](to_do/ACS_COMMUTE_DEPARTURE_TIME_PLAN.md) | low | none | `focus-counties`, `acs-environment-profile-tables` |
 | [`acs-environment-profile-tables`](to_do/ACS_ENVIRONMENT_PROFILE_TABLES_PLAN.md) | low | none | `focus-counties` |
 | [`acs-family-tables`](to_do/ACS_FAMILY_TABLES_PLAN.md) | medium | `browser` | `starting-a-family-collection` |
-| [`chart-text-a-phone-can-read`](to_do/CHART_TEXT_A_PHONE_CAN_READ_PLAN.md) | low | `browser` | `compare-and-sources-pages-for-a-reader` |
-| [`childcare-national-trend`](to_do/CHILDCARE_NATIONAL_PRICE_TREND_PLAN.md) | low | `browser` | `county-childcare-prices` |
-| [`compare-and-sources-pages-for-a-reader`](to_do/COMPARE_AND_SOURCES_PAGES_FOR_A_READER_PLAN.md) | low | `browser` | `place-page-reading-and-touch-sizes` |
 | [`everyday-prices-people-recognise`](to_do/EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md) | medium | `browser` | `groceries-and-gas-cards` |
 | [`monthly-briefings`](to_do/MONTHLY_BRIEFINGS_PLAN.md) | high | `browser` | `publishing-approval-path`, `place-pages` |
 | [`outbreak-model-inputs`](to_do/OUTBREAK_MODEL_INPUTS_PLAN.md) | low | none | `group-quarters-by-type`, `nursing-home-locations`, `lodes-block-grain-for-dane`, `block-population-and-age-for-dane`, `college-housing-capacity`, `hospital-capacity-and-locations`, `places-tract-release`, `outbreak-calibration-sets`, `air-travel-and-mobility` |
-| [`place-climate-normals`](to_do/PLACE_CLIMATE_NORMALS_CARD_PLAN.md) | low | `browser` | `weather-and-disaster-history` |
-| [`place-page-chapter-folds`](to_do/PLACE_PAGE_CHAPTER_FOLDS_PLAN.md) | medium | `browser` | `unknown-place-addresses-are-404` |
-| [`place-page-money-and-percent`](to_do/PLACE_PAGE_MONEY_AND_PERCENT_PLAN.md) | low | `browser` | `place-page-plain-words` |
-| [`place-page-notes-said-once`](to_do/PLACE_PAGE_NOTES_SAID_ONCE_PLAN.md) | low | `browser` | `trend-charts-a-phone-can-read` |
-| [`place-page-plain-words`](to_do/PLACE_PAGE_PLAIN_WORDS_PLAN.md) | low | `browser` | -- |
-| [`place-page-reading-and-touch-sizes`](to_do/PLACE_PAGE_READING_AND_TOUCH_SIZES_PLAN.md) | low | `browser` | `place-page-notes-said-once` |
-| [`site-shell-and-home-for-residents`](to_do/SITE_SHELL_AND_HOME_FOR_RESIDENTS_PLAN.md) | low | `browser` | `place-page-plain-words` |
 | [`starting-a-family-collection`](to_do/STARTING_A_FAMILY_COLLECTION_PLAN.md) | medium | `browser` | `county-childcare-prices` |
-| [`trend-charts-a-phone-can-read`](to_do/TREND_CHARTS_A_PHONE_CAN_READ_PLAN.md) | low | `browser` | `place-page-money-and-percent` |
 | [`unit-suite-time-budget`](in_progress/THE_UNIT_SUITE_STAYS_UNDER_ITS_TIME_BUDGET_PLAN.md) | medium | none | -- |
-| [`unknown-place-addresses-are-404`](to_do/UNKNOWN_PLACE_ADDRESSES_ARE_404_PLAN.md) | low | `browser` | `chart-text-a-phone-can-read` |
 | [`vehicle-fleet-tables`](to_do/VEHICLE_FLEET_TABLES_PLAN.md) | low | none | `focus-counties`, `acs-environment-profile-tables` |
 | [`w8-zcta-towns-and-geography-gaps`](to_do/W8_ZCTA_TOWNS_AND_GEOGRAPHY_GAPS_PLAN.md) | medium | none | `acs-place-tract-history-backfill` |
 | [`web-tract-pages`](in_progress/WEB_TRACT_PAGES_PLAN.md) | high | `browser` | `acs-place-tract-history-backfill`, `place-pages`, `web-age-and-sex-structure` |
@@ -118,16 +106,14 @@ make test-compose-smoke    # the Compose stack
 make test-web-smoke        # the live-stack frontend smoke
 ```
 
-**27 plans.**
+**21 plans.**
 
 | Plan | Complexity | Verification beyond the base tiers | Depends on |
 | --- | --- | --- | --- |
 | [`age-and-sex-structure-views`](to_do/AGE_AND_SEX_STRUCTURE_VIEWS_PLAN.md) | high | `browser`, `postgres` | `place-pages`, `api-per-capita-and-shares`, `web-cross-level-compare` |
 | [`air-travel-and-mobility`](to_do/AIR_TRAVEL_AND_MOBILITY_PLAN.md) | medium | `postgres` | -- |
 | [`block-population-and-age-for-dane`](to_do/BLOCK_POPULATION_AND_AGE_FOR_DANE_PLAN.md) | medium | `postgres` | `group-quarters-by-type` |
-| [`college-housing-capacity`](to_do/COLLEGE_HOUSING_CAPACITY_PLAN.md) | medium | `postgres` | -- |
 | [`cost-of-living-section`](in_progress/COST_OF_LIVING_SECTION_PLAN.md) | high | `browser`, `postgres` | `groceries-and-gas-cards` |
-| [`county-childcare-prices`](to_do/COUNTY_CHILDCARE_PRICES_PLAN.md) | high | `browser`, `postgres` | `cost-of-living-section` |
 | [`decennial-2000-and-1990-history`](in_progress/DECENNIAL_2000_AND_1990_HISTORY_PLAN.md) | high | `postgres` | `acs-place-tract-history-backfill` |
 | [`election-results-back-to-1990`](in_progress/ELECTION_RESULTS_BACK_TO_1990_PLAN.md) | medium | `postgres` | -- |
 | [`elections-and-economic-performance`](in_progress/ELECTIONS_AND_ECONOMIC_PERFORMANCE_PLAN.md) | high | `browser`, `postgres` | -- |
@@ -135,17 +121,13 @@ make test-web-smoke        # the live-stack frontend smoke
 | [`gold-exports-to-parquet-for-analysis`](in_progress/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md) | high | `postgres` | -- |
 | [`group-quarters-by-type`](to_do/GROUP_QUARTERS_BY_TYPE_PLAN.md) | medium | `postgres` | -- |
 | [`home-heating-fuel-prices`](in_progress/HOME_HEATING_FUEL_PRICES_PLAN.md) | medium | `browser`, `postgres` | `cost-of-living-section` |
-| [`hospital-capacity-and-locations`](to_do/HOSPITAL_CAPACITY_AND_LOCATIONS_PLAN.md) | medium | `postgres` | -- |
 | [`lodes-block-grain-for-dane`](to_do/LODES_BLOCK_GRAIN_FOR_DANE_PLAN.md) | medium | `postgres` | `block-population-and-age-for-dane` |
-| [`nursing-home-locations`](to_do/NURSING_HOME_LOCATIONS_PLAN.md) | medium | `postgres` | -- |
 | [`outbreak-calibration-sets`](to_do/OUTBREAK_CALIBRATION_SETS_PLAN.md) | high | `postgres` | `nursing-home-locations` |
-| [`places-tract-release`](to_do/PLACES_TRACT_RELEASE_PLAN.md) | low | `postgres` | -- |
 | [`publishing-approval-path`](to_do/THE_PUBLISHING_APPROVAL_PATH_PLAN.md) | high | `browser`, `postgres` | `self-service-accounts` |
 | [`religious-congregations-and-membership`](to_do/RELIGIOUS_CONGREGATIONS_AND_MEMBERSHIP_PLAN.md) | high | `postgres` | -- |
 | [`remote-warehouse-catches-up`](to_do/THE_REMOTE_WAREHOUSE_CATCHES_UP_WITH_THE_INTERNAL_STACK_PLAN.md) | high | `postgres` | -- |
 | [`self-service-accounts`](in_progress/SELF_SERVICE_ACCOUNTS_PLAN.md) | high | `browser`, `postgres` | `self-service-identity` |
 | [`taxes-and-public-money`](to_do/TAXES_AND_PUBLIC_MONEY_PLAN.md) | high | `browser`, `postgres` | `elections-and-economic-performance` |
-| [`thrifty-food-plan-grocery-cost`](to_do/THRIFTY_FOOD_PLAN_GROCERY_COST_PLAN.md) | medium | `browser`, `postgres` | `cost-of-living-section` |
 | [`tiles-places-and-metros`](in_progress/PLACE_AND_METRO_MAP_TILES_PLAN.md) | medium | `postgres` | `sub-county-geography`, `grocery-and-gasoline-prices`, `api-place-search` |
 | [`weather-and-disaster-history`](to_do/WEATHER_AND_DISASTER_HISTORY_PLAN.md) | high | `browser`, `postgres` | -- |
 | [`where-public-money-goes`](to_do/WHERE_PUBLIC_MONEY_GOES_PLAN.md) | high | `browser`, `postgres` | -- |

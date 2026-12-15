@@ -491,3 +491,6 @@ infra/docker/analytics-not-configured/
 manual_downloads/**
 !manual_downloads/bls/
 !manual_downloads/bls/README.md
+
+# Redis snapshot written by a local redis-server
+dump.rdb

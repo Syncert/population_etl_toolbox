@@ -35,7 +35,7 @@ minutes of work are derived for spending (coordinator, 2026-11-08).
 Catalog rows ETL-124 and WEB-172.
 
 Slice 3 of
-[`EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md`](EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md),
+[`EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md`](../to_do/EVERYDAY_PRICES_PEOPLE_RECOGNISE_PLAN.md),
 approved by Nick 2026-11-06 18:15Z.
 
 **Source changed (Nick, 2026-11-08 16:36Z).** USDA's Cost of Food series
