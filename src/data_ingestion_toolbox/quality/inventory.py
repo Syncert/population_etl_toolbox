@@ -7118,6 +7118,18 @@ ALL_RULES: tuple[QualityRule, ...] = (
         ),
     ),
     _rule(
+        "DQ-BLS-011",
+        "BLOCK",
+        "conformance",
+        "A stored BLS value is the number BLS published: the silver fact "
+        "equals the source token it was read from, digit for digit.",
+        ("silver_bls.fact_labor_statistics",),
+        automation="automated",
+        automation_note=(
+            "`quality.sources.bls_value_exactness` compares every valid silver fact whose `source_value` is a numeric token with that token read as NUMERIC, and fails on each row where they differ, naming the series, period, stored value and token (ETL-142). It exists because the silver transform once let polars infer the value column's decimal scale from the first 100 rows of a program and rounded every later value to it: CES average hourly earnings of 32.75 were stored as 33, current CPI indexes lost two of their three decimals, and JOLTS and CPS rates lost theirs, while DQ-BLS-007 passed because it compares serving with silver, not silver with the publication. Rows loaded before `027_acs_bls_fact_lineage.sql` carry no token and are not read; the transform writes the token with every value it changes, so a corrected row is covered. One pass over the fact table (about 7 million rows), with no join."
+        ),
+    ),
+    _rule(
         "DQ-FRED-001",
         "BLOCK",
         "uniqueness",
@@ -7262,6 +7274,18 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_fred.v_metric_latest_by_geo",
             "gold_fred.v_metric_timeseries_by_geo",
             "gold_fred.metric_publisher",
+        ),
+    ),
+    _rule(
+        "DQ-FRED-008",
+        "BLOCK",
+        "conformance",
+        "A stored FRED value is the number FRED published: the silver fact "
+        "equals the source token it was read from, digit for digit.",
+        ("silver_fred.fact_economic_indicators",),
+        automation="automated",
+        automation_note=(
+            "`quality.sources.fred_value_exactness` compares every valid silver fact whose `source_value` is a numeric token with that token read as NUMERIC, and fails on each row where they differ, naming the series, date, stored value and token (ETL-142). The FRED transform had the polars scale inference DQ-BLS-011 describes: MORTGAGE30US 7.21 was stored as 7 and CPIAUCSL 337.476 as 337.5. DQ-FRED-007 compares serving with silver and so could not see it."
         ),
     ),
     # -- Census PEP --------------------------------------------------------

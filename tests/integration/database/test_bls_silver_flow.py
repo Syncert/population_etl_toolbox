@@ -13,6 +13,7 @@ from data_ingestion_toolbox.bls.silver_bls import transform
 from data_ingestion_toolbox.bls.silver_bls.replay import replay_bls_capture
 from data_ingestion_toolbox.quality.sources import (
     bls_geography_accountability,
+    bls_value_exactness,
 )
 from tests.integration.database.test_fred_silver_flow import _seed_time
 from tests.support.postgres import PostgresHookStub
@@ -649,6 +650,91 @@ def test_a_geography_in_neither_the_facts_nor_the_ledger_fails_the_rule(
                 )
                 cursor.execute(
                     "DELETE FROM silver_ref.dim_time WHERE time_sk = 20970101"
+                )
+            cleanup.commit()
+        finally:
+            cleanup.close()
+
+
+def test_a_stored_bls_value_must_be_the_token_bls_published(
+    monkeypatch: pytest.MonkeyPatch,
+    postgres_connection_factory: Callable[[], connection],
+) -> None:
+    """Covers: ETL-142 — DQ-BLS-011 passes on the pipeline's row and fails on a rounded one."""
+    series_id = "LAUST980000000000003"
+    writer = postgres_connection_factory()
+    try:
+        with writer.cursor() as cursor:
+            _seed_time(cursor, 20980101, "2098-01-01")
+            seed_geography(
+                cursor,
+                geo_type="state",
+                state_fips="98",
+                vintage=2098,
+                name="Test State",
+            )
+            cursor.execute(
+                """
+                INSERT INTO raw_bls.bls_series (
+                    program, series_id, title, seasonal, measure, area_code
+                ) VALUES ('la', %s, 'Test unemployment', 'U', '03', 'ST9800000000000')
+                """,
+                (series_id,),
+            )
+            capture_id = seed_capture(cursor, "BLS")
+            cursor.execute(
+                """INSERT INTO silver_bls.observation_revision (
+                    capture_id, observation_index, program, series_id,
+                    year_source, period_source, period_name_source, value_source,
+                    year, period, period_name, value, value_status, is_latest
+                ) VALUES (%s, 0, 'la', %s, '2098', 'M01', 'January', '32.75',
+                          2098, 'M01', 'January', 32.75, 'valid', TRUE)""",
+                (capture_id, series_id),
+            )
+        writer.commit()
+    finally:
+        writer.close()
+
+    monkeypatch.setattr(
+        transform, "_get_hook", lambda: PostgresHookStub(postgres_connection_factory)
+    )
+    try:
+        assert transform.transform_bls_to_silver("la") == 1
+        reader = postgres_connection_factory()
+        try:
+            with reader.cursor() as cursor:
+                (outcome,) = bls_value_exactness(cursor, {})
+                assert not any(series_id in item for item in outcome.evidence)
+
+                cursor.execute(
+                    "UPDATE silver_bls.fact_labor_statistics SET value = 33 "
+                    "WHERE series_id = %s",
+                    (series_id,),
+                )
+                (outcome,) = bls_value_exactness(cursor, {})
+                assert outcome.result == "fail"
+                assert f"{series_id}|2098-M01|33|32.75" in outcome.evidence
+        finally:
+            reader.rollback()
+            reader.close()
+    finally:
+        cleanup = postgres_connection_factory()
+        try:
+            with cleanup.cursor() as cursor:
+                cursor.execute(
+                    "DELETE FROM silver_bls.fact_labor_statistics WHERE series_id = %s",
+                    (series_id,),
+                )
+                cursor.execute(
+                    "DELETE FROM raw_bls.bls_series WHERE series_id = %s", (series_id,)
+                )
+                cursor.execute(
+                    "DELETE FROM silver_bls.observation_revision WHERE series_id = %s",
+                    (series_id,),
+                )
+                delete_geography(cursor, "state:98")
+                cursor.execute(
+                    "DELETE FROM silver_ref.dim_time WHERE time_sk = 20980101"
                 )
             cleanup.commit()
         finally:

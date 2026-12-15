@@ -257,7 +257,12 @@ def refresh_bls_elements(hook: PostgresHook | None = None) -> int:
                     WHEN f.series_id IN ('CES0000000001', 'CES0500000001') THEN 'Thousands of Persons'
                     WHEN f.series_id = 'CES0500000002' THEN 'Hours'
                     WHEN f.series_id = 'CES0500000003' THEN 'Dollars per Hour'
-                    WHEN f.series_id = 'CES0500000008' THEN 'Dollars per Week'
+                    -- CES0500000008 is average *hourly* earnings of production
+                    -- and nonsupervisory employees (BLS's own series title); it
+                    -- was labelled weekly.
+                    WHEN f.series_id = 'CES0500000008' THEN 'Dollars per Hour'
+                    -- A JOLTS series id ends in R for a rate, L for a level.
+                    WHEN f.program = 'jt' AND f.series_id LIKE '%R' THEN 'Percent'
                     WHEN f.program = 'jt' THEN 'Level in Thousands'
                     WHEN f.program = 'ln' AND LOWER(COALESCE(bs.title, '')) LIKE '%rate%' THEN 'Percent'
                     WHEN f.program = 'ln' AND LOWER(COALESCE(bs.title, '')) LIKE '%level%' THEN 'Thousands of Persons'
@@ -290,7 +295,7 @@ def refresh_bls_elements(hook: PostgresHook | None = None) -> int:
                     WHEN f.series_id = 'CES0500000001' THEN 'Total Private Employment'
                     WHEN f.series_id = 'CES0500000002' THEN 'Average Weekly Hours Total Private'
                     WHEN f.series_id = 'CES0500000003' THEN 'Average Hourly Earnings Total Private'
-                    WHEN f.series_id = 'CES0500000008' THEN 'Average Weekly Earnings Total Private'
+                    WHEN f.series_id = 'CES0500000008' THEN 'Average Hourly Earnings Production And Nonsupervisory'
                     WHEN f.series_id = 'CUUR0000SA0' THEN 'CPI U All Items'
                     WHEN f.series_id = 'CUUR0000SA0L1E' THEN 'Core CPI U All Items Less Food And Energy'
                     WHEN f.series_id = 'CWUR0000SA0' THEN 'CPI W All Items'
