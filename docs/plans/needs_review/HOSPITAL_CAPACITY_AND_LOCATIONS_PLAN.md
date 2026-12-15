@@ -15,7 +15,7 @@ verify:
 ## Status
 
 Built 2026-11-12; the load follows the deploy. Step 6 of
-[`outbreak-model-inputs`](OUTBREAK_MODEL_INPUTS_PLAN.md).
+[`outbreak-model-inputs`](../to_do/OUTBREAK_MODEL_INPUTS_PLAN.md).
 
 As built:
 
