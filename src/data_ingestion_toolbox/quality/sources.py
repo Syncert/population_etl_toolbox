@@ -4933,6 +4933,73 @@ def fred_contract_conformance(
     ]
 
 
+#: A numeric token as the providers write one. A token outside it is not read
+#: by the exactness rules below, so a cast can never abort the rule.
+_NUMERIC_TOKEN = r"^\s*[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?\s*$"
+
+
+def _exact_value_offenders(
+    cursor: Any, *, relation: str, key_sql: str
+) -> tuple[list[str], int]:
+    """Rows of ``relation`` whose stored value is not the token it was read from."""
+    return _offenders(
+        cursor,
+        f"""
+        SELECT {key_sql}, fact.value::TEXT AS stored, fact.source_value
+          FROM {relation} AS fact
+         WHERE fact.value_status = 'valid'
+           AND fact.source_value ~ %s
+           AND fact.value IS DISTINCT FROM fact.source_value::NUMERIC
+        """,
+        order_by="1, 2",
+        params=(_NUMERIC_TOKEN,),
+    )
+
+
+def bls_value_exactness(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome]:
+    """DQ-BLS-011 — a stored BLS value is the number BLS published, unrounded (ETL-142)."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM silver_bls.fact_labor_statistics")
+    if total == 0:
+        return [RuleOutcome("silver_bls.fact_labor_statistics", "not_applicable")]
+    offenders, offenders_total = _exact_value_offenders(
+        cursor,
+        relation="silver_bls.fact_labor_statistics",
+        key_sql="fact.series_id, fact.year || '-' || fact.period AS period",
+    )
+    return [
+        RuleOutcome(
+            "silver_bls.fact_labor_statistics",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def fred_value_exactness(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome]:
+    """DQ-FRED-008 — a stored FRED value is the number FRED published, unrounded (ETL-142)."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM silver_fred.fact_economic_indicators")
+    if total == 0:
+        return [RuleOutcome("silver_fred.fact_economic_indicators", "not_applicable")]
+    offenders, offenders_total = _exact_value_offenders(
+        cursor,
+        relation="silver_fred.fact_economic_indicators",
+        key_sql="fact.series_id, fact.observation_date::TEXT AS period",
+    )
+    return [
+        RuleOutcome(
+            "silver_fred.fact_economic_indicators",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
 #: A served group and a published group are compared by row count and by a
 #: sum of value hashes. That detects an invented row, a dropped row, and an
 #: altered value -- including a value altered to or from NULL, because the
@@ -5836,10 +5903,12 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-BLS-008": bls_derived_annual_reconciliation,
     "DQ-BLS-009": bls_bimonthly_cadence,
     "DQ-BLS-010": bls_list_freshness,
+    "DQ-BLS-011": bls_value_exactness,
     "DQ-FRED-002": fred_slice_reconciliation,
     "DQ-FRED-003": fred_missing_marker_and_series_ownership,
     "DQ-FRED-004": fred_observation_dates_within_the_published_range,
     "DQ-FRED-007": fred_contract_conformance,
+    "DQ-FRED-008": fred_value_exactness,
     "DQ-PEP-002": pep_release_completeness,
     "DQ-PEP-003": pep_registry_reconciliation,
     "DQ-PEP-004": pep_sentinel_conformance,

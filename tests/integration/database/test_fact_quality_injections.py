@@ -33,6 +33,7 @@ from data_ingestion_toolbox.quality.sources import (
     fbi_participation_coverage,
     fbi_reported_vs_absent,
     fred_contract_conformance,
+    fred_value_exactness,
     pep_registry_reconciliation,
     pep_release_completeness,
 )
@@ -804,6 +805,35 @@ def test_a_served_metric_the_publisher_export_omits_fails(
                 cursor, fred_contract_conformance, "gold_fred.fact_observation"
             )
             assert backing.result == "fail"
+    finally:
+        database_connection.rollback()
+        database_connection.close()
+
+
+def test_a_stored_fred_value_must_be_the_token_fred_published(
+    fred_served, postgres_connection_factory: Callable[[], connection]
+) -> None:
+    """Covers: ETL-142 — DQ-FRED-008 passes on the exact value and fails on a rounded one."""
+    database_connection = postgres_connection_factory()
+    try:
+        with database_connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE silver_fred.fact_economic_indicators "
+                "SET source_value = '17.5', value_status = 'valid' "
+                "WHERE series_id = %s",
+                (FRED_SERVED_SERIES,),
+            )
+            (outcome,) = fred_value_exactness(cursor, {})
+            assert not any(FRED_SERVED_SERIES in item for item in outcome.evidence)
+
+            cursor.execute(
+                "UPDATE silver_fred.fact_economic_indicators SET value = 18 "
+                "WHERE series_id = %s",
+                (FRED_SERVED_SERIES,),
+            )
+            (outcome,) = fred_value_exactness(cursor, {})
+            assert outcome.result == "fail"
+            assert f"{FRED_SERVED_SERIES}|{FRED_SERVED_DATE}|18|17.5" in outcome.evidence
     finally:
         database_connection.rollback()
         database_connection.close()

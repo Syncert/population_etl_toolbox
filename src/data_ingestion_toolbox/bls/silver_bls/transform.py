@@ -486,6 +486,12 @@ def _transform_rows_to_silver_df(
             "seasonal_adjustment",
             "title",
         ],
+        # The revision's exact `Decimal`, carried untouched (ETL-142). Left to
+        # inference, polars fixes one decimal scale from the first 100 rows
+        # and rounds every later value to it: a program whose first series
+        # are whole-number employment levels stored CES hourly earnings of
+        # 32.75 as 33, and CPI's three-decimal indexes at one decimal.
+        schema_overrides={"value": pl.Object},
     )
 
     years = df.get_column("year").to_list()
