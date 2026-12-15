@@ -21,7 +21,8 @@ datasets arrive with the next export after PR #418 is deployed.
 winget install Python.Python.3.13
 winget install DuckDB.cli            # the duckdb.exe shell (package id not checked here)
 
-mkdir C:\analysis; cd C:\analysis
+mkdir G:\warehouse_analytics\workspace   # skip if it exists
+cd G:\warehouse_analytics\workspace
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -70,6 +71,65 @@ The folder layout, and why pandas and pyarrow must read with
 `partitioning=None`, are in the first section of the main guide. Three ways
 in, from lightest to most set up.
 
+### 3.0 The workspace folder
+
+Your own files live in `G:\warehouse_analytics\workspace`, one folder beside
+`data\`, `manifest\` and `catalog\`, so the analyses sit with the data they
+read. The export only writes `data\<source>\<dataset>`, `manifest\`,
+`progress\`, `catalog\`, `current.json`, `scheduled_full.json` and
+`superseded\`; it moves replaced files from `data\` to `superseded\` and
+deletes nothing of its own (read from `target.py` and `export.py`, not tested
+on the live folder). It does not scan or clean other folders. Two things to
+keep in mind: a manual clean-up of the export root should skip `workspace\`,
+and a later move of the export to a share (ADR-0016 rule 12) moves the
+workspace with it. `python scaffold_analysis_workspace.py G:/warehouse_analytics/workspace`
+(project library) creates the layout below, the example `.sql` files from
+this guide in `examples\`, and the helper scripts, and never overwrites a
+file that exists.
+
+```text
+G:\warehouse_analytics\workspace\
+  analyses\                    one folder per question you investigate
+    wi_income_and_wages\       a name that says the question
+      README.md                the question, sources and snapshot_id used, coverage notes, result
+      01_pull.sql              numbered .sql files, one step each
+      02_derive.sql
+      analysis.py              the Python for this question
+      out\                     CSV, Parquet, HTML it produces (not in git)
+  examples\                    the guide's example queries as .sql files
+  notebooks\                   JupyterLab notebooks
+  shapes\                      boundary files from the Census (not in git)
+  tmp\                         DuckDB spill files (not in git)
+  wh.py                        connect(): opens analysis.duckdb with the export attached
+  run_sql.py                   runs a .sql file and prints or saves the result
+  new_analysis.py              creates analyses\<name>\ from a template
+  init.sql                     the same setup for the duckdb shell
+  analysis.duckdb              your tables (not in git)
+  requirements.txt, .gitignore, README.md
+```
+
+Keep what several analyses share (`wh.py`, helper functions) at the root, and
+what belongs to one question in its own `analyses\<name>\` folder, so a
+finished analysis can be read, rerun or deleted as a unit. Its `README.md`
+records the `snapshot_id` and `exported_at` of the export it ran on (section
+3.2) and the coverage note it printed.
+
+Run `git init` in the workspace, then `git add .`; the `.gitignore` leaves out
+the database, every `out\`, `shapes\`, `tmp\` and `.venv\`.
+
+Naming: the export is attached as `wh` and made the default, so the guide's
+queries run unchanged (`bls.observations`, `meta.freshness`). Your own tables
+are in this file's database, `analysis`, and always written in full:
+`analysis.mine.<table>`.
+
+Start and run an analysis:
+
+```powershell
+python new_analysis.py wi_income_and_wages
+python run_sql.py analyses\wi_income_and_wages\01_pull.sql --csv analyses\wi_income_and_wages\out\pull.csv
+python analyses\wi_income_and_wages\analysis.py
+```
+
 ### 3.1 The catalog from the shell
 
 ```powershell
@@ -88,23 +148,25 @@ DESCRIBE bls.observations;
 read-only. Keep your own work in a separate file that attaches it, so your
 tables survive a rebuild and nothing of yours sits in the export folder.
 
-`C:\analysis\init.sql` (read at shell start with `duckdb -init init.sql analysis.duckdb`):
+`init.sql` (read at shell start with `duckdb -init init.sql analysis.duckdb`):
 
 ```duckdb
 SET file_search_path = 'G:/warehouse_analytics';   -- the catalog's views hold relative paths
-SET temp_directory   = 'C:/temp/duckdb';           -- spill files on the local SSD
+SET temp_directory   = 'G:/warehouse_analytics/workspace/tmp';   -- spill files
 SET memory_limit     = '24GB';                     -- leave room for the browser and notebook
 ATTACH 'G:/warehouse_analytics/catalog/warehouse.duckdb' AS wh (READ_ONLY);
+USE wh;                                            -- the guide's queries then run as written
 ```
 
-An attached dataset is `wh.<source>.<dataset>`, for example
-`wh.bls.observations`. Your own tables go in the main database:
+With `USE wh` a dataset is `<source>.<dataset>`, for example
+`bls.observations` (`wh.bls.observations` also works). Your own tables go in
+this file's database, `analysis`, always by their full name:
 
 ```duckdb
-CREATE SCHEMA IF NOT EXISTS mine;
-CREATE OR REPLACE TABLE mine.wi_county_income AS
+CREATE SCHEMA IF NOT EXISTS analysis.mine;
+CREATE OR REPLACE TABLE analysis.mine.wi_county_income AS
 SELECT geo_id, county_name, value, margin_of_error
-FROM wh.census_acs.observations
+FROM census_acs.observations
 WHERE dataset_code = 'acs5' AND vintage_year = 2023
   AND geo_level = 'COUNTY' AND state_fips = '55'
   AND metric_code = 'CENSUS_ACS:acs5:B19013_001';
@@ -114,48 +176,102 @@ A table you create is a copy at that moment. Record the export snapshot it
 came from, so a later reader can tell:
 
 ```duckdb
-CREATE OR REPLACE TABLE mine.provenance AS
-SELECT 'mine.wi_county_income' AS table_name, snapshot_id, exported_at
-FROM wh.meta.freshness
+CREATE OR REPLACE TABLE analysis.mine.provenance AS
+SELECT 'analysis.mine.wi_county_income' AS table_name, snapshot_id, exported_at
+FROM meta.freshness
 WHERE source = 'census_acs' AND dataset = 'observations';
 ```
 
 ### 3.3 From Python
 
-`C:\analysis\wh.py`:
+`wh.py` in the workspace root:
 
 ```python
 """One place that knows where the export is and how to open it."""
 
+from pathlib import Path
+
 import duckdb
 
-ROOT = "G:/warehouse_analytics"
-MINE = "C:/analysis/analysis.duckdb"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.as_posix()   # the export root: workspace\ sits inside it
 
 
 def connect(memory_limit: str = "24GB") -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect(MINE)
+    """analysis.duckdb (your tables) with the export attached as `wh` and made the default."""
+    con = duckdb.connect(str(HERE / "analysis.duckdb"))
     con.execute(f"SET file_search_path = '{ROOT}'")
-    con.execute("SET temp_directory = 'C:/temp/duckdb'")
+    con.execute(f"SET temp_directory = '{(HERE / 'tmp').as_posix()}'")
     con.execute(f"SET memory_limit = '{memory_limit}'")
     con.execute(f"ATTACH '{ROOT}/catalog/warehouse.duckdb' AS wh (READ_ONLY)")
+    con.execute("USE wh")
     return con
+
+
+def run_sql_file(path: str, con: duckdb.DuckDBPyConnection | None = None):
+    """Run the last statement of a .sql file and return it as a relation."""
+    con = con or connect()
+    return con.sql(Path(path).read_text(encoding="utf-8"))
+```
+
+From a notebook in `notebooks\` or a script in `analyses\<name>\`, put the
+workspace root on the path first, then import:
+
+```python
+import sys
+from pathlib import Path
+
+here = Path.cwd().resolve()
+sys.path.insert(0, str(next(p for p in (here, *here.parents) if (p / "wh.py").exists())))
+from wh import connect
+```
+
+`run_sql.py` in the workspace root runs a `.sql` file and prints or saves the result:
+
+```python
+"""python run_sql.py examples\\01_freshness.sql [--csv out.csv] [--parquet out.parquet]"""
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+from wh import connect
+
+parser = argparse.ArgumentParser()
+parser.add_argument("sql_file")
+parser.add_argument("--csv")
+parser.add_argument("--parquet")
+arguments = parser.parse_args()
+
+con = connect()
+started = time.perf_counter()
+relation = con.sql(Path(arguments.sql_file).read_text(encoding="utf-8"))
+if relation is None:  # a script of statements only (CREATE, COPY) returns nothing
+    print(f"done in {time.perf_counter() - started:.1f}s")
+    sys.exit(0)
+if arguments.csv:
+    relation.write_csv(arguments.csv)
+if arguments.parquet:
+    relation.write_parquet(arguments.parquet)
+print(relation.limit(20).pl())
+print(f"{time.perf_counter() - started:.1f}s")
 ```
 
 ```python
 from wh import connect
 
 con = connect()
-freshness = con.sql("SELECT * FROM wh.meta.freshness").pl()   # polars, DECIMAL stays exact
-frame = con.sql("SELECT geo_id, value FROM wh.bls.annual_averages WHERE year = 2023").df()  # pandas
-table = con.sql("SELECT * FROM wh.bls.series").to_arrow_table()   # pyarrow
+freshness = con.sql("SELECT * FROM meta.freshness").pl()   # polars, DECIMAL stays exact
+frame = con.sql("SELECT geo_id, value FROM bls.annual_averages WHERE year = 2023").df()  # pandas
+table = con.sql("SELECT * FROM bls.series").to_arrow_table()   # pyarrow
 ```
 
 Pass values with parameters, not string formatting (`con.sql(..., params=...)` returns a relation; `.pl()`, `.df()` and `.to_arrow_table()` read it):
 
 ```python
 rows = con.sql(
-    "SELECT geo_id, value FROM wh.bls.annual_averages WHERE year = $year AND series_id = $series",
+    "SELECT geo_id, value FROM bls.annual_averages WHERE year = $year AND series_id = $series",
     params={"year": 2023, "series": "LAUCN550250000000003"},
 ).pl()
 ```
@@ -312,7 +428,7 @@ con = connect()
 series = con.sql(
     """
     SELECT observation_date, value::DOUBLE AS rate
-    FROM wh.bls.observations
+    FROM bls.observations
     WHERE series_id = $series
     """,
     params={"series": "LAUCN550250000000003"},
@@ -454,13 +570,13 @@ values = con.sql(
     """
     SELECT regexp_replace(geo_id, '^state:(\\d+)\\|county:(\\d+)$', '\\1\\2') AS GEOID,
            county_name, value::DOUBLE AS value, margin_of_error::DOUBLE AS margin_of_error
-    FROM mine.wi_county_income
+    FROM analysis.mine.wi_county_income
     """
 ).df()                                                               # built in section 3.2
 
 # Census cartographic boundary file for the county vintage you want:
 # https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html
-counties = gpd.read_file("C:/analysis/shapes/cb_2023_us_county_500k.zip")
+counties = gpd.read_file("G:/warehouse_analytics/workspace/shapes/cb_2023_us_county_500k.zip")
 counties = counties[counties["STATEFP"] == "55"]
 
 merged = counties.merge(values, on="GEOID", how="left").set_index("GEOID")
@@ -470,7 +586,7 @@ fig = px.choropleth(
     merged, geojson=merged.geometry.__geo_interface__, locations=merged.index, color="value"
 )
 fig.update_geos(fitbounds="locations", visible=False)
-fig.write_html("C:/analysis/out/wi_county_income.html")
+fig.write_html("G:/warehouse_analytics/workspace/out/wi_county_income.html")
 ```
 
 A map is a join on `geo_id`, so check the boundary vintage against
@@ -479,19 +595,19 @@ Connecticut planning regions are an example). To hand the frame to another
 tool, write it out:
 
 ```python
-con.execute("COPY (SELECT * FROM mine.wi_county_income) TO 'C:/analysis/out/wi_county_income.csv' (HEADER)")
-con.execute("COPY (SELECT * FROM mine.wi_county_income) TO 'C:/analysis/out/wi_county_income.parquet' (FORMAT parquet)")
+con.execute("COPY (SELECT * FROM analysis.mine.wi_county_income) TO 'G:/warehouse_analytics/workspace/out/wi_county_income.csv' (HEADER)")
+con.execute("COPY (SELECT * FROM analysis.mine.wi_county_income) TO 'G:/warehouse_analytics/workspace/out/wi_county_income.parquet' (FORMAT parquet)")
 ```
 
 ### 5.7 Keep derived work reproducible
 
 - Put each analysis in a `.sql` file or a notebook with the query visible,
-  and write its result with `CREATE OR REPLACE TABLE mine....` so a rerun
+  and write its result with `CREATE OR REPLACE TABLE analysis.mine....` so a rerun
   replaces rather than appends.
 - Store `snapshot_id` and `exported_at` with the result (section 3.2) and
   print them under any chart.
 - A row-count and key-uniqueness check on a result table, as a `pytest`
-  test over `mine.*`, tells you when a new export changed its shape.
+  test over `analysis.mine.*`, tells you when a new export changed its shape.
 
 ## 6. Working with 20 GB on one drive
 
@@ -502,7 +618,7 @@ con.execute("COPY (SELECT * FROM mine.wi_county_income) TO 'C:/analysis/out/wi_c
 - **Look at the plan** before a long query: `EXPLAIN ANALYZE SELECT ...`
   shows the files and rows read.
 - **Select columns** you need; Parquet reads only those.
-- **Materialise what you reuse**: a `CREATE TABLE mine.x AS ...` of a
+- **Materialise what you reuse**: a `CREATE TABLE analysis.mine.x AS ...` of a
   filtered slice is read from your local database afterwards.
 - `.df()` and `.pl()` load the whole result into memory. Aggregate or limit
   in SQL first.
@@ -519,6 +635,8 @@ are the keys the loaders write, as the export holds them; the source prefix
 in `docs/semantics/derived_ratios.json` (`BEA:CAINC1:3`) is not part of the
 `metric_key` column. Whether each is loaded for the years in a query is a
 question for the data.
+
+The workspace scaffold, `wh.py`, `run_sql.py` and `new_analysis.py` were run on synthetic Parquet with DuckDB 2.0.1 (attach, `USE wh`, a file with several statements, a CSV write); the `G:` paths were not.
 
 Not checked: any query on real rows, any timing, the `winget` package ids,
 the Census boundary file name, and the plotting code. The library file
