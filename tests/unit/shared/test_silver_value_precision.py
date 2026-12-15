@@ -218,9 +218,7 @@ def test_fred_silver_upsert_keeps_each_revision_value_exact(
     assert fred_transform.transform_fred_to_silver("macro") == len(rows)
 
     # The record's seventh field is `value` (see the INSERT column list).
-    stored = {
-        record[3]: record[6] for record in written if record[4] == "MORTGAGE30US"
-    }
+    stored = {record[3]: record[6] for record in written if record[4] == "MORTGAGE30US"}
     assert [str(stored[date(2026, i + 1, 1)]) for i in range(len(FRACTIONAL))] == [
         str(v) for v in FRACTIONAL
     ]

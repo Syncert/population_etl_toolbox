@@ -833,7 +833,9 @@ def test_a_stored_fred_value_must_be_the_token_fred_published(
             )
             (outcome,) = fred_value_exactness(cursor, {})
             assert outcome.result == "fail"
-            assert f"{FRED_SERVED_SERIES}|{FRED_SERVED_DATE}|18|17.5" in outcome.evidence
+            assert (
+                f"{FRED_SERVED_SERIES}|{FRED_SERVED_DATE}|18|17.5" in outcome.evidence
+            )
     finally:
         database_connection.rollback()
         database_connection.close()
