@@ -38,6 +38,16 @@ CREATE TABLE IF NOT EXISTS control.census_lodes_file (
     )
 );
 
+-- Format 8.5 replaced the state-wide checksum list with one checksum file
+-- beside each data file: a run from 8.5 on keeps each file's checksum
+-- capture on its file row, and its slice names none. Runs captured under
+-- 8.4 keep the state list they were verified against.
+ALTER TABLE control.census_lodes_slice
+    ALTER COLUMN checksum_capture_id DROP NOT NULL;
+ALTER TABLE control.census_lodes_file
+    ADD COLUMN IF NOT EXISTS checksum_capture_id UUID
+        REFERENCES raw_capture.response_capture(capture_id);
+
 CREATE TABLE IF NOT EXISTS silver_census_lodes.quarantine (
     quarantine_sk BIGSERIAL PRIMARY KEY,
     run_id UUID NOT NULL REFERENCES control.ingestion_run(run_id),

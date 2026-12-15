@@ -1,0 +1,1298 @@
+Data File: CMS80ST(Description Only Codebook)
+
+1) STATENA
+STATE NAME
+
+
+2) STATE
+State Census Code
+
+
+3) NOCTOT80
+Total Number of Churches (1980)--ALL CHURCHES
+
+
+4) MEMTOT80
+Total Number of Members (1980)--ALL MEMBERS
+
+
+5) ADHTOT80
+Total Number of Adherents (1980)--ALL ADHERENTS
+
+
+6) TOTPOP
+Total population, 1980
+
+
+7) ADVCC_C
+Number of Churches (1980)--ADVENT CHRISTIAN CHURCH--Denomination Code 1
+
+
+8) ADVCC_M
+Number of Members (1980)--ADVENT CHRISTIAN CHURCH--Denomination Code 1
+
+
+9) ADVCC_A
+Number of Adherents (1980)--ADVENT CHRISTIAN CHURCH--Denomination Code 1
+
+
+10) AMEZ_C
+Number of Churches (1980)--AFRICAN METHODIST EPISCOPAL ZION CHURCH--Denomination Code 5
+
+
+11) AMEZ_M
+Number of Members (1980)--AFRICAN METHODIST EPISCOPAL ZION CHURCH--Denomination Code 5
+
+
+12) AMEZ_A
+Number of Adherents (1980)--AFRICAN METHODIST EPISCOPAL ZION CHURCH--Denomination Code 5
+
+
+13) AMANA_C
+Number of Churches (1980)--AMANA CHURCH SOCIETY--Denomination Code 15
+
+
+14) AMANA_M
+Number of Members (1980)--AMANA CHURCH SOCIETY--Denomination Code 15
+
+
+15) AMANA_A
+Number of Adherents (1980)--AMANA CHURCH SOCIETY--Denomination Code 15
+
+
+16) ABA_C
+Number of Churches (1980)--AMERICAN BAPTIST ASSOCIATION--Denomination Code 17
+
+
+17) ABA_M
+Number of Members (1980)--AMERICAN BAPTIST ASSOCIATION--Denomination Code 17
+
+
+18) ABA_A
+Number of Adherents (1980)--AMERICAN BAPTIST ASSOCIATION--Denomination Code 17
+
+
+19) AMBAPT_C
+Number of Churches (1980)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+20) AMBAPT_M
+Number of Members (1980)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+21) AMBAPT_A
+Number of Adherents (1980)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+22) APOSCC_C
+Number of Churches (1980)--APOSTOLIC CHRISTIAN CHURCH (NAZAREAN)--Denomination Code 39
+
+
+23) APOSCC_M
+Number of Members (1980)--APOSTOLIC CHRISTIAN CHURCH (NAZAREAN)--Denomination Code 39
+
+
+24) APOSCC_A
+Number of Adherents (1980)--APOSTOLIC CHRISTIAN CHURCH (NAZAREAN)--Denomination Code 39
+
+
+25) APOSLU_C
+Number of Churches (1980)--APOSTOLIC LUTHERAN CHURCH OF AMERICA--Denomination Code 45
+
+
+26) APOSLU_M
+Number of Members (1980)--APOSTOLIC LUTHERAN CHURCH OF AMERICA--Denomination Code 45
+
+
+27) APOSLU_A
+Number of Adherents (1980)--APOSTOLIC LUTHERAN CHURCH OF AMERICA--Denomination Code 45
+
+
+28) ARAPOS_C
+Number of Churches (1980)--ARMENIAN APOSTOLIC CHURCH OF AMER EASTERN PRELACY--Denomination Code 49
+
+
+29) ARAPOS_M
+Number of Members (1980)--ARMENIAN APOSTOLIC CHURCH OF AMER EASTERN PRELACY--Denomination Code 49
+
+
+30) ARAPOS_A
+Number of Adherents (1980)--ARMENIAN APOSTOLIC CHURCH OF AMER EASTERN PRELACY--Denomination Code 49
+
+
+31) AOG_C
+Number of Churches (1980)--ASSEMBLIES OF GOD--Denomination Code 53
+
+
+32) AOG_M
+Number of Members (1980)--ASSEMBLIES OF GOD--Denomination Code 53
+
+
+33) AOG_A
+Number of Adherents (1980)--ASSEMBLIES OF GOD--Denomination Code 53
+
+
+34) ARPC_C
+Number of Churches (1980)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+35) ARPC_M
+Number of Members (1980)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+36) ARPC_A
+Number of Adherents (1980)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+37) BMAA_C
+Number of Churches (1980)--BAPTIST GENERAL CONFERENCE--Denomination Code 57
+
+
+38) BMAA_M
+Number of Members (1980)--BAPTIST GENERAL CONFERENCE--Denomination Code 57
+
+
+39) BMAA_A
+Number of Adherents (1980)--BAPTIST GENERAL CONFERENCE--Denomination Code 57
+
+
+40) BMA_C
+Number of Churches (1980)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+41) BMA_M
+Number of Members (1980)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+42) BMA_A
+Number of Adherents (1980)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+43) BAMISH_C
+Number of Churches (1980)--BEACHY AMISH MENNONITE CHURCHES--Denomination Code 61
+
+
+44) BAMISH_M
+Number of Members (1980)--BEACHY AMISH MENNONITE CHURCHES--Denomination Code 61
+
+
+45) BAMISH_A
+Number of Adherents (1980)--BEACHY AMISH MENNONITE CHURCHES--Denomination Code 61
+
+
+46) BEREAN_C
+Number of Churches (1980)--BEREAN FUNDAMENTAL CHURCH--Denomination Code 63
+
+
+47) BEREAN_M
+Number of Members (1980)--BEREAN FUNDAMENTAL CHURCH--Denomination Code 63
+
+
+48) BEREAN_A
+Number of Adherents (1980)--BEREAN FUNDAMENTAL CHURCH--Denomination Code 63
+
+
+49) BETHEL_C
+Number of Churches (1980)--BETHEL MINISTERIAL ASSOCIATION, INC.--Denomination Code 65
+
+
+50) BETHEL_M
+Number of Members (1980)--BETHEL MINISTERIAL ASSOCIATION, INC.--Denomination Code 65
+
+
+51) BETHEL_A
+Number of Adherents (1980)--BETHEL MINISTERIAL ASSOCIATION, INC.--Denomination Code 65
+
+
+52) BIBLCC_C
+Number of Churches (1980)--BIBLE CHURCH OF CHRIST, INC., THE--Denomination Code 66
+
+
+53) BIBLCC_M
+Number of Members (1980)--BIBLE CHURCH OF CHRIST, INC., THE--Denomination Code 66
+
+
+54) BIBLCC_A
+Number of Adherents (1980)--BIBLE CHURCH OF CHRIST, INC., THE--Denomination Code 66
+
+
+55) BRETAS_C
+Number of Churches (1980)--BRETHREN CHURCH (ASHLAND, OHIO)--Denomination Code 71
+
+
+56) BRETAS_M
+Number of Members (1980)--BRETHREN CHURCH (ASHLAND, OHIO)--Denomination Code 71
+
+
+57) BRETAS_A
+Number of Adherents (1980)--BRETHREN CHURCH (ASHLAND, OHIO)--Denomination Code 71
+
+
+58) BCC_C
+Number of Churches (1980)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+59) BCC_M
+Number of Members (1980)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+60) BCC_A
+Number of Adherents (1980)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+61) CATH_C
+Number of Churches (1980)--CATHOLIC CHURCH--Denomination Code 81
+
+
+62) CATH_M
+Number of Members (1980)--CATHOLIC CHURCH--Denomination Code 81
+
+
+63) CATH_A
+Number of Adherents (1980)--CATHOLIC CHURCH--Denomination Code 81
+
+
+64) CCC_C
+Number of Churches (1980)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+65) CCC_M
+Number of Members (1980)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+66) CCC_A
+Number of Adherents (1980)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+67) CMALLI_C
+Number of Churches (1980)--CHRISTIAN AND MISSIONARY ALLIANCE, THE--Denomination Code 89
+
+
+68) CMALLI_M
+Number of Members (1980)--CHRISTIAN AND MISSIONARY ALLIANCE, THE--Denomination Code 89
+
+
+69) CMALLI_A
+Number of Adherents (1980)--CHRISTIAN AND MISSIONARY ALLIANCE, THE--Denomination Code 89
+
+
+70) CCATH_C
+Number of Churches (1980)--CHRISTIAN CATHOLIC CHURCH--Denomination Code 91
+
+
+71) CCATH_M
+Number of Members (1980)--CHRISTIAN CATHOLIC CHURCH --Denomination Code 91
+
+
+72) CCATH_A
+Number of Adherents (1980)--CHRISTIAN CATHOLIC CHURCH --Denomination Code 91
+
+
+73) DOFC_C
+Number of Churches (1980)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+74) DOFC_M
+Number of Members (1980)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+75) DOFC_A
+Number of Adherents (1980)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+76) CCCC_C
+Number of Churches (1980)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+77) CCCC_M
+Number of Members (1980)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+78) CCCC_A
+Number of Adherents (1980)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+79) CME_C
+Number of Churches (1980)--CHRISTIAN METHODIST EPISCOPAL CHURCH--Denomination Code 101
+
+
+80) CME_M
+Number of Members (1980)--CHRISTIAN METHODIST EPISCOPAL CHURCH--Denomination Code 101
+
+
+81) CME_A
+Number of Adherents (1980)--CHRISTIAN METHODIST EPISCOPAL CHURCH--Denomination Code 101
+
+
+82) CRC_C
+Number of Churches (1980)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+83) CRC_M
+Number of Members (1980)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+84) CRC_A
+Number of Adherents (1980)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+85) CHRU_C
+Number of Churches (1980)--CHRISTIAN UNION--Denomination Code 107
+
+
+86) CHRU_M
+Number of Members (1980)--CHRISTIAN UNION--Denomination Code 107
+
+
+87) CHRU_A
+Number of Adherents (1980)--CHRISTIAN UNION--Denomination Code 107
+
+
+88) CGGC_C
+Number of Churches (1980)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH) OREGON ILL.--Denomination Code 121
+
+
+89) CGGC_M
+Number of Members (1980)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH) OREGON ILL.--Denomination Code 121
+
+
+90) CGGC_A
+Number of Adherents (1980)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH) OREGON ILL.--Denomination Code 121
+
+
+91) CGIN_C
+Number of Churches (1980)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+92) CGIN_M
+Number of Members (1980)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+93) CGIN_A
+Number of Adherents (1980)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+94) CGTN_C
+Number of Churches (1980)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+95) CGTN_M
+Number of Members (1980)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+96) CGTN_A
+Number of Adherents (1980)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+97) CGOD7_C
+Number of Churches (1980)--CHURCH OF GOD (SEVENTH DAY), DENVER, COLORADO, THE--Denomination Code 133
+
+
+98) CGOD7_M
+Number of Members (1980)--CHURCH OF GOD (SEVENTH DAY), DENVER, COLORADO, THE--Denomination Code 133
+
+
+99) CGOD7_A
+Number of Adherents (1980)--CHURCH OF GOD (SEVENTH DAY), DENVER, COLORADO, THE--Denomination Code 133
+
+
+100) CGODMN_C
+Number of Churches (1980)--CHURCH OF GOD IN CHRIST (MENNONITE)--Denomination Code 143
+
+
+101) CGODMN_M
+Number of Members (1980)--CHURCH OF GOD IN CHRIST (MENNONITE)--Denomination Code 143
+
+
+102) CGODMN_A
+Number of Adherents (1980)--CHURCH OF GOD IN CHRIST (MENNONITE)--Denomination Code 143
+
+
+103) BICKER_C
+Number of Churches (1980)--CHURCH OF JESUS CHRIST, THE (BICKERTONITES)--Denomination Code 149
+
+
+104) BICKER_M
+Number of Members (1980)--CHURCH OF JESUS CHRIST, THE (BICKERTONITES)--Denomination Code 149
+
+
+105) BICKER_A
+Number of Adherents (1980)--CHURCH OF JESUS CHRIST, THE (BICKERTONITES)--Denomination Code 149
+
+
+106) LDS_C
+Number of Churches (1980)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS THE--Denomination Code 151
+
+
+107) LDS_M
+Number of Members (1980)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS THE--Denomination Code 151
+
+
+108) LDS_A
+Number of Adherents (1980)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS THE--Denomination Code 151
+
+
+109) COB_C
+Number of Churches (1980)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+110) COB_M
+Number of Members (1980)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+111) COB_A
+Number of Adherents (1980)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+112) LUBRET_C
+Number of Churches (1980)--CHURCH OF THE LUTHERAN BRETHREN OF AMERICA--Denomination Code 163
+
+
+113) LUBRET_M
+Number of Members (1980)--CHURCH OF THE LUTHERAN BRETHREN OF AMERICA--Denomination Code 163
+
+
+114) LUBRET_A
+Number of Adherents (1980)--CHURCH OF THE LUTHERAN BRETHREN OF AMERICA--Denomination Code 163
+
+
+115) LUCONF_C
+Number of Churches (1980)--CHURCH OF THE LUTHERAN CONFESSION--Denomination Code 164
+
+
+116) LUCONF_M
+Number of Members (1980)--CHURCH OF THE LUTHERAN CONFESSION--Denomination Code 164
+
+
+117) LUCONF_A
+Number of Adherents (1980)--CHURCH OF THE LUTHERAN CONFESSION--Denomination Code 164
+
+
+118) NAZ_C
+Number of Churches (1980)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+119) NAZ_M
+Number of Members (1980)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+120) NAZ_A
+Number of Adherents (1980)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+121) CCHRIS_C
+Number of Churches (1980)--CHURCHES OF CHRIST--Denomination Code 167
+
+
+122) CCHRIS_M
+Number of Members (1980)--CHURCHES OF CHRIST--Denomination Code 167
+
+
+123) CCHRIS_A
+Number of Adherents (1980)--CHURCHES OF CHRIST--Denomination Code 167
+
+
+124) NACCC_C
+Number of Churches (1980)--CONGREGATIONAL CHRISTIAN CHURCHES, NATIONAL ASSOC OF--Denomination Code 175
+
+
+125) NACCC_M
+Number of Members (1980)--CONGREGATIONAL CHRISTIAN CHURCHES, NATIONAL ASSOC OF--Denomination Code 175
+
+
+126) NACCC_A
+Number of Adherents (1980)--CONGREGATIONAL CHRISTIAN CHURCHES, NATIONAL ASSOC OF--Denomination Code 175
+
+
+127) CONGHL_C
+Number of Churches (1980)--CONGREGATIONAL HOLINESS CHURCH--Denomination Code 177
+
+
+128) CONGHL_M
+Number of Members (1980)--CONGREGATIONAL HOLINESS CHURCH--Denomination Code 177
+
+
+129) CONGHL_A
+Number of Adherents (1980)--CONGREGATIONAL HOLINESS CHURCH--Denomination Code 177
+
+
+130) CBAPT_C
+Number of Churches (1980)--CONSERVATIVE BAPTIST ASSOCIATION OF AMERICA--Denomination Code 179
+
+
+131) CBAPT_M
+Number of Members (1980)--CONSERVATIVE BAPTIST ASSOCIATION OF AMERICA--Denomination Code 179
+
+
+132) CBAPT_A
+Number of Adherents (1980)--CONSERVATIVE BAPTIST ASSOCIATION OF AMERICA--Denomination Code 179
+
+
+133) CCONG_C
+Number of Churches (1980)--CONSERVATIVE CONGREGATIONAL CHRISTIAN CONFERENCE--Denomination Code 181
+
+
+134) CCONG_M
+Number of Members (1980)--CONSERVATIVE CONGREGATIONAL CHRISTIAN CONFERENCE--Denomination Code 181
+
+
+135) CCONG_A
+Number of Adherents (1980)--CONSERVATIVE CONGREGATIONAL CHRISTIAN CONFERENCE--Denomination Code 181
+
+
+136) CPC_C
+Number of Churches (1980)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+137) CPC_M
+Number of Members (1980)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+138) CPC_A
+Number of Adherents (1980)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+139) EPISC_C
+Number of Churches (1980)--EPISCOPAL CHURCH, THE--Denomination Code 193
+
+
+140) EPISC_M
+Number of Members (1980)--EPISCOPAL CHURCH, THE--Denomination Code 193
+
+
+141) EPISC_A
+Number of Adherents (1980)--EPISCOPAL CHURCH, THE--Denomination Code 193
+
+
+142) EELUTH_C
+Number of Churches (1980)--ESTONIAN EVANGELICAL LUTHERAN CHURCH--Denomination Code 195
+
+
+143) EELUTH_M
+Number of Members (1980)--ESTONIAN EVANGELICAL LUTHERAN CHURCH--Denomination Code 195
+
+
+144) EELUTH_A
+Number of Adherents (1980)--ESTONIAN EVANGELICAL LUTHERAN CHURCH--Denomination Code 195
+
+
+145) EVANNA_C
+Number of Churches (1980)--EVANGELICAL CHURCH OF NORTH AMERICA, THE--Denomination Code 197
+
+
+146) EVANNA_M
+Number of Members (1980)--EVANGELICAL CHURCH OF NORTH AMERICA, THE--Denomination Code 197
+
+
+147) EVANNA_A
+Number of Adherents (1980)--EVANGELICAL CHURCH OF NORTH AMERICA, THE--Denomination Code 197
+
+
+148) EVANCC_C
+Number of Churches (1980)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+149) EVANCC_M
+Number of Members (1980)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+150) EVANCC_A
+Number of Adherents (1980)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+151) EVANCV_C
+Number of Churches (1980)--EVANGELICAL COVENANT CHURCH OF AMERICA, THE--Denomination Code 201
+
+
+152) EVANCV_M
+Number of Members (1980)--EVANGELICAL COVENANT CHURCH OF AMERICA, THE--Denomination Code 201
+
+
+153) EVANCV_A
+Number of Adherents (1980)--EVANGELICAL COVENANT CHURCH OF AMERICA, THE--Denomination Code 201
+
+
+154) EVFREE_C
+Number of Churches (1980)--EVANGELICAL FREE CHURCH OF AMERICA THE--Denomination Code 203
+
+
+155) EVFREE_M
+Number of Members (1980)--EVANGELICAL FREE CHURCH OF AMERICA THE--Denomination Code 203
+
+
+156) EVFREE_A
+Number of Adherents (1980)--EVANGELICAL FREE CHURCH OF AMERICA THE--Denomination Code 203
+
+
+157) ELCA_C
+Number of Churches (1980)--EVANGELICAL LUTHERAN CHURCH IN AMERICA; Note: This count includes The American Lutheran Church, the Lutheran Church in America, and the Association of Evangelical Lutheran Churches. These denominations merged to become the Evangelical Lutheran Church in America between 1980 and 1990 enumerations.--Denomination Code 207
+
+
+158) ELCA_M
+Number of Members (1980)-- EVANGELICAL LUTHERAN CHURCH IN AMERICA; Note: This count includes The American Lutheran Church, the Lutheran Church in America, and the Association of Evangelical Lutheran Churches. These denominations merged to become the Evangelical Lutheran Church in America between the 1980 and 1990 enumerations.--Denomination Code 207
+
+
+159) ELCA_A
+Number of Adherents (1980)-- EVANGELICAL LUTHERAN CHURCH IN AMERICA; Note: This count includes The American Lutheran Church, the Lutheran Church in America, and the Association of Evangelical Lutheran Churches. These denominations merged to become the Evangelical Lutheran Church in America between the 1980 and 1990 enumerations.--Denomination Code 207
+
+
+160) ELSYN_C
+Number of Churches (1980)--EVANGELICAL LUTHERAN SYNOD--Denomination Code 209
+
+
+161) ELSYN_M
+Number of Members (1980)--EVANGELICAL LUTHERAN SYNOD--Denomination Code 209
+
+
+162) ELSYN_A
+Number of Adherents (1980)--EVANGELICAL LUTHERAN SYNOD--Denomination Code 209
+
+
+163) EVMENN_C
+Number of Churches (1980)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+164) EVMENN_M
+Number of Members (1980)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+165) EVMENN_A
+Number of Adherents (1980)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+166) EVMENC_C
+Number of Churches (1980)--EVANGELICAL MENNONITE CHURCH, INC.--Denomination Code 213
+
+
+167) EVMENC_M
+Number of Members (1980)--EVANGELICAL MENNONITE CHURCH, INC.--Denomination Code 213
+
+
+168) EVMENC_A
+Number of Adherents (1980)--EVANGELICAL MENNONITE CHURCH, INC.--Denomination Code 213
+
+
+169) EVMETH_C
+Number of Churches (1980)--EVANGELICAL METHODIST CHURCH--Denomination Code 215
+
+
+170) EVMETH_M
+Number of Members (1980)--EVANGELICAL METHODIST CHURCH--Denomination Code 215
+
+
+171) EVMETH_A
+Number of Adherents (1980)--EVANGELICAL METHODIST CHURCH--Denomination Code 215
+
+
+172) FIREBP_C
+Number of Churches (1980)--FIRE BAPTIZED HOLINESS CHURCH (WESLEYAN) THE--Denomination Code 217
+
+
+173) FIREBP_M
+Number of Members (1980)--FIRE BAPTIZED HOLINESS CHURCH (WESLEYAN) THE--Denomination Code 217
+
+
+174) FIREBP_A
+Number of Adherents (1980)--FIRE BAPTIZED HOLINESS CHURCH (WESLEYAN) THE--Denomination Code 217
+
+
+175) FREELU_C
+Number of Churches (1980)--FREE LUTHERAN CONGREGATIONS THE ASSOCIATION OF--Denomination Code 220
+
+
+176) FREELU_M
+Number of Members (1980)--FREE LUTHERAN CONGREGATIONS THE ASSOCIATION OF--Denomination Code 220
+
+
+177) FREELU_A
+Number of Adherents (1980)--FREE LUTHERAN CONGREGATIONS THE ASSOCIATION OF--Denomination Code 220
+
+
+178) FMETH_C
+Number of Churches (1980)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+179) FMETH_M
+Number of Members (1980)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+180) FMETH_A
+Number of Adherents (1980)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+181) FRIEND_C
+Number of Churches (1980)--FRIENDS--Denomination Code 226
+
+
+182) FRIEND_M
+Number of Members (1980)--FRIENDS--Denomination Code 226
+
+
+183) FRIEND_A
+Number of Adherents (1980)--FRIENDS--Denomination Code 226
+
+
+184) NEWJER_C
+Number of Churches (1980)--GENERAL CHURCH OF THE NEW JERUSALEM--Denomination Code 233
+
+
+185) NEWJER_M
+Number of Members (1980)--GENERAL CHURCH OF THE NEW JERUSALEM--Denomination Code 233
+
+
+186) NEWJER_A
+Number of Adherents (1980)--GENERAL CHURCH OF THE NEW JERUSALEM--Denomination Code 233
+
+
+187) GCMENN_C
+Number of Churches (1980)--GENERAL CONFERENCE OF MENNONITE BRETHREN CHURCHES--Denomination Code 237
+
+
+188) GCMENN_M
+Number of Members (1980)--GENERAL CONFERENCE OF MENNONITE BRETHREN CHURCHES--Denomination Code 237
+
+
+189) GCMENN_A
+Number of Adherents (1980)--GENERAL CONFERENCE OF MENNONITE BRETHREN CHURCHES--Denomination Code 237
+
+
+190) SWEDBG_C
+Number of Churches (1980)--GENERAL CONVENTION OF THE NEW JERUSALEM IN THE U.S.A. 'THE SWEDENBORGIAN CHURCH'--Denomination Code 239
+
+
+191) SWEDBG_M
+Number of Members (1980)--GENERAL CONVENTION OF THE NEW JERUSALEM IN THE U.S.A. 'THE SWEDENBORGIAN CHURCH'--Denomination Code 239
+
+
+192) SWEDBG_A
+Number of Adherents (1980)--GENERAL CONVENTION OF THE NEW JERUSALEM IN THE U.S.A. 'THE SWEDENBORGIAN CHURCH'--Denomination Code 239
+
+
+193) GRBRET_C
+Number of Churches (1980)--GRACE BRETHREN CHURCHES, FELLOWSHIP OF--Denomination Code 244
+
+
+194) GRBRET_M
+Number of Members (1980)--GRACE BRETHREN CHURCHES, FELLOWSHIP OF--Denomination Code 244
+
+
+195) GRBRET_A
+Number of Adherents (1980)--GRACE BRETHREN CHURCHES, FELLOWSHIP OF--Denomination Code 244
+
+
+196) HOLINS_C
+Number of Churches (1980)--HOLINESS CHURCH OF GOD, INC., THE--Denomination Code 247
+
+
+197) HOLINS_M
+Number of Members (1980)--HOLINESS CHURCH OF GOD, INC., THE--Denomination Code 247
+
+
+198) HOLINS_A
+Number of Adherents (1980)--HOLINESS CHURCH OF GOD, INC., THE--Denomination Code 247
+
+
+199) FOURSQ_C
+Number of Churches (1980)--INTERNATIONAL CHURCH OF THE FOURSQUARE GOSPEL--Denomination Code 263
+
+
+200) FOURSQ_M
+Number of Members (1980)--INTERNATIONAL CHURCH OF THE FOURSQUARE GOSPEL--Denomination Code 263
+
+
+201) FOURSQ_A
+Number of Adherents (1980)--INTERNATIONAL CHURCH OF THE FOURSQUARE GOSPEL--Denomination Code 263
+
+
+202) LATVLU_C
+Number of Churches (1980)--LATVIAN EVANGELICAL LUTHERAN CHURCH IN AMERICA THE--Denomination Code 274
+
+
+203) LATVLU_M
+Number of Members (1980)--LATVIAN EVANGELICAL LUTHERAN CHURCH IN AMERICA THE--Denomination Code 274
+
+
+204) LATVLU_A
+Number of Adherents (1980)--LATVIAN EVANGELICAL LUTHERAN CHURCH IN AMERICA THE--Denomination Code 274
+
+
+205) LCMS_C
+Number of Churches (1980)--LUTHERAN CHURCH - MISSOURI SYNOD THE--Denomination Code 283
+
+
+206) LCMS_M
+Number of Members (1980)--LUTHERAN CHURCH - MISSOURI SYNOD THE--Denomination Code 283
+
+
+207) LCMS_A
+Number of Adherents (1980)--LUTHERAN CHURCH - MISSOURI SYNOD THE--Denomination Code 283
+
+
+208) MENNT_C
+Number of Churches (1980)--MENNONITE CHURCH--Denomination Code 285
+
+
+209) MENNT_M
+Number of Members (1980)--MENNONITE CHURCH--Denomination Code 285
+
+
+210) MENNT_A
+Number of Adherents (1980)--MENNONITE CHURCH--Denomination Code 285
+
+
+211) MENNGC_C
+Number of Churches (1980)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+212) MENNGC_M
+Number of Members (1980)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+213) MENNGC_A
+Number of Adherents (1980)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+214) METRCC_C
+Number of Churches (1980)--METROPOLITAN COMMUNITY CHURCHES, UNIVERSAL FELLOWSHIP OF--Denomination Code 290
+
+
+215) METRCC_M
+Number of Members (1980)--METROPOLITAN COMMUNITY CHURCHES, UNIVERSAL FELLOWSHIP OF--Denomination Code 290
+
+
+216) METRCC_A
+Number of Adherents (1980)--METROPOLITAN COMMUNITY CHURCHES, UNIVERSAL FELLOWSHIP OF--Denomination Code 290
+
+
+217) MISSCH_C
+Number of Churches (1980)--MISSIONARY CHURCH THE--Denomination Code 291
+
+
+218) MISSCH_M
+Number of Members (1980)--MISSIONARY CHURCH THE--Denomination Code 291
+
+
+219) MISSCH_A
+Number of Adherents (1980)--MISSIONARY CHURCH THE--Denomination Code 291
+
+
+220) MORAVN_C
+Number of Churches (1980)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+221) MORAVN_M
+Number of Members (1980)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+222) MORAVN_A
+Number of Adherents (1980)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+223) MORAVS_C
+Number of Churches (1980)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+224) MORAVS_M
+Number of Members (1980)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+225) MORAVS_A
+Number of Adherents (1980)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+226) NABC_C
+Number of Churches (1980)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+227) NABC_M
+Number of Members (1980)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+228) NABC_A
+Number of Adherents (1980)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+229) OOAMIS_C
+Number of Churches (1980)--OLD ORDER AMISH CHURCH--Denomination Code 323
+
+
+230) OOAMIS_M
+Number of Members (1980)--OLD ORDER AMISH CHURCH--Denomination Code 323
+
+
+231) OOAMIS_A
+Number of Adherents (1980)--OLD ORDER AMISH CHURCH--Denomination Code 323
+
+
+232) OPBIBL_C
+Number of Churches (1980)--OPEN BIBLE STANDARD CHURCHES, INC.--Denomination Code 329
+
+
+233) OPBIBL_M
+Number of Members (1980)--OPEN BIBLE STANDARD CHURCHES, INC.--Denomination Code 329
+
+
+234) OPBIBL_A
+Number of Adherents (1980)--OPEN BIBLE STANDARD CHURCHES, INC.--Denomination Code 329
+
+
+235) OPC_C
+Number of Churches (1980)--ORTHODOX PRESBYTERIAN CHURCH, THE--Denomination Code 335
+
+
+236) OPC_M
+Number of Members (1980)--ORTHODOX PRESBYTERIAN CHURCH, THE--Denomination Code 335
+
+
+237) OPC_A
+Number of Adherents (1980)--ORTHODOX PRESBYTERIAN CHURCH, THE--Denomination Code 335
+
+
+238) PENTFW_C
+Number of Churches (1980)--PENTECOSTAL FREE WILL BAPTIST CHURCH, INC., THE--Denomination Code 347
+
+
+239) PENTFW_M
+Number of Members (1980)--PENTECOSTAL FREE WILL BAPTIST CHURCH, INC., THE--Denomination Code 347
+
+
+240) PENTFW_A
+Number of Adherents (1980)--PENTECOSTAL FREE WILL BAPTIST CHURCH, INC., THE--Denomination Code 347
+
+
+241) PENTHL_C
+Number of Churches (1980)--PENTECOSTAL HOLINESS CHURCH, INC.--Denomination Code 349
+
+
+242) PENTHL_M
+Number of Members (1980)--PENTECOSTAL HOLINESS CHURCH, INC.--Denomination Code 349
+
+
+243) PENTHL_A
+Number of Adherents (1980)--PENTECOSTAL HOLINESS CHURCH, INC.--Denomination Code 349
+
+
+244) CHRBRE_C
+Number of Churches (1980)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+245) CHRBRE_M
+Number of Members (1980)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+246) CHRBRE_A
+Number of Adherents (1980)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+247) PCUSA_C
+Number of Churches (1980)--PRESBYTERIAN CHURCH (USA); Note: This count includes both the Presbyterian Church in the United States and the United Presbyterian Church in the U.S.A. which merged to form the Presbyterian Church (U.S.A.) between the 1980 and 1990 enumerations.--Denomination Code 355
+
+
+248) PCUSA_M
+Number of Members (1980)-- PRESBYTERIAN CHURCH (USA); Note: This count includes both the Presbyterian Church in the United States and the United Presbyterian Church in the U.S.A. which merged to form the Presbyterian Church (U.S.A.) between the 1980 and 1990 enumerations.--Denomination Code 355
+
+
+249) PCUSA_A
+Number of Adherents (1980)-- PRESBYTERIAN CHURCH (USA); Note: This count includes both the Presbyterian Church in the United States and the United Presbyterian Church in the U.S.A. which merged to form the Presbyterian Church (U.S.A.) between the 1980 and 1990 enumerations.--Denomination Code 355
+
+
+250) PRESCA_C
+Number of Churches (1980)--PRESBYTERIAN CHURCH IN AMERICA--Denomination Code 356
+
+
+251) PRESCA_M
+Number of Members (1980)--PRESBYTERIAN CHURCH IN AMERICA--Denomination Code 356
+
+
+252) PRESCA_A
+Number of Adherents (1980)--PRESBYTERIAN CHURCH IN AMERICA--Denomination Code 356
+
+
+253) PADVCC_C
+Number of Churches (1980)--PRIMITIVE ADVENT CHRISTIAN CHURCH--Denomination Code 359
+
+
+254) PADVCC_M
+Number of Members (1980)--PRIMITIVE ADVENT CHRISTIAN CHURCH--Denomination Code 359
+
+
+255) PADVCC_A
+Number of Adherents (1980)--PRIMITIVE ADVENT CHRISTIAN CHURCH--Denomination Code 359
+
+
+256) PRMETH_C
+Number of Churches (1980)--PRIMITIVE METHODIST CHURCH U.S.A.--Denomination Code 363
+
+
+257) PRMETH_M
+Number of Members (1980)--PRIMITIVE METHODIST CHURCH U.S.A.--Denomination Code 363
+
+
+258) PRMETH_A
+Number of Adherents (1980)--PRIMITIVE METHODIST CHURCH U.S.A.--Denomination Code 363
+
+
+259) PRCONF_C
+Number of Churches (1980)--THE PROTESTANT CONFERENCE (LUTHERAN)--Denomination Code 367
+
+
+260) PRCONF_M
+Number of Members (1980)--THE PROTESTANT CONFERENCE (LUTHERAN)--Denomination Code 367
+
+
+261) PRCONF_A
+Number of Adherents (1980)--THE PROTESTANT CONFERENCE (LUTHERAN)--Denomination Code 367
+
+
+262) PREFCA_C
+Number of Churches (1980)--PROTESTANT REFORMED CHURCHES IN AMERICA--Denomination Code 369
+
+
+263) PREFCA_M
+Number of Members (1980)--PROTESTANT REFORMED CHURCHES IN AMERICA--Denomination Code 369
+
+
+264) PREFCA_A
+Number of Adherents (1980)--PROTESTANT REFORMED CHURCHES IN AMERICA--Denomination Code 369
+
+
+265) REFCH_C
+Number of Churches (1980)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+266) REFCH_M
+Number of Members (1980)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+267) REFCH_A
+Number of Adherents (1980)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+268) REPISC_C
+Number of Churches (1980)--REFORMED EPISCOPAL CHURCH--Denomination Code 375
+
+
+269) REPISC_M
+Number of Members (1980)--REFORMED EPISCOPAL CHURCH--Denomination Code 375
+
+
+270) REPISC_A
+Number of Adherents (1980)--REFORMED EPISCOPAL CHURCH--Denomination Code 375
+
+
+271) RFPRES_C
+Number of Churches (1980)--ROMANIAN ORTHODOX EPISCOPATE OF AMERICA--Denomination Code 383
+
+
+272) RFPRES_M
+Number of Members (1980)--ROMANIAN ORTHODOX EPISCOPATE OF AMERICA--Denomination Code 383
+
+
+273) RFPRES_A
+Number of Adherents (1980)--ROMANIAN ORTHODOX EPISCOPATE OF AMERICA--Denomination Code 383
+
+
+274) ROMORT_C
+Number of Churches (1980)--ROMANIAN ORTHODOX CHURCH IN AMERICA, THE--Denomination Code 395
+
+
+275) ROMORT_M
+Number of Members (1980)--ROMANIAN ORTHODOX CHURCH IN AMERICA, THE--Denomination Code 395
+
+
+276) ROMORT_A
+Number of Adherents (1980)--ROMANIAN ORTHODOX CHURCH IN AMERICA, THE--Denomination Code 395
+
+
+277) SARMY_C
+Number of Churches (1980)--SALVATION ARMY THE--Denomination Code 403
+
+
+278) SARMY_M
+Number of Members (1980)--SALVATION ARMY THE--Denomination Code 403
+
+
+279) SARMY_A
+Number of Adherents (1980)--SALVATION ARMY THE--Denomination Code 403
+
+
+280) SEPBAP_C
+Number of Churches (1980)--SEPARATE BAPTISTS IN CHRIST--Denomination Code 409
+
+
+281) SEPBAP_M
+Number of Members (1980)--SEPARATE BAPTISTS IN CHRIST--Denomination Code 409
+
+
+282) SEPBAP_A
+Number of Adherents (1980)--SEPARATE BAPTISTS IN CHRIST--Denomination Code 409
+
+
+283) SDA_C
+Number of Churches (1980)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+284) SDA_M
+Number of Members (1980)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+285) SDA_A
+Number of Adherents (1980)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+286) SDBGC_C
+Number of Churches (1980)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+287) SDBGC_M
+Number of Members (1980)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+288) SDBGC_A
+Number of Adherents (1980)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+289) SOBRET_C
+Number of Churches (1980)--SOCIAL BRETHREN--Denomination Code 417
+
+
+290) SOBRET_M
+Number of Members (1980)--SOCIAL BRETHREN--Denomination Code 417
+
+
+291) SOBRET_A
+Number of Adherents (1980)--SOCIAL BRETHREN--Denomination Code 417
+
+
+292) SBC_C
+Number of Churches (1980)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+293) SBC_M
+Number of Members (1980)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+294) SBC_A
+Number of Adherents (1980)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+295) SOMETH_C
+Number of Churches (1980)--THE SOUTHERN METHODIST CHURCH--Denomination Code 421
+
+
+296) SOMETH_M
+Number of Members (1980)--THE SOUTHERN METHODIST CHURCH--Denomination Code 421
+
+
+297) SOMETH_A
+Number of Adherents (1980)--THE SOUTHERN METHODIST CHURCH--Denomination Code 421
+
+
+298) SYRANT_C
+Number of Churches (1980)--SYRIAN ORTHODOX CHURCH OF ANTIOCH (ARCHDIOCESE OF THE U.S.A. AND CANADA)--Denomination Code 423
+
+
+299) SYRANT_M
+Number of Members (1980)--SYRIAN ORTHODOX CHURCH OF ANTIOCH (ARCHDIOCESE OF THE U.S.A. AND CANADA)--Denomination Code 423
+
+
+300) SYRANT_A
+Number of Adherents (1980)--SYRIAN ORTHODOX CHURCH OF ANTIOCH (ARCHDIOCESE OF THE U.S.A. AND CANADA)--Denomination Code 423
+
+
+301) UKRORT_C
+Number of Churches (1980)--UKRAINIAN ORTHODOX CHURCH OF AMER (ECUM PATR)--Denomination Code 431
+
+
+302) UKRORT_M
+Number of Members (1980)--UKRAINIAN ORTHODOX CHURCH OF AMER (ECUM PATR)--Denomination Code 431
+
+
+303) UKRORT_A
+Number of Adherents (1980)--UKRAINIAN ORTHODOX CHURCH OF AMER (ECUM PATR)--Denomination Code 431
+
+
+304) UNIT_C
+Number of Churches (1980)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+305) UNIT_M
+Number of Members (1980)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+306) UNIT_A
+Number of Adherents (1980)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+307) UNTCHR_C
+Number of Churches (1980)--UNITED CHRISTIAN CHURCH--Denomination Code 441
+
+
+308) UNTCHR_M
+Number of Members (1980)--UNITED CHRISTIAN CHURCH--Denomination Code 441
+
+
+309) UNTCHR_A
+Number of Adherents (1980)--UNITED CHRISTIAN CHURCH--Denomination Code 441
+
+
+310) UCC_C
+Number of Churches (1980)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+311) UCC_M
+Number of Members (1980)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+312) UCC_A
+Number of Adherents (1980)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+313) UMC_C
+Number of Churches (1980)--UNITED METHODIST CHURCH THE--Denomination Code 449
+
+
+314) UMC_M
+Number of Members (1980)--UNITED METHODIST CHURCH THE--Denomination Code 449
+
+
+315) UMC_A
+Number of Adherents (1980)--UNITED METHODIST CHURCH THE--Denomination Code 449
+
+
+316) UNZION_C
+Number of Churches (1980)--UNITED ZION CHURCH--Denomination Code 459
+
+
+317) UNZION_M
+Number of Members (1980)--UNITED ZION CHURCH--Denomination Code 459
+
+
+318) UNZION_A
+Number of Adherents (1980)--UNITED ZION CHURCH--Denomination Code 459
+
+
+319) WELS_C
+Number of Churches (1980)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+320) WELS_M
+Number of Members (1980)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+321) WELS_A
+Number of Adherents (1980)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+322) JEWISH_C
+Number of Churches (1980)--JEWISH ESTIMATE; Note: This count combines both Conservative and Reformed membership. This study does not provide an enumeration of Orthodox synagogue membership. With the assistance of the United Synagogue of America individual adult members of Conservative synagogues were identified. The Union of American Hebrew Congregations assisted in providing information on membership in Reform congregations.--Denomination Code 496
+
+
+323) JEWISH_M
+Number of Members (1980)--JEWISH ESTIMATE; Note: This count combines both Conservative and Reformed membership. This study does not provide an enumeration of Orthodox synagogue membership. With the assistance of the United Synagogue of America individual adult members of Conservative synagogues were identified. The Union of American Hebrew Congregations assisted in providing information on membership in Reform congregations.--Denomination Code 496
+
+
+324) JEWISH_A
+Number of Adherents (1980)--JEWISH ESTIMATE; Note: This count combines both Conservative and Reformed membership. This study does not provide an enumeration of Orthodox synagogue membership. With the assistance of the United Synagogue of America individual adult members of Conservative synagogues were identified. The Union of American Hebrew Congregations assisted in providing information on membership in Reform congregations.--Denomination Code 496
+
+

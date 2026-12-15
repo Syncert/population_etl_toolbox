@@ -3,7 +3,8 @@
 The checked-in files under ``tests/fixtures/census_lodes`` are Delaware's
 LODES8 files trimmed to the blocks of two tracts (Kent 0401xx, Sussex
 0501xx; origin-destination rows by work block), with the state's real
-``version.txt`` and a checksum list recomputed for the trimmed files. They
+``version.txt`` and each file's ``.csv.sha256sum`` recomputed for the
+trimmed file. They
 are played through the adapter's own capture path by a scripted client.
 """
 
@@ -73,14 +74,22 @@ def fixture_bytes(name: str) -> bytes:
 class FixtureClient:
     """Answers each path with its fixture, or a given override, or 404."""
 
-    def __init__(self, overrides: dict[str, bytes] | None = None) -> None:
+    def __init__(
+        self,
+        overrides: dict[str, bytes] | None = None,
+        *,
+        missing: tuple[str, ...] = (),
+    ) -> None:
         self.overrides = dict(overrides or {})
+        self.missing = set(missing)
         self.calls: list[str] = []
 
     def get(self, url: str, *, headers: dict[str, str]) -> httpx.Response:
         name = url.rsplit("/", 1)[1]
         self.calls.append(name)
         request = httpx.Request("GET", url)
+        if name in self.missing:
+            return httpx.Response(404, content=b"not found", request=request)
         if name in self.overrides:
             return httpx.Response(200, content=self.overrides[name], request=request)
         path = FIXTURE_DIR / name
@@ -147,6 +156,8 @@ def reviewed_warehouse(
                     (SOURCE_CODE,),
                 )
                 for table in (
+                    "gold_census_lodes.coverage_gap",
+                    "gold_census_lodes.observation_fact",
                     "silver_census_lodes.fact_area",
                     "silver_census_lodes.fact_flow",
                     "silver_census_lodes.quarantine",

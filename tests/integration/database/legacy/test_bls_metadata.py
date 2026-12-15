@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
+import requests
 from psycopg2.extensions import connection
 
 from data_ingestion_toolbox.bls import metadata
@@ -27,7 +28,19 @@ def test_live_bls_metadata_sync_retains_program_and_laus_geographies(
     try:
         assert metadata.sync_bls_datasets_table() >= len(programs)
         for program in programs:
-            assert metadata.sync_bls_series_metadata(program) > 0
+            try:
+                synced = metadata.sync_bls_series_metadata(program)
+            except requests.HTTPError as error:
+                # download.bls.gov refuses automated clients (ADR-0015); the
+                # pipeline keeps the stored list then, covered offline in
+                # tests/unit/bls/test_metadata.py. No client change is tried.
+                if getattr(error.response, "status_code", None) == 403:
+                    pytest.skip(
+                        f"download.bls.gov refused the {program!r} lists (403, "
+                        "ADR-0015)"
+                    )
+                raise
+            assert synced > 0
         reader = postgres_connection_factory()
         try:
             with reader.cursor() as cursor:

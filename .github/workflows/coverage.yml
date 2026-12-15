@@ -84,16 +84,18 @@ jobs:
           key: ${{ runner.os }}-pip-coverage-py311-${{ hashFiles('pyproject.toml') }}
 
       - name: Install API and test dependencies
+        # martin-test: the database tier decodes the place and metro tiles
+        # the warehouse functions return (DB-067).
         run: |
-          python -m pip install -e ".[api,dev]"
+          python -m pip install -e ".[api,dev,martin-test]"
           python -m pip check
 
       - name: Run deterministic unit coverage
-        # Covers: PERF-001 — deterministic unit tests must finish within 120 seconds.
+        # Covers: PERF-001 — deterministic unit tests must finish within 180 seconds.
         # --durations=25 names where the time went on every run, so a run that
         # nears the guard is diagnosable from its own log.
         run: >-
-          timeout 120s pytest tests/unit -q --tb=short --durations=25
+          timeout 180s pytest tests/unit -q --tb=short --durations=25
           --cov=apps --cov=data_ingestion_toolbox
           --cov-report=
           --junitxml=junit-coverage.xml

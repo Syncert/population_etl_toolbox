@@ -290,8 +290,12 @@ def _fetch_raw_rows(
                 ROW_NUMBER() OVER (
                     PARTITION BY observation.program, observation.series_id,
                                  observation.year, observation.period
-                    ORDER BY observation.is_latest DESC,
-                             capture.retrieved_at DESC,
+                    -- The newest read wins. BLS's `latest` flag marks a
+                    -- series' newest period within one answer, so an older
+                    -- read flagged its preliminary value latest while a later
+                    -- read carrying the revised value does not: ranking the
+                    -- flag first served the stale preliminary number.
+                    ORDER BY capture.retrieved_at DESC,
                              observation.capture_id DESC
                 ) AS revision_rank
             FROM silver_bls.observation_revision AS observation
@@ -482,6 +486,12 @@ def _transform_rows_to_silver_df(
             "seasonal_adjustment",
             "title",
         ],
+        # The revision's exact `Decimal`, carried untouched (ETL-142). Left to
+        # inference, polars fixes one decimal scale from the first 100 rows
+        # and rounds every later value to it: a program whose first series
+        # are whole-number employment levels stored CES hourly earnings of
+        # 32.75 as 33, and CPI's three-decimal indexes at one decimal.
+        schema_overrides={"value": pl.Object},
     )
 
     years = df.get_column("year").to_list()

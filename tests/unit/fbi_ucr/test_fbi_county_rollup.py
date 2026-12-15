@@ -9,6 +9,7 @@ contract of the single carved-out exception.
 from __future__ import annotations
 
 import re
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,7 @@ GOLD_DDL = (
 )
 
 
-def _rollup_body() -> str:
+def _view_body() -> str:
     sql = GOLD_DDL.read_text(encoding="utf-8")
     match = re.search(
         r"CREATE OR REPLACE VIEW gold_fbi\.county_rollup AS(?P<body>.*?);\s*\n",
@@ -30,6 +31,60 @@ def _rollup_body() -> str:
     )
     assert match is not None, "gold_fbi.county_rollup is not defined"
     return match.group("body")
+
+
+def _rows_body() -> str:
+    sql = GOLD_DDL.read_text(encoding="utf-8")
+    match = re.search(
+        r"FUNCTION gold_fbi\.county_rollup_rows\(.*?\$rollup\$\n(?P<body>.*?)\$rollup\$",
+        sql,
+        re.DOTALL,
+    )
+    assert match is not None, "gold_fbi.county_rollup_rows is not defined"
+    return textwrap.dedent(match.group("body"))
+
+
+def _rollup_body() -> str:
+    # The served view reads rows stored at publication; the sum lives in the
+    # function that computes them, and both are the roll-up.
+    return _rows_body() + _view_body()
+
+
+def test_the_rollup_is_computed_at_publication_not_per_read() -> None:
+    """Covers: ETL-053 — a county read is a lookup, never a national sum.
+
+    Computed on read, the roll-up summed every agency month in the country
+    before a county filter applied; a full read ran 2 h 50 min without
+    finishing (2026-12-13).
+    """
+    sql = GOLD_DDL.read_text(encoding="utf-8")
+    view = _view_body()
+    assert "FROM gold_fbi.county_rollup_month AS served" in view
+    assert "GROUP BY" not in view and "SUM(" not in view
+    assert "WHERE release.status = 'published'" in view
+    rows = _rows_body()
+    assert "WHERE relationship.product_id = p_product_id" in rows
+    assert "WHERE observation.product_id = p_product_id" in rows
+    for index in (
+        "fbi_county_rollup_geo_idx\n"
+        "    ON gold_fbi.county_rollup_month (\n"
+        "        geo_id, product_id, measure_id, period_start DESC",
+        "fbi_county_rollup_state_idx\n"
+        "    ON gold_fbi.county_rollup_month (\n"
+        "        state_fips, product_id, measure_id, period_start DESC",
+    ):
+        assert index in sql
+    # Every publish path and the fill after a deploy call the rate refresh,
+    # which refreshes the roll-up in the same transaction.
+    refresh = re.search(
+        r"FUNCTION gold_fbi\.refresh_county_agency_rate\(.*?\$refresh\$(?P<body>.*?)\$refresh\$",
+        sql,
+        re.DOTALL,
+    )
+    assert refresh is not None
+    assert "PERFORM gold_fbi.refresh_county_rollup(p_product_id);" in refresh.group(
+        "body"
+    )
 
 
 def test_the_rollup_declares_itself_derived() -> None:

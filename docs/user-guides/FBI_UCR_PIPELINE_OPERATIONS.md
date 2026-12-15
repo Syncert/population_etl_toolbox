@@ -63,7 +63,24 @@ arson, and the rape definition changed in 2013.
   one county counts in full in each, so county values are **not additive to
   state totals**; a county period with no reporting agency publishes no row
   rather than a zero; and no rate is derived — the state program rate stays
-  the only published rate.
+  the only published rate. Its rows are stored in
+  `gold_fbi.county_rollup_month`, recomputed per product by
+  `gold_fbi.refresh_county_rollup` inside `refresh_county_agency_rate`, in
+  the transaction that publishes the product. After a deploy that adds the
+  table, fill it once with `CALL gold_fbi.fill_county_rollups();` in psql
+  outside a transaction block. It refreshes and commits one published
+  product at a time and prints a NOTICE per product, so progress is visible
+  and a cancel loses only the product in flight
+  (DQ-FBI-014 fails a published product with county-linked reports and no
+  stored roll-up rows).
+- Every refresh stamps `gold_fbi.product_refresh` (one row per product).
+  DQ-FBI-014 compares that stamp, not the rows' `refreshed_at`, with the
+  product's newest `published_at`: the refresh rewrites only changed rows,
+  so after a republication that changed nothing every row stamp is older
+  than the publication. After the deploy that adds the table, run
+  `CALL gold_fbi.fill_county_rollups();` once (about 5 minutes on
+  OFFICE_LAB; unchanged rows are not rewritten) so every published product
+  has a stamp; until then DQ-FBI-014 reports each one as `never refreshed`.
 - A month the provider did not publish for a subject is `not_reported` with a
   null value. It is never zero, and a published zero stays a published zero.
 - Offenses and clearances are different counted entities, and absolute totals

@@ -277,6 +277,11 @@ def transform_fred_to_silver(domain: str) -> int:
             "frequency",
             "seasonal_adjustment",
         ],
+        # The revision's exact `Decimal`, carried untouched (ETL-142). Left to
+        # inference, polars fixes one decimal scale from the first 100 rows
+        # and rounds every later value to it: 7.21 was stored as 7 because
+        # the series before it were whole numbers.
+        schema_overrides={"value": pl.Object},
     )
 
     durations = [

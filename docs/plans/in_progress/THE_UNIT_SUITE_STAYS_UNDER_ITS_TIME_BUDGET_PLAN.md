@@ -153,3 +153,12 @@ cause once that evidence exists.
 Next pickup: record three consecutive green hosted runs of the coverage
 job's unit step on this branch, with their links and the unit step's
 runtime, then move this plan to `needs_review/`.
+
+## Budget raised (2026-12-03)
+
+The suite grew to 3,662 tests and the hosted runner measured 118.4 s of test
+time, so the 120-second guard killed a run whose tests all passed (exit 124); a
+rerun passed. PERF-001 and the step's `timeout` now both read 180 seconds, and
+`docs/reference/TESTING_CONTRACT.md` and `docs/reference/CI_EVIDENCE_MAP.md`
+carry the same value. The guard stays, and `--durations=25` still names the
+slowest tests on every run.

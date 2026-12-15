@@ -45,10 +45,17 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "fhfa_hpi_ingest",
     "hud_fmr_il_ingest",
     "fema_nri_ingest",
+    "elections_ingest",
     "fcc_bdc_ingest",
     "epa_aqs_ingest",
     "noaa_normals_ingest",
+    "noaa_climdiv_ingest",
+    "treasury_mts_ingest",
+    "usaspending_ingest",
+    "noaa_storm_events_ingest",
     "irs_migration_ingest",
+    "irs_soi_ingest",
+    "dol_childcare_ingest",
     "eia_retail_gasoline_ingest",
     "census_cbp_ingest",
     "census_lodes_ingest",
@@ -63,6 +70,22 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "bls_qcew_ingest",
     "census_building_permits_ingest",
     "census_saipe_sahie_ingest",
+    "census_decennial_ingest",
+    "cms_ltc_ingest",
+    "nces_ipeds_ingest",
+    "hhs_hospital_capacity_ingest",
+    "cdc_covid_cases_ingest",
+    "cdc_ilinet_ingest",
+    "vehicle_registrations_ingest",
+    "religion_census_ingest",
+    "census_govfin_ingest",
+    # After every source it derives from: the election lean groups (ADR-0014)
+    # read the presidential vote and BEA, QCEW, SAIPE, LAUS, FRED and ERS.
+    "elections_lean_groups",
+    # Last of all, and a read: the Parquet export reads the gold every DAG
+    # above published, so its first run (a full pass) exports real rows
+    # through the gold-only login (ADR-0016, DAG-025).
+    "analytics_export",
 )
 
 #: DAGs this suite deliberately does not execute, and why. An operator-
@@ -109,6 +132,50 @@ def capture_export_root(
 
 
 @pytest.fixture(scope="module")
+def analytics_export_settings(
+    orchestrated_warehouse: PostgresTestConfig,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[Path]:
+    """A folder and the gold-only login for `analytics_export`, as a
+    deployment's stack.env supplies them. Unset, the task would skip, and a
+    skip proves nothing."""
+    root = tmp_path_factory.mktemp("analytics-export")
+    bootstrap = (
+        Path(__file__).resolve().parents[2] / "sql/bootstrap/001_api_readonly.sql"
+    )
+    connection = orchestrated_warehouse.connect()
+    connection.autocommit = True
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(bootstrap.read_text(encoding="utf-8"))
+            cursor.execute("ALTER ROLE api_reader LOGIN PASSWORD 'api_reader'")
+    finally:
+        connection.close()
+    settings = {
+        "ANALYTICS_EXPORT_ROOT": str(root),
+        "ANALYTICS_EXPORT_DB_USER": "api_reader",
+        "ANALYTICS_EXPORT_DB_PASSWORD": "api_reader",
+        "ANALYTICS_DB_HOST": orchestrated_warehouse.host,
+        "ANALYTICS_DB_PORT": str(orchestrated_warehouse.port),
+        "ANALYTICS_DB_NAME": orchestrated_warehouse.database,
+        # Three sources, not all: this warehouse carries the full national
+        # geography, and exporting it did not fit the job's 30 minutes. BLS
+        # proves the year cut, religion the held lock, FRED a second series.
+        "ANALYTICS_EXPORT_SOURCES": "bls,religion_census,fred",
+    }
+    previous = {name: os.environ.get(name) for name in settings}
+    os.environ.update(settings)
+    try:
+        yield root
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+@pytest.fixture(scope="module")
 def stubbed_providers(
     orchestrated_warehouse: PostgresTestConfig,
     dagbag: Any,
@@ -126,6 +193,7 @@ def orchestrated_execution(
     orchestrated_warehouse: PostgresTestConfig,
     stubbed_providers: None,
     capture_export_root: Path,
+    analytics_export_settings: Path,
 ) -> dict[str, dict[str, str]]:
     """Execute every production DAG exactly once, in warehouse order.
 
@@ -304,3 +372,77 @@ def test_orchestrated_run_publishes_partial_county_place_overlaps(
     assert abs(highest_total - 1) < 1e-3, (
         f"a place's four overlap weights sum to {highest_total}, not 1"
     )
+
+
+@pytest.mark.integration
+@pytest.mark.database
+@pytest.mark.slow
+def test_orchestrated_run_serves_acs_at_metro_grain_and_the_catalog_says_so(
+    orchestrated_execution: dict[str, dict[str, str]],
+    orchestrated_warehouse: PostgresTestConfig,
+) -> None:
+    """Covers: DAG-016 — an ACS metro slice reaches the latest relation and the catalog.
+
+    The tile coverage read and the map's "Draw by" list both found no ACS
+    metro on the internal warehouse (2026-10-31). Both read the same thing:
+    `gold_census.mv_acs_latest` rows at METRO, which the catalog's grains are
+    derived from. This pins that a captured metro response, once loaded,
+    is served at METRO and listed as a METRO grain, so an empty grain there
+    is a load that has not run rather than a path that drops it.
+    """
+    assert orchestrated_execution["acs_ingest"], (
+        "the orchestrated run must have executed acs_ingest before its "
+        "serving can be asserted"
+    )
+
+    connection = orchestrated_warehouse.connect()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT DISTINCT geo_id
+                FROM gold_census.mv_acs_latest
+                WHERE geo_level = 'METRO'
+                  AND metric_code = 'CENSUS_ACS:acs5:B01003_001'
+                  AND value IS NOT NULL
+                """
+            )
+            served = {row[0] for row in cursor.fetchall()}
+            cursor.execute(
+                """
+                SELECT valid_geo_grains
+                FROM gold_glossary.dim_metric_catalog
+                WHERE metric_code = 'CENSUS_ACS:acs5:B01003_001'
+                """
+            )
+            (grains,) = cursor.fetchone()
+    finally:
+        connection.close()
+
+    assert served == {"cbsa:10180"}
+    assert "METRO" in grains
+
+
+@pytest.mark.integration
+@pytest.mark.database
+@pytest.mark.slow
+def test_orchestrated_run_exports_gold_to_parquet(
+    orchestrated_execution: dict[str, dict[str, str]],
+    analytics_export_settings: Path,
+) -> None:
+    """Covers: DAG-025 — the scheduled export's first run is a full pass that publishes."""
+    from data_ingestion_toolbox.analytics_export import read_current_manifest
+    from data_ingestion_toolbox.analytics_export.scheduled import (
+        FULL_RECORD,
+        scheduled_datasets,
+    )
+
+    assert orchestrated_execution["analytics_export"]
+    manifest = read_current_manifest(analytics_export_settings)
+    assert manifest is not None
+    assert set(manifest.datasets) <= {
+        entry.key for entry in scheduled_datasets("bls,religion_census,fred")
+    }
+    assert "bls.observations" in manifest.datasets
+    assert (analytics_export_settings / FULL_RECORD).exists()
+    assert (analytics_export_settings / "catalog" / "warehouse.duckdb").exists()

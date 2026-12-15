@@ -1,0 +1,1602 @@
+Data File: CMS90ST(Description Only Codebook)
+
+1) STATENA
+STATE NAME
+
+
+2) STATE
+State Census Code
+
+
+3) TOTCH
+Total number of churches (1990)--ALL DENOMINATIONS
+
+
+4) TOTMEM
+Total Members (1990)--ALL DENOMINATIONS
+
+
+5) TOTADH
+Total Adherents (1990)--ALL DENOMINATIONS
+
+
+6) TOTPOP
+Total Population, 1990
+
+
+7) ADVCC_C
+Number of Churches (1990)--ADVENT CHRISTIAN CHURCH--Denomination Code 1
+
+
+8) ADVCC_M
+Number of Members (1990)--ADVENT CHRISTIAN CHURCH--Denomination Code 1
+
+
+9) ADVCC_A
+Number of Adherents (1990)--ADVENT CHRISTIAN CHURCH--Denomination Code 1
+
+
+10) AMEZ_C
+Number of Churches (1990)--AFRICAN METHODIST EPISCOPAL ZION CHURCH--Denomination Code 5
+
+
+11) AMEZ_M
+Number of Members (1990)--AFRICAN METHODIST EPISCOPAL ZION CHURCH--Denomination Code 5
+
+
+12) AMEZ_A
+Number of Adherents (1990)--AFRICAN METHODIST EPISCOPAL ZION CHURCH--Denomination Code 5
+
+
+13) ALBORA_C
+Number of Churches (1990)--ALBANIAN ORTHODOX ARCHDIOCESE IN AMERICA--Denomination Code 7
+
+
+14) ALBORA_M
+Number of Members (1990)--ALBANIAN ORTHODOX ARCHDIOCESE IN AMERICA--Denomination Code 7
+
+
+15) ALBORA_A
+Number of Adherents (1990)--ALBANIAN ORTHODOX ARCHDIOCESE IN AMERICA--Denomination Code 7
+
+
+16) ALBOD_C
+Number of Churches (1990)--ALBANIAN ORTHODOX DIOCESE OF AMERICA--Denomination Code 9
+
+
+17) ALBOD_M
+Number of Members (1990)--ALBANIAN ORTHODOX DIOCESE OF AMERICA--Denomination Code 9
+
+
+18) ALBOD_A
+Number of Adherents (1990)--ALBANIAN ORTHODOX DIOCESE OF AMERICA--Denomination Code 9
+
+
+19) AWMC_C
+Number of Churches (1990)--ALLEGHENY WESLEYAN METHODIST CONNECTION--Denomination Code 11
+
+
+20) AWMC_M
+Number of Members (1990)--ALLEGHENY WESLEYAN METHODIST CONNECTION--Denomination Code 11
+
+
+21) AWMC_A
+Number of Adherents (1990)--ALLEGHENY WESLEYAN METHODIST CONNECTION--Denomination Code 11
+
+
+22) AMBAPT_C
+Number of Churches (1990)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+23) AMBAPT_M
+Number of Members (1990)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+24) AMBAPT_A
+Number of Adherents (1990)--AMERICAN BAPTIST CHURCHES IN THE U.S.A.--Denomination Code 19
+
+
+25) EASTOR_C
+Number of Churches (1990)--AMERICAN CARPATHO-RUSSIAN ORTHODOX GREEK CATHOLIC DIOCESE OF THE U.S.A.--Denomination Code 22
+
+
+26) EASTOR_M
+Number of Members (1990)--AMERICAN CARPATHO-RUSSIAN ORTHODOX GREEK CATHOLIC DIOCESE OF THE U.S.A.--Denomination Code 22
+
+
+27) EASTOR_A
+Number of Adherents (1990)--AMERICAN CARPATHO-RUSSIAN ORTHODOX GREEK CATHOLIC DIOCESE OF THE U.S.A.--Denomination Code 22
+
+
+28) APOSCC_C
+Number of Churches (1990)--APOSTOLIC CHRISTIAN CHURCH (NAZAREAN)--Denomination Code 39
+
+
+29) APOSCC_M
+Number of Members (1990)--APOSTOLIC CHRISTIAN CHURCH (NAZAREAN)--Denomination Code 39
+
+
+30) APOSCC_A
+Number of Adherents (1990)--APOSTOLIC CHRISTIAN CHURCH (NAZAREAN)--Denomination Code 39
+
+
+31) APOSCA_C
+Number of Churches (1990)--APOSTOLIC CHRISTIAN CHURCH OF AMERICA--Denomination Code 40
+
+
+32) APOSCA_M
+Number of Members (1990)--APOSTOLIC CHRISTIAN CHURCH OF AMERICA--Denomination Code 40
+
+
+33) APOSCA_A
+Number of Adherents (1990)--APOSTOLIC CHRISTIAN CHURCH OF AMERICA--Denomination Code 40
+
+
+34) APOSLU_C
+Number of Churches (1990)--APOSTOLIC LUTHERAN CHURCH OF AMERICA--Denomination Code 45
+
+
+35) APOSLU_M
+Number of Members (1990)--APOSTOLIC LUTHERAN CHURCH OF AMERICA--Denomination Code 45
+
+
+36) APOSLU_A
+Number of Adherents (1990)--APOSTOLIC LUTHERAN CHURCH OF AMERICA--Denomination Code 45
+
+
+37) ARAPOS_C
+Number of Churches (1990)--ARMENIAN APOSTOLIC CHURCH OF AMER EASTERN PRELACY--Denomination Code 49
+
+
+38) ARAPOS_M
+Number of Members (1990)--ARMENIAN APOSTOLIC CHURCH OF AMER EASTERN PRELACY--Denomination Code 49
+
+
+39) ARAPOS_A
+Number of Adherents (1990)--ARMENIAN APOSTOLIC CHURCH OF AMER EASTERN PRELACY--Denomination Code 49
+
+
+40) AOG_C
+Number of Churches (1990)--ASSEMBLIES OF GOD--Denomination Code 53
+
+
+41) AOG_M
+Number of Members (1990)--ASSEMBLIES OF GOD--Denomination Code 53
+
+
+42) AOG_A
+Number of Adherents (1990)--ASSEMBLIES OF GOD--Denomination Code 53
+
+
+43) ARPC_C
+Number of Churches (1990)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+44) ARPC_M
+Number of Members (1990)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+45) ARPC_A
+Number of Adherents (1990)--ASSOCIATE REFORMED PRESBYTERIAN CHURCH (GEN SYNOD)--Denomination Code 55
+
+
+46) BAPTGC_C
+Number of Churches (1990)--BAPTIST GENERAL CONFERENCE--Denomination Code 57
+
+
+47) BAPTGC_M
+Number of Members (1990)--BAPTIST GENERAL CONFERENCE--Denomination Code 57
+
+
+48) BAPTGC_A
+Number of Adherents (1990)--BAPTIST GENERAL CONFERENCE--Denomination Code 57
+
+
+49) BMAA_C
+Number of Churches (1990)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+50) BMAA_M
+Number of Members (1990)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+51) BMAA_A
+Number of Adherents (1990)--BAPTIST MISSIONARY ASSOCIATION OF AMERICA--Denomination Code 59
+
+
+52) BRNRVR_C
+Number of Churches (1990)--BARREN RIVER MISSIONARY BAPTISTS--Denomination Code 60
+
+
+53) BRNRVR_M
+Number of Members (1990)--BARREN RIVER MISSIONARY BAPTISTS--Denomination Code 60
+
+
+54) BRNRVR_A
+Number of Adherents (1990)--BARREN RIVER MISSIONARY BAPTISTS--Denomination Code 60
+
+
+55) BAMISH_C
+Number of Churches (1990)--BEACHY AMISH MENNONITE CHURCHES--Denomination Code 61
+
+
+56) BAMISH_M
+Number of Members (1990)--BEACHY AMISH MENNONITE CHURCHES--Denomination Code 61
+
+
+57) BAMISH_A
+Number of Adherents (1990)--BEACHY AMISH MENNONITE CHURCHES--Denomination Code 61
+
+
+58) BEREAN_C
+Number of Churches (1990)--BEREAN FUNDAMENTAL CHURCH--Denomination Code 63
+
+
+59) BEREAN_M
+Number of Members (1990)--BEREAN FUNDAMENTAL CHURCH--Denomination Code 63
+
+
+60) BEREAN_A
+Number of Adherents (1990)--BEREAN FUNDAMENTAL CHURCH--Denomination Code 63
+
+
+61) BIBLCC_C
+Number of Churches (1990)--BIBLE CHURCH OF CHRIST, INC., THE--Denomination Code 66
+
+
+62) BIBLCC_M
+Number of Members (1990)--BIBLE CHURCH OF CHRIST, INC., THE--Denomination Code 66
+
+
+63) BIBLCC_A
+Number of Adherents (1990)--BIBLE CHURCH OF CHRIST, INC., THE--Denomination Code 66
+
+
+64) BRETAS_C
+Number of Churches (1990)--BRETHREN CHURCH (ASHLAND, OHIO)--Denomination Code 71
+
+
+65) BRETAS_M
+Number of Members (1990)--BRETHREN CHURCH (ASHLAND, OHIO)--Denomination Code 71
+
+
+66) BRETAS_A
+Number of Adherents (1990)--BRETHREN CHURCH (ASHLAND, OHIO)--Denomination Code 71
+
+
+67) BRCC_C
+Number of Churches (1990)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+68) BRCC_M
+Number of Members (1990)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+69) BRCC_A
+Number of Adherents (1990)--BRETHREN IN CHRIST CHURCH--Denomination Code 75
+
+
+70) BYELOR_C
+Number of Churches (1990)--BYELORUSSIAN COUNCIL OF ORTHODOX CHURCHES IN NORTH AMERICA--Denomination Code 80
+
+
+71) BYELOR_M
+Number of Members (1990)--BYELORUSSIAN COUNCIL OF ORTHODOX CHURCHES IN NORTH AMERICA--Denomination Code 80
+
+
+72) BYELOR_A
+Number of Adherents (1990)--BYELORUSSIAN COUNCIL OF ORTHODOX CHURCHES IN NORTH AMERICA--Denomination Code 80
+
+
+73) CATHOL_C
+Number of Churches (1990)--CATHOLIC CHURCH--Denomination Code 81
+
+
+74) CATHOL_A
+Number of Adherents (1990)--CATHOLIC CHURCH--Denomination Code 81
+
+
+75) CNBAPT_C
+Number of Churches (1990)--CENTRAL BAPTISTS--Denomination Code 82
+
+
+76) CNBAPT_M
+Number of Members (1990)--CENTRAL BAPTISTS--Denomination Code 82
+
+
+77) CNBAPT_A
+Number of Adherents (1990)--CENTRAL BAPTISTS--Denomination Code 82
+
+
+78) CHRCC_C
+Number of Churches (1990)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+79) CHRCC_M
+Number of Members (1990)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+80) CHRCC_A
+Number of Adherents (1990)--CHRIST CATHOLIC CHURCH--Denomination Code 83
+
+
+81) CMALLI_C
+Number of Churches (1990)--CHRISTIAN AND MISSIONARY ALLIANCE, THE--Denomination Code 89
+
+
+82) CMALLI_M
+Number of Members (1990)--CHRISTIAN AND MISSIONARY ALLIANCE, THE--Denomination Code 89
+
+
+83) CMALLI_A
+Number of Adherents (1990)--CHRISTIAN AND MISSIONARY ALLIANCE, THE--Denomination Code 89
+
+
+84) DISCC_C
+Number of Churches (1990)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+85) DISCC_M
+Number of Members (1990)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+86) DISCC_A
+Number of Adherents (1990)--CHRISTIAN CHURCH (DISCIPLES OF CHRIST)--Denomination Code 93
+
+
+87) CCCC_C
+Number of Churches (1990)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+88) CCCC_M
+Number of Members (1990)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+89) CCCC_A
+Number of Adherents (1990)--CHRISTIAN CHURCHES AND CHURCHES OF CHRIST--Denomination Code 97
+
+
+90) CHRREF_C
+Number of Churches (1990)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+91) CHRREF_M
+Number of Members (1990)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+92) CHRREF_A
+Number of Adherents (1990)--CHRISTIAN REFORMED CHURCH--Denomination Code 105
+
+
+93) CCSCI_C
+Number of Churches (1990)--CHURCH OF CHRIST SCIENTIST--Denomination Code 111
+
+
+94) CCSCI_M
+Number of Members (1990)--CHURCH OF CHRIST SCIENTIST--Denomination Code 111
+
+
+95) CCSCI_A
+Number of Adherents (1990)--CHURCH OF CHRIST SCIENTIST--Denomination Code 111
+
+
+96) CGGCA_C
+Number of Churches (1990)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH) OREGON, ILL.--Denomination Code 121
+
+
+97) CGGCA_M
+Number of Members (1990)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH) OREGON, ILL.--Denomination Code 121
+
+
+98) CGGCA_A
+Number of Adherents (1990)--CHURCH OF GOD GENERAL CONFERENCE (ABRAHAMIC FAITH) OREGON, ILL.--Denomination Code 121
+
+
+99) CGIN_C
+Number of Churches (1990)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+100) CGIN_M
+Number of Members (1990)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+101) CGIN_A
+Number of Adherents (1990)--CHURCH OF GOD (ANDERSON, INDIANA)--Denomination Code 123
+
+
+102) CGTN_C
+Number of Churches (1990)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+103) CGTN_M
+Number of Members (1990)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+104) CGTN_A
+Number of Adherents (1990)--CHURCH OF GOD (CLEVELAND, TENNESSEE)--Denomination Code 127
+
+
+105) CGOD7_C
+Number of Churches (1990)--CHURCH OF GOD (SEVENTH DAY) DENVER, COLORADO, THE--Denomination Code 133
+
+
+106) CGOD7_M
+Number of Members (1990)--CHURCH OF GOD (SEVENTH DAY) DENVER, COLORADO, THE--Denomination Code 133
+
+
+107) CGOD7_A
+Number of Adherents (1990)--CHURCH OF GOD (SEVENTH DAY) DENVER, COLORADO, THE--Denomination Code 133
+
+
+108) CGODMN_C
+Number of Churches (1990)--CHURCH OF GOD IN CHRIST (MENNONITE)--Denomination Code 143
+
+
+109) CGODMN_M
+Number of Members (1990)--CHURCH OF GOD IN CHRIST (MENNONITE)--Denomination Code 143
+
+
+110) CGODMN_A
+Number of Adherents (1990)--CHURCH OF GOD IN CHRIST (MENNONITE)--Denomination Code 143
+
+
+111) CGP_C
+Number of Churches (1990)--CHURCH OF GOD OF PROPHECY--Denomination Code 145
+
+
+112) CGP_M
+Number of Members (1990)--CHURCH OF GOD OF PROPHECY--Denomination Code 145
+
+
+113) CGP_A
+Number of Adherents (1990)--CHURCH OF GOD OF PROPHECY--Denomination Code 145
+
+
+114) CGMA_C
+Number of Churches (1990)--CHURCH OF GOD OF THE MOUNTAIN ASSEMBLY, INC.--Denomination Code 146
+
+
+115) CGMA_M
+Number of Members (1990)--CHURCH OF GOD OF THE MOUNTAIN ASSEMBLY, INC.--Denomination Code 146
+
+
+116) CGMA_A
+Number of Adherents (1990)--CHURCH OF GOD OF THE MOUNTAIN ASSEMBLY, INC.--Denomination Code 146
+
+
+117) LDS_C
+Number of Churches (1990)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS, THE--Denomination Code 151
+
+
+118) LDS_A
+Number of Adherents (1990)--CHURCH OF JESUS CHRIST OF LATTER-DAY SAINTS, THE--Denomination Code 151
+
+
+119) COB_C
+Number of Churches (1990)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+120) COB_M
+Number of Members (1990)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+121) COB_A
+Number of Adherents (1990)--CHURCH OF THE BRETHREN--Denomination Code 157
+
+
+122) LUBRET_C
+Number of Churches (1990)--CHURCH OF THE LUTHERAN BRETHREN OF AMERICA--Denomination Code 163
+
+
+123) LUBRET_M
+Number of Members (1990)--CHURCH OF THE LUTHERAN BRETHREN OF AMERICA--Denomination Code 163
+
+
+124) LUBRET_A
+Number of Adherents (1990)--CHURCH OF THE LUTHERAN BRETHREN OF AMERICA--Denomination Code 163
+
+
+125) LUCONF_C
+Number of Churches (1990)--CHURCH OF THE LUTHERAN CONFESSION--Denomination Code 164
+
+
+126) LUCONF_M
+Number of Members (1990)--CHURCH OF THE LUTHERAN CONFESSION--Denomination Code 164
+
+
+127) LUCONF_A
+Number of Adherents (1990)--CHURCH OF THE LUTHERAN CONFESSION--Denomination Code 164
+
+
+128) NAZ_C
+Number of Churches (1990)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+129) NAZ_M
+Number of Members (1990)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+130) NAZ_A
+Number of Adherents (1990)--CHURCH OF THE NAZARENE--Denomination Code 165
+
+
+131) CCHRIS_C
+Number of Churches (1990)--CHURCHES OF CHRIST--Denomination Code 167
+
+
+132) CCHRIS_M
+Number of Members (1990)--CHURCHES OF CHRIST--Denomination Code 167
+
+
+133) CCHRIS_A
+Number of Adherents (1990)--CHURCHES OF CHRIST--Denomination Code 167
+
+
+134) CGGC_C
+Number of Churches (1990)--CHURCHES OF GOD GENERAL CONFERENCE--Denomination Code 171
+
+
+135) CGGC_M
+Number of Members (1990)--CHURCHES OF GOD GENERAL CONFERENCE--Denomination Code 171
+
+
+136) CGGC_A
+Number of Adherents (1990)--CHURCHES OF GOD GENERAL CONFERENCE--Denomination Code 171
+
+
+137) NACCC_C
+Number of Churches (1990)--CONGREGATIONAL CHRISTIAN CHURCHES, NATIONAL ASSOC OF--Denomination Code 175
+
+
+138) NACCC_M
+Number of Members (1990)--CONGREGATIONAL CHRISTIAN CHURCHES, NATIONAL ASSOC OF--Denomination Code 175
+
+
+139) NACCC_A
+Number of Adherents (1990)--CONGREGATIONAL CHRISTIAN CHURCHES, NATIONAL ASSOC OF--Denomination Code 175
+
+
+140) CCCNOT_C
+Number of Churches (1990)--CONGREGATIONAL CHRISTIAN CHURCHES ADDITIONAL--Denomination Code 176
+
+
+141) CCCNOT_M
+Number of Members (1990)--CONGREGATIONAL CHRISTIAN CHURCHES ADDITIONAL--Denomination Code 176
+
+
+142) CCCNOT_A
+Number of Adherents (1990)--CONGREGATIONAL CHRISTIAN CHURCHES ADDITIONAL--Denomination Code 176
+
+
+143) CBAPT_C
+Number of Churches (1990)--CONSERVATIVE BAPTIST ASSOCIATION OF AMERICA--Denomination Code 179
+
+
+144) CBAPT_M
+Number of Members (1990)--CONSERVATIVE BAPTIST ASSOCIATION OF AMERICA--Denomination Code 179
+
+
+145) CBAPT_A
+Number of Adherents (1990)--CONSERVATIVE BAPTIST ASSOCIATION OF AMERICA--Denomination Code 179
+
+
+146) CCONG_C
+Number of Churches (1990)--CONSERVATIVE CONGREGATIONAL CHRISTIAN CONFERENCE--Denomination Code 181
+
+
+147) CCONG_M
+Number of Members (1990)--CONSERVATIVE CONGREGATIONAL CHRISTIAN CONFERENCE--Denomination Code 181
+
+
+148) CCONG_A
+Number of Adherents (1990)--CONSERVATIVE CONGREGATIONAL CHRISTIAN CONFERENCE--Denomination Code 181
+
+
+149) CPC_C
+Number of Churches (1990)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+150) CPC_M
+Number of Members (1990)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+151) CPC_A
+Number of Adherents (1990)--CUMBERLAND PRESBYTERIAN CHURCH--Denomination Code 185
+
+
+152) DUCKR_C
+Number of Churches (1990)--DUCK RIVER AND KINDRED BAPTISTS ASSOCIATIONS--Denomination Code 189
+
+
+153) DUCKR_M
+Number of Members (1990)--DUCK RIVER AND KINDRED BAPTISTS ASSOCIATIONS--Denomination Code 189
+
+
+154) DUCKR_A
+Number of Adherents (1990)--DUCK RIVER AND KINDRED BAPTISTS ASSOCIATIONS--Denomination Code 189
+
+
+155) EBA_C
+Number of Churches (1990)--ENTERPRISE BAPTIST--Denomination Code 191
+
+
+156) EBA_M
+Number of Members (1990)--ENTERPRISE BAPTIST--Denomination Code 191
+
+
+157) EBA_A
+Number of Adherents (1990)--ENTERPRISE BAPTIST--Denomination Code 191
+
+
+158) EPISC_C
+Number of Churches (1990)--EPISCOPAL CHURCH, THE--Denomination Code 193
+
+
+159) EPISC_M
+Number of Members (1990)--EPISCOPAL CHURCH, THE--Denomination Code 193
+
+
+160) EPISC_A
+Number of Adherents (1990)--EPISCOPAL CHURCH, THE--Denomination Code 193
+
+
+161) EELUTH_C
+Number of Churches (1990)--ESTONIAN EVANGELICAL LUTHERAN CHURCH--Denomination Code 195
+
+
+162) EELUTH_M
+Number of Members (1990)--ESTONIAN EVANGELICAL LUTHERAN CHURCH--Denomination Code 195
+
+
+163) EELUTH_A
+Number of Adherents (1990)--ESTONIAN EVANGELICAL LUTHERAN CHURCH--Denomination Code 195
+
+
+164) EVANCC_C
+Number of Churches (1990)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+165) EVANCC_M
+Number of Members (1990)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+166) EVANCC_A
+Number of Adherents (1990)--EVANGELICAL CONGREGATIONAL CHURCH--Denomination Code 199
+
+
+167) EVFREE_C
+Number of Churches (1990)--EVANGELICAL FREE CHURCH OF AMERICA, THE--Denomination Code 203
+
+
+168) EVFREE_M
+Number of Members (1990)--EVANGELICAL FREE CHURCH OF AMERICA, THE--Denomination Code 203
+
+
+169) EVFREE_A
+Number of Adherents (1990)--EVANGELICAL FREE CHURCH OF AMERICA, THE--Denomination Code 203
+
+
+170) ELCA_C
+Number of Churches (1990)--EVANGELICAL LUTHERAN CHURCH IN AMERICA--Denomination Code 207
+
+
+171) ELCA_M
+Number of Members (1990)--EVANGELICAL LUTHERAN CHURCH IN AMERICA--Denomination Code 207
+
+
+172) ELCA_A
+Number of Adherents (1990)--EVANGELICAL LUTHERAN CHURCH IN AMERICA--Denomination Code 207
+
+
+173) ELSYN_C
+Number of Churches (1990)--EVANGELICAL LUTHERAN SYNOD--Denomination Code 209
+
+
+174) ELSYN_M
+Number of Members (1990)--EVANGELICAL LUTHERAN SYNOD--Denomination Code 209
+
+
+175) ELSYN_A
+Number of Adherents (1990)--EVANGELICAL LUTHERAN SYNOD--Denomination Code 209
+
+
+176) EVMENN_C
+Number of Churches (1990)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+177) EVMENN_M
+Number of Members (1990)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+178) EVMENN_A
+Number of Adherents (1990)--EVANGELICAL MENNONITE BRETHREN CONFERENCE--Denomination Code 211
+
+
+179) EMENN_C
+Number of Churches (1990)--EVANGELICAL MENNONITE CHURCH, INC.--Denomination Code 213
+
+
+180) EMENN_M
+Number of Members (1990)--EVANGELICAL MENNONITE CHURCH, INC.--Denomination Code 213
+
+
+181) EMENN_A
+Number of Adherents (1990)--EVANGELICAL MENNONITE CHURCH, INC.--Denomination Code 213
+
+
+182) EVMETH_C
+Number of Churches (1990)--EVANGELICAL METHODIST CHURCH--Denomination Code 215
+
+
+183) EVMETH_M
+Number of Members (1990)--EVANGELICAL METHODIST CHURCH--Denomination Code 215
+
+
+184) EVMETH_A
+Number of Adherents (1990)--EVANGELICAL METHODIST CHURCH--Denomination Code 215
+
+
+185) EVPC_C
+Number of Churches (1990)--EVANGELICAL PRESBYTERIAN CHURCH--Denomination Code 216
+
+
+186) EVPC_M
+Number of Members (1990)--EVANGELICAL PRESBYTERIAN CHURCH--Denomination Code 216
+
+
+187) EVPC_A
+Number of Adherents (1990)--EVANGELICAL PRESBYTERIAN CHURCH--Denomination Code 216
+
+
+188) FIREBP_C
+Number of Churches (1990)--FIRE BAPTIZED HOLINESS CHURCH (WESLEYAN), THE--Denomination Code 217
+
+
+189) FIREBP_M
+Number of Members (1990)--FIRE BAPTIZED HOLINESS CHURCH (WESLEYAN), THE--Denomination Code 217
+
+
+190) FIREBP_A
+Number of Adherents (1990)--FIRE BAPTIZED HOLINESS CHURCH (WESLEYAN), THE--Denomination Code 217
+
+
+191) FREELU_C
+Number of Churches (1990)--FREE LUTHERAN CONGREGATIONS, THE ASSOCIATION OF--Denomination Code 220
+
+
+192) FREELU_M
+Number of Members (1990)--FREE LUTHERAN CONGREGATIONS, THE ASSOCIATION OF--Denomination Code 220
+
+
+193) FREELU_A
+Number of Adherents (1990)--FREE LUTHERAN CONGREGATIONS, THE ASSOCIATION OF--Denomination Code 220
+
+
+194) FMETH_C
+Number of Churches (1990)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+195) FMETH_M
+Number of Members (1990)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+196) FMETH_A
+Number of Adherents (1990)--FREE METHODIST CHURCH OF NORTH AMERICA--Denomination Code 221
+
+
+197) FWBAP_C
+Number of Churches (1990)--FREE WILL BAPTIST, NATIONAL ASSOCIATION OF, INC.--Denomination Code 223
+
+
+198) FWBAP_M
+Number of Members (1990)--FREE WILL BAPTIST, NATIONAL ASSOCIATION OF, INC.--Denomination Code 223
+
+
+199) FWBAP_A
+Number of Adherents (1990)--FREE WILL BAPTIST, NATIONAL ASSOCIATION OF, INC.--Denomination Code 223
+
+
+200) FRIEND_C
+Number of Churches (1990)--FRIENDS--Denomination Code 226
+
+
+201) FRIEND_M
+Number of Members (1990)--FRIENDS--Denomination Code 226
+
+
+202) FRIEND_A
+Number of Adherents (1990)--FRIENDS--Denomination Code 226
+
+
+203) FUMETH_C
+Number of Churches (1990)--FUNDAMENTAL METHODIST CHURCH, INC.--Denomination Code 230
+
+
+204) FUMETH_M
+Number of Members (1990)--FUNDAMENTAL METHODIST CHURCH, INC.--Denomination Code 230
+
+
+205) FUMETH_A
+Number of Adherents (1990)--FUNDAMENTAL METHODIST CHURCH, INC.--Denomination Code 230
+
+
+206) GCMENN_C
+Number of Churches (1990)--GENERAL CONFERENCE OF MENNONITE BRETHREN CHURCHES--Denomination Code 237
+
+
+207) GCMENN_M
+Number of Members (1990)--GENERAL CONFERENCE OF MENNONITE BRETHREN CHURCHES--Denomination Code 237
+
+
+208) GCMENN_A
+Number of Adherents (1990)--GENERAL CONFERENCE OF MENNONITE BRETHREN CHURCHES--Denomination Code 237
+
+
+209) GENSIX_C
+Number of Churches (1990)--GENERAL SIX PRINCIPLE BAPTISTS--Denomination Code 241
+
+
+210) GENSIX_M
+Number of Members (1990)--GENERAL SIX PRINCIPLE BAPTISTS--Denomination Code 241
+
+
+211) GENSIX_A
+Number of Adherents (1990)--GENERAL SIX PRINCIPLE BAPTISTS--Denomination Code 241
+
+
+212) GORTH_C
+Number of Churches (1990)--GREEK ORTHODOX ARCHDIOCESE OF NORTH AND SOUTH AMERICA--Denomination Code 246
+
+
+213) GORTH_M
+Number of Members (1990)--GREEK ORTHODOX ARCHDIOCESE OF NORTH AND SOUTH AMERICA--Denomination Code 246
+
+
+214) GORTH_A
+Number of Adherents (1990)--GREEK ORTHODOX ARCHDIOCESE OF NORTH AND SOUTH AMERICA--Denomination Code 246
+
+
+215) APCATH_C
+Number of Churches (1990)--HOLY APOSTOLIC CATHOLIC ASSYRIAN CHURCH OF THE EAST--Denomination Code 249
+
+
+216) APCATH_M
+Number of Members (1990)--HOLY APOSTOLIC CATHOLIC ASSYRIAN CHURCH OF THE EAST--Denomination Code 249
+
+
+217) APCATH_A
+Number of Adherents (1990)--HOLY APOSTOLIC CATHOLIC ASSYRIAN CHURCH OF THE EAST--Denomination Code 249
+
+
+218) HUTTER_C
+Number of Churches (1990)--HUTTERIAN BRETHREN--Denomination Code 257
+
+
+219) HUTTER_A
+Number of Adherents (1990)--HUTTERIAN BRETHREN--Denomination Code 257
+
+
+220) IFCA_C
+Number of Churches (1990)--INDEPENDENT FUNDAMENTAL CHURCHES OF AMERICA--Denomination Code 259
+
+
+221) IFCA_M
+Number of Members (1990)--INDEPENDENT FUNDAMENTAL CHURCHES OF AMERICA--Denomination Code 259
+
+
+222) IFCA_A
+Number of Adherents (1990)--INDEPENDENT FUNDAMENTAL CHURCHES OF AMERICA--Denomination Code 259
+
+
+223) FOURSQ_C
+Number of Churches (1990)--INTERNATIONAL CHURCH OF THE FOURSQUARE GOSPEL--Denomination Code 263
+
+
+224) FOURSQ_M
+Number of Members (1990)--INTERNATIONAL CHURCH OF THE FOURSQUARE GOSPEL--Denomination Code 263
+
+
+225) FOURSQ_A
+Number of Adherents (1990)--INTERNATIONAL CHURCH OF THE FOURSQUARE GOSPEL--Denomination Code 263
+
+
+226) IPENT_C
+Number of Churches (1990)--INTERNATIONAL PENTECOSTAL CHURCH OF CHRIST--Denomination Code 265
+
+
+227) IPENT_M
+Number of Members (1990)--INTERNATIONAL PENTECOSTAL CHURCH OF CHRIST--Denomination Code 265
+
+
+228) IPENT_A
+Number of Adherents (1990)--INTERNATIONAL PENTECOSTAL CHURCH OF CHRIST--Denomination Code 265
+
+
+229) IMBA_C
+Number of Churches (1990)--INTERSTATE -- FOREIGN LANDMARK MISSIONARY BAPTISTS--Denomination Code 266
+
+
+230) IMBA_M
+Number of Members (1990)--INTERSTATE -- FOREIGN LANDMARK MISSIONARY BAPTISTS--Denomination Code 266
+
+
+231) IMBA_A
+Number of Adherents (1990)--INTERSTATE -- FOREIGN LANDMARK MISSIONARY BAPTISTS--Denomination Code 266
+
+
+232) JASPER_C
+Number of Churches (1990)--JASPER AND PLEASANT VALLEY BAPTISTS--Denomination Code 269
+
+
+233) JASPER_M
+Number of Members (1990)--JASPER AND PLEASANT VALLEY BAPTISTS--Denomination Code 269
+
+
+234) JASPER_A
+Number of Adherents (1990)--JASPER AND PLEASANT VALLEY BAPTISTS--Denomination Code 269
+
+
+235) LATVLU_C
+Number of Churches (1990)--LATVIAN EVANGELICAL LUTHERAN CHURCH IN AMERICA, THE--Denomination Code 274
+
+
+236) LATVLU_M
+Number of Members (1990)--LATVIAN EVANGELICAL LUTHERAN CHURCH IN AMERICA, THE--Denomination Code 274
+
+
+237) LATVLU_A
+Number of Adherents (1990)--LATVIAN EVANGELICAL LUTHERAN CHURCH IN AMERICA, THE--Denomination Code 274
+
+
+238) LCMS_C
+Number of Churches (1990)--LUTHERAN CHURCH - MISSOURI SYNOD, THE--Denomination Code 283
+
+
+239) LCMS_M
+Number of Members (1990)--LUTHERAN CHURCH - MISSOURI SYNOD, THE--Denomination Code 283
+
+
+240) LCMS_A
+Number of Adherents (1990)--LUTHERAN CHURCH - MISSOURI SYNOD, THE--Denomination Code 283
+
+
+241) AALUTH_C
+Number of Churches (1990)--LUTHERAN CHURCHES, THE AMERICAN ASSOCIATION OF--Denomination Code 284
+
+
+242) AALUTH_M
+Number of Members (1990)--LUTHERAN CHURCHES, THE AMERICAN ASSOCIATION OF--Denomination Code 284
+
+
+243) AALUTH_A
+Number of Adherents (1990)--LUTHERAN CHURCHES, THE AMERICAN ASSOCIATION OF--Denomination Code 284
+
+
+244) MENNT_C
+Number of Churches (1990)--MENNONITE CHURCH--Denomination Code 285
+
+
+245) MENNT_M
+Number of Members (1990)--MENNONITE CHURCH--Denomination Code 285
+
+
+246) MENNT_A
+Number of Adherents (1990)--MENNONITE CHURCH--Denomination Code 285
+
+
+247) EPMENN_C
+Number of Churches (1990)--EASTERN PENNSYLVANIA MENNONITE CHURCH--Denomination Code 286
+
+
+248) EPMENN_M
+Number of Members (1990)--EASTERN PENNSYLVANIA MENNONITE CHURCH--Denomination Code 286
+
+
+249) EPMENN_A
+Number of Adherents (1990)--EASTERN PENNSYLVANIA MENNONITE CHURCH--Denomination Code 286
+
+
+250) MENNGC_C
+Number of Churches (1990)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+251) MENNGC_M
+Number of Members (1990)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+252) MENNGC_A
+Number of Adherents (1990)--MENNONITE CHURCH THE GENERAL CONFERENCE--Denomination Code 287
+
+
+253) NHBAPT_C
+Number of Churches (1990)--NEW HOPE BAPTIST ASSOCIATION--Denomination Code 289
+
+
+254) NHBAPT_M
+Number of Members (1990)--NEW HOPE BAPTIST ASSOCIATION--Denomination Code 289
+
+
+255) NHBAPT_A
+Number of Adherents (1990)--NEW HOPE BAPTIST ASSOCIATION--Denomination Code 289
+
+
+256) MISSNC_C
+Number of Churches (1990)--MISSIONARY CHURCH, THE--Denomination Code 291
+
+
+257) MISSNC_M
+Number of Members (1990)--MISSIONARY CHURCH, THE--Denomination Code 291
+
+
+258) MISSNC_A
+Number of Adherents (1990)--MISSIONARY CHURCH, THE--Denomination Code 291
+
+
+259) MORAVAKC
+Number of Churches (1990)--MORAVIAN CHURCH IN AMERICA ALASKA PROVINCE--Denomination Code 292
+
+
+260) MORAVAKM
+Number of Members (1990)--MORAVIAN CHURCH IN AMERICA ALASKA PROVINCE--Denomination Code 292
+
+
+261) MORAVAKA
+Number of Adherents (1990)--MORAVIAN CHURCH IN AMERICA ALASKA PROVINCE--Denomination Code 292
+
+
+262) MORAVN_C
+Number of Churches (1990)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+263) MORAVN_M
+Number of Members (1990)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+264) MORAVN_A
+Number of Adherents (1990)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) NO PROV--Denomination Code 293
+
+
+265) MORAVS_C
+Number of Churches (1990)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+266) MORAVS_M
+Number of Members (1990)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+267) MORAVS_A
+Number of Adherents (1990)--MORAVIAN CHURCH IN AMER (UNITAS FRATRUM) SO PROV--Denomination Code 295
+
+
+268) MWCCF_C
+Number of Churches (1990)--MIDWEST CONGREGATIONAL CHRISTIAN FELLOWSHIP--Denomination Code 296
+
+
+269) MWCCF_M
+Number of Members (1990)--MIDWEST CONGREGATIONAL CHRISTIAN FELLOWSHIP--Denomination Code 296
+
+
+270) MWCCF_A
+Number of Adherents (1990)--MIDWEST CONGREGATIONAL CHRISTIAN FELLOWSHIP--Denomination Code 296
+
+
+271) NETHRE_C
+Number of Churches (1990)--NETHERLANDS REFORMED CONGREGATIONS--Denomination Code 307
+
+
+272) NETHRE_M
+Number of Members (1990)--NETHERLANDS REFORMED CONGREGATIONS--Denomination Code 307
+
+
+273) NETHRE_A
+Number of Adherents (1990)--NETHERLANDS REFORMED CONGREGATIONS--Denomination Code 307
+
+
+274) NABC_C
+Number of Churches (1990)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+275) NABC_M
+Number of Members (1990)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+276) NABC_A
+Number of Adherents (1990)--NORTH AMERICAN BAPTIST CONFERENCE--Denomination Code 313
+
+
+277) OLDMBA_C
+Number of Churches (1990)--"OLD" MISSIONARY BAPTISTS ASSOCIATION--Denomination Code 320
+
+
+278) OLDMBA_M
+Number of Members (1990)--"OLD" MISSIONARY BAPTISTS ASSOCIATION--Denomination Code 320
+
+
+279) OLDMBA_A
+Number of Adherents (1990)--"OLD" MISSIONARY BAPTISTS ASSOCIATION--Denomination Code 320
+
+
+280) OAMISH_C
+Number of Churches (1990)--OLD ORDER AMISH CHURCH--Denomination Code 323
+
+
+281) OAMISH_A
+Number of Adherents (1990)--OLD ORDER AMISH CHURCH--Denomination Code 323
+
+
+282) OLDRB_C
+Number of Churches (1990)--OLD ORDER RIVER BRETHREN--Denomination Code 324
+
+
+283) OLDRB_M
+Number of Members (1990)--OLD ORDER RIVER BRETHREN--Denomination Code 324
+
+
+284) OLDRB_A
+Number of Adherents (1990)--OLD ORDER RIVER BRETHREN--Denomination Code 324
+
+
+285) OLDRBA_C
+Number of Churches (1990)--OLD REGULAR BAPTISTS--Denomination Code 325
+
+
+286) OLDRBA_M
+Number of Members (1990)--OLD REGULAR BAPTISTS--Denomination Code 325
+
+
+287) OLDRBA_A
+Number of Adherents (1990)--OLD REGULAR BAPTISTS--Denomination Code 325
+
+
+288) OPBIBL_C
+Number of Churches (1990)--OPEN BIBLE STANDARD CHURCHES, INC.--Denomination Code 329
+
+
+289) OPBIBL_M
+Number of Members (1990)--OPEN BIBLE STANDARD CHURCHES, INC.--Denomination Code 329
+
+
+290) OPBIBL_A
+Number of Adherents (1990)--OPEN BIBLE STANDARD CHURCHES, INC.--Denomination Code 329
+
+
+291) ORTHAM_C
+Number of Churches (1990)--ORTHODOX CHURCH IN AMERICA--Denomination Code 331
+
+
+292) ORTHAM_M
+Number of Members (1990)--ORTHODOX CHURCH IN AMERICA--Denomination Code 331
+
+
+293) ORTHAM_A
+Number of Adherents (1990)--ORTHODOX CHURCH IN AMERICA--Denomination Code 331
+
+
+294) PENTCH_C
+Number of Churches (1990)--PENTECOSTAL CHURCH OF GOD--Denomination Code 339
+
+
+295) PENTCH_M
+Number of Members (1990)--PENTECOSTAL CHURCH OF GOD--Denomination Code 339
+
+
+296) PENTCH_A
+Number of Adherents (1990)--PENTECOSTAL CHURCH OF GOD--Denomination Code 339
+
+
+297) PENTHO_C
+Number of Churches (1990)--PENTECOSTAL HOLINESS CHURCH, INC.--Denomination Code 349
+
+
+298) PENTHO_M
+Number of Members (1990)--PENTECOSTAL HOLINESS CHURCH, INC.--Denomination Code 349
+
+
+299) PENTHO_A
+Number of Adherents (1990)--PENTECOSTAL HOLINESS CHURCH, INC.--Denomination Code 349
+
+
+300) CHRBRE_C
+Number of Churches (1990)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+301) CHRBRE_M
+Number of Members (1990)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+302) CHRBRE_A
+Number of Adherents (1990)--CHRISTIAN (PLYMOUTH) BRETHREN--Denomination Code 353
+
+
+303) PCUSA_C
+Number of Churches (1990)--PRESBYTERIAN CHURCH (U.S.A.)--Denomination Code 355
+
+
+304) PCUSA_M
+Number of Members (1990)--PRESBYTERIAN CHURCH (U.S.A.)--Denomination Code 355
+
+
+305) PCUSA_A
+Number of Adherents (1990)--PRESBYTERIAN CHURCH (U.S.A.)--Denomination Code 355
+
+
+306) PCIA_C
+Number of Churches (1990)--PRESBYTERIAN CHURCH IN AMERICA--Denomination Code 356
+
+
+307) PCIA_M
+Number of Members (1990)--PRESBYTERIAN CHURCH IN AMERICA--Denomination Code 356
+
+
+308) PCIA_A
+Number of Adherents (1990)--PRESBYTERIAN CHURCH IN AMERICA--Denomination Code 356
+
+
+309) PADVCC_C
+Number of Churches (1990)--PRIMITIVE ADVENT CHRISTIAN CHURCH--Denomination Code 359
+
+
+310) PADVCC_M
+Number of Members (1990)--PRIMITIVE ADVENT CHRISTIAN CHURCH--Denomination Code 359
+
+
+311) PADVCC_A
+Number of Adherents (1990)--PRIMITIVE ADVENT CHRISTIAN CHURCH--Denomination Code 359
+
+
+312) PBA_C
+Number of Churches (1990)--PRIMITIVE BAPTISTS ASSOCIATIONS--Denomination Code 361
+
+
+313) PBA_M
+Number of Members (1990)--PRIMITIVE BAPTISTS ASSOCIATIONS--Denomination Code 361
+
+
+314) PBA_A
+Number of Adherents (1990)--PRIMITIVE BAPTISTS ASSOCIATIONS--Denomination Code 361
+
+
+315) PRMETH_C
+Number of Churches (1990)--PRIMITIVE METHODIST CHURCH U.S.A.--Denomination Code 363
+
+
+316) PRMETH_M
+Number of Members (1990)--PRIMITIVE METHODIST CHURCH U.S.A.--Denomination Code 363
+
+
+317) PRMETH_A
+Number of Adherents (1990)--PRIMITIVE METHODIST CHURCH U.S.A.--Denomination Code 363
+
+
+318) PRCONF_C
+Number of Churches (1990)--THE PROTESTANT CONFERENCE (LUTHERAN)--Denomination Code 367
+
+
+319) PRCONF_M
+Number of Members (1990)--THE PROTESTANT CONFERENCE (LUTHERAN)--Denomination Code 367
+
+
+320) PRCONF_A
+Number of Adherents (1990)--THE PROTESTANT CONFERENCE (LUTHERAN)--Denomination Code 367
+
+
+321) REFCH_C
+Number of Churches (1990)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+322) REFCH_M
+Number of Members (1990)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+323) REFCH_A
+Number of Adherents (1990)--REFORMED CHURCH IN AMERICA--Denomination Code 371
+
+
+324) REFCHU_C
+Number of Churches (1990)--REFORMED CHURCH IN THE UNITED STATES--Denomination Code 373
+
+
+325) REFCHU_M
+Number of Members (1990)--REFORMED CHURCH IN THE UNITED STATES--Denomination Code 373
+
+
+326) REFCHU_A
+Number of Adherents (1990)--REFORMED CHURCH IN THE UNITED STATES--Denomination Code 373
+
+
+327) REPISC_C
+Number of Churches (1990)--REFORMED EPISCOPAL CHURCH--Denomination Code 375
+
+
+328) REPISC_M
+Number of Members (1990)--REFORMED EPISCOPAL CHURCH--Denomination Code 375
+
+
+329) REPISC_A
+Number of Adherents (1990)--REFORMED EPISCOPAL CHURCH--Denomination Code 375
+
+
+330) REGBAP_C
+Number of Churches (1990)--REGULAR BAPTISTS--Denomination Code 386
+
+
+331) REGBAP_M
+Number of Members (1990)--REGULAR BAPTISTS--Denomination Code 386
+
+
+332) REGBAP_A
+Number of Adherents (1990)--REGULAR BAPTISTS--Denomination Code 386
+
+
+333) ROMORT_C
+Number of Churches (1990)--ROMANIAN ORTHODOX EPISCOPATE OF AMERICA--Denomination Code 397
+
+
+334) ROMORT_M
+Number of Members (1990)--ROMANIAN ORTHODOX EPISCOPATE OF AMERICA--Denomination Code 397
+
+
+335) ROMORT_A
+Number of Adherents (1990)--ROMANIAN ORTHODOX EPISCOPATE OF AMERICA--Denomination Code 397
+
+
+336) SALVA_C
+Number of Churches (1990)--SALVATION ARMY, THE--Denomination Code 403
+
+
+337) SALVA_M
+Number of Members (1990)--SALVATION ARMY, THE--Denomination Code 403
+
+
+338) SALVA_A
+Number of Adherents (1990)--SALVATION ARMY, THE--Denomination Code 403
+
+
+339) SCHEWN_C
+Number of Churches (1990)--SCHWENKFELDER CHURCH, THE--Denomination Code 405
+
+
+340) SCHEWN_M
+Number of Members (1990)--SCHWENKFELDER CHURCH, THE--Denomination Code 405
+
+
+341) SCHEWN_A
+Number of Adherents (1990)--SCHWENKFELDER CHURCH, THE--Denomination Code 405
+
+
+342) SDA_C
+Number of Churches (1990)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+343) SDA_M
+Number of Members (1990)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+344) SDA_A
+Number of Adherents (1990)--SEVENTH-DAY ADVENTISTS--Denomination Code 413
+
+
+345) SDBGC_C
+Number of Churches (1990)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+346) SDBGC_M
+Number of Members (1990)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+347) SDBGC_A
+Number of Adherents (1990)--SEVENTH DAY BAPTIST GENERAL CONFERENCE--Denomination Code 415
+
+
+348) SBC_C
+Number of Churches (1990)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+349) SBC_M
+Number of Members (1990)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+350) SBC_A
+Number of Adherents (1990)--SOUTHERN BAPTIST CONVENTION--Denomination Code 419
+
+
+351) SYRANT_C
+Number of Churches (1990)--SYRIAN ORTHODOX CHURCH OF ANTIOCH (ARCHDIOCESE OF THE U.S.A. AND CANADA)--Denomination Code 423
+
+
+352) SYRANT_A
+Number of Adherents (1990)--SYRIAN ORTHODOX CHURCH OF ANTIOCH (ARCHDIOCESE OF THE U.S.A. AND CANADA)--Denomination Code 423
+
+
+353) TWOSED_C
+Number of Churches (1990)--TW0-SEED-IN-THE-SPIRIT PREDESTINARIAN BAPTISTS--Denomination Code 426
+
+
+354) TWOSED_M
+Number of Members (1990)--TW0-SEED-IN-THE-SPIRIT PREDESTINARIAN BAPTISTS--Denomination Code 426
+
+
+355) TWOSED_A
+Number of Adherents (1990)--TW0-SEED-IN-THE-SPIRIT PREDESTINARIAN BAPTISTS--Denomination Code 426
+
+
+356) TRUVIN_C
+Number of Churches (1990)--TRUEVINE BAPTISTS ASSOCIATION--Denomination Code 430
+
+
+357) TRUVIN_M
+Number of Members (1990)--TRUEVINE BAPTISTS ASSOCIATION--Denomination Code 430
+
+
+358) TRUVIN_A
+Number of Adherents (1990)--TRUEVINE BAPTISTS ASSOCIATION--Denomination Code 430
+
+
+359) UKRORT_C
+Number of Churches (1990)--UKRAINIAN ORTHODOX CHURCH OF AMER (ECUM PATR)--Denomination Code 431
+
+
+360) UKRORT_M
+Number of Members (1990)--UKRAINIAN ORTHODOX CHURCH OF AMER (ECUM PATR)--Denomination Code 431
+
+
+361) UKRORT_A
+Number of Adherents (1990)--UKRAINIAN ORTHODOX CHURCH OF AMER (ECUM PATR)--Denomination Code 431
+
+
+362) UNITA_C
+Number of Churches (1990)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+363) UNITA_M
+Number of Members (1990)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+364) UNITA_A
+Number of Adherents (1990)--UNITARIAN UNIVERSALIST ASSOCIATION--Denomination Code 435
+
+
+365) UBAPT_C
+Number of Churches (1990)--UNITED BAPTISTS--Denomination Code 436
+
+
+366) UBAPT_M
+Number of Members (1990)--UNITED BAPTISTS--Denomination Code 436
+
+
+367) UBAPT_A
+Number of Adherents (1990)--UNITED BAPTISTS--Denomination Code 436
+
+
+368) UBIC_C
+Number of Churches (1990)--UNITED BRETHREN IN CHRIST--Denomination Code 438
+
+
+369) UBIC_M
+Number of Members (1990)--UNITED BRETHREN IN CHRIST--Denomination Code 438
+
+
+370) UBIC_A
+Number of Adherents (1990)--UNITED BRETHREN IN CHRIST--Denomination Code 438
+
+
+371) UNTCHR_C
+Number of Churches (1990)--UNITED CHRISTIAN CHURCH--Denomination Code 441
+
+
+372) UNTCHR_M
+Number of Members (1990)--UNITED CHRISTIAN CHURCH--Denomination Code 441
+
+
+373) UNTCHR_A
+Number of Adherents (1990)--UNITED CHRISTIAN CHURCH--Denomination Code 441
+
+
+374) UCC_C
+Number of Churches (1990)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+375) UCC_M
+Number of Members (1990)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+376) UCC_A
+Number of Adherents (1990)--UNITED CHURCH OF CHRIST--Denomination Code 443
+
+
+377) UNMETH_C
+Number of Churches (1990)--UNITED METHODIST CHURCH, THE--Denomination Code 449
+
+
+378) UNMETH_M
+Number of Members (1990)--UNITED METHODIST CHURCH, THE--Denomination Code 449
+
+
+379) UNMETH_A
+Number of Adherents (1990)--UNITED METHODIST CHURCH, THE--Denomination Code 449
+
+
+380) WAYNE_C
+Number of Churches (1990)--WAYNE TRAIL MISSIONARY BAPTISTS ASSOCIATION--Denomination Code 466
+
+
+381) WAYNE_M
+Number of Members (1990)--WAYNE TRAIL MISSIONARY BAPTISTS ASSOCIATION--Denomination Code 466
+
+
+382) WAYNE_A
+Number of Adherents (1990)--WAYNE TRAIL MISSIONARY BAPTISTS ASSOCIATION--Denomination Code 466
+
+
+383) WESLY_C
+Number of Churches (1990)--THE WESLEYAN CHURCH--Denomination Code 467
+
+
+384) WESLY_M
+Number of Members (1990)--THE WESLEYAN CHURCH--Denomination Code 467
+
+
+385) WESLY_A
+Number of Adherents (1990)--THE WESLEYAN CHURCH--Denomination Code 467
+
+
+386) WELS_C
+Number of Churches (1990)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+387) WELS_M
+Number of Members (1990)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+388) WELS_A
+Number of Adherents (1990)--WISCONSIN EVANGELICAL LUTHERAN SYNOD--Denomination Code 469
+
+
+389) JEWISH_C
+Number of Churches (1990)--JEWISH ESTIMATE--Denomination Code 496
+
+
+390) JEWISH_M
+Number of Members (1990)--JEWISH ESTIMATE--Denomination Code 496
+
+
+391) JEWISH_A
+Number of Adherents (1990)--JEWISH ESTIMATE--Denomination Code 496
+
+
+392) BLBAPT_C
+Number of Churches (1990)--BLACK BAPTISTS ESTIMATE--Denomination Code 497
+
+
+393) BLBAPT_M
+Number of Members (1990)--BLACK BAPTISTS ESTIMATE--Denomination Code 497
+
+
+394) BLBAPT_A
+Number of Adherents (1990)--BLACK BAPTISTS ESTIMATE--Denomination Code 497
+
+
+395) INCHAR_C
+Number of Churches (1990)--INDEPENDENT CHARISMATIC CHURCHES--Denomination Code 498
+
+
+396) INCHAR_M
+Number of Members (1990)--INDEPENDENT CHARISMATIC CHURCHES--Denomination Code 498
+
+
+397) INCHAR_A
+Number of Adherents (1990)--INDEPENDENT CHARISMATIC CHURCHES--Denomination Code 498
+
+
+398) NONCHR_C
+Number of Churches (1990)--INDEPENDENT NON-CHARISMATIC CHURCHES--Denomination Code 499
+
+
+399) NONCHR_M
+Number of Members (1990)--INDEPENDENT NON-CHARISMATIC CHURCHES--Denomination Code 499
+
+
+400) NONCHR_A
+Number of Adherents (1990)--INDEPENDENT NON-CHARISMATIC CHURCHES--Denomination Code 499
+
+

@@ -1,0 +1,930 @@
+Data File: CMS52ST(Description Only Codebook)
+
+1) STCODE
+State Census Code
+
+
+2) TOTPOP
+Total Population--1950
+
+
+3) TOTMEMB
+Total number of members--1952
+
+
+4) TOTCHUR
+Total Number of Churches--1952
+
+
+5) SDA_M
+Number of members (1952)--Seventh-day Adventists
+
+
+6) SDA_C
+Number of churches (1952)--Seventh-day Adventists
+
+
+7) AOG_M
+Number of members (1952)--Assemblies of God
+
+
+8) AOG_C
+Number of churches (1952)--Assemblies of God
+
+
+9) ABC_M
+Number of members (1952)--American Baptist Convention
+
+
+10) ABC_C
+Number of churches (1952)--American Baptist Convention
+
+
+11) SBC_M
+Number of members (1952)--Southern Baptist Convention
+
+
+12) SBC_C
+Number of churches (1952)--Southern Baptist Convention
+
+
+13) COB_M
+Number of members (1952)--Church of the Brethren
+
+
+14) COB_C
+Number of churches (1952)--Church of the Brethren
+
+
+15) COGT_M
+Number of members (1952)--Church of God (Cleveland, Tennessee)
+
+
+16) COGT_C
+Number of churches (1952)--Church of God (Cleveland, Tennessee)
+
+
+17) COGI_M
+Number of members (1952)--Church of God (Anderson, Indiana)
+
+
+18) COGI_C
+Number of churches (1952)--Church of God (Anderson, Indiana)
+
+
+19) CGC_M
+Number of members (1952)--Church of God in Christ
+
+
+20) CGC_C
+Number of churches (1952)--Church of God in Christ
+
+
+21) NAZRN_M
+Number of members (1952)--Church of the Nazarene
+
+
+22) NAZRN_C
+Number of churches (1952)--Church of the Nazarene
+
+
+23) CCC_M
+Number of members (1952)--Congregational Christian Churches
+
+
+24) CCC_C
+Number of churches (1952)--Congregational Christian Churches
+
+
+25) DOCIC_M
+Number of members (1952)--Disciples of Christ International Convention
+
+
+26) DOCIC_C
+Number of churches (1952)--Disciples of Christ International Convention
+
+
+27) ARAPO_M
+Number of members (1952)--Armenian Apostolic Orthodox Church of America
+
+
+28) ARAPO_C
+Number of churches (1952)--Armenian Apostolic Orthodox Church of America
+
+
+29) GRKAD_M
+Number of members (1952)--Greek Orthodox Archdiocese of North and South America
+
+
+30) GRKAD_C
+Number of churches (1952)--Greek Orthodox Archdiocese of North and South America
+
+
+31) ERC_M
+Number of members (1952)--Evangelical and Reformed Church
+
+
+32) ERC_C
+Number of churches (1952)--Evangelical and Reformed Church
+
+
+33) EUBC_M
+Number of members (1952)--Evangelical United Brethren Church
+
+
+34) EUBC_C
+Number of churches (1952)--Evangelical United Brethren Church
+
+
+35) JEWS_M
+Number of members (1952)--Jewish Congregations
+
+
+36) JEWS_C
+Number of churches (1952)--Jewish Congregations
+
+
+37) LDS_M
+Number of members (1952)--Church of Jesus Christ Latter-day Saints
+
+
+38) LDS_C
+Number of churches (1952)--Church of Jesus Christ Latter-day Saints
+
+
+39) RLDS_M
+Number of members (1952)--Reorganized Church Of Jesus Christ of Latter Day Saints
+
+
+40) RLDS_C
+Number of churches (1952)--Reorganized Church Of Jesus Christ of Latter Day Saints
+
+
+41) ALUTH_M
+Number of members (1952)--American Lutheran Church
+
+
+42) ALUTH_C
+Number of churches (1952)--American Lutheran Church
+
+
+43) AELC_M
+Number of members (1952)--Augustana Evangelical Lutheran Church
+
+
+44) AELC_C
+Number of churches (1952)--Augustana Evangelical Lutheran Church
+
+
+45) ELCA_M
+Number of members (1952)--Evangelical Lutheran Church
+
+
+46) ELCA_C
+Number of churches (1952)--Evangelical Lutheran Church
+
+
+47) LCMS_M
+Number of members (1952)--Lutheran Church-Missouri Synod
+
+
+48) LCMS_C
+Number of churches (1952)--Lutheran Church-Missouri Synod
+
+
+49) LUWS_M
+Number of members (1952)--Evangelical Lutheran Joint Synod of Wisconsin & Other States
+
+
+50) LUWS_C
+Number of churches (1952)--Evangelical Lutheran Joint Synod of Wisconsin & Other States
+
+
+51) ULCA_M
+Number of members (1952)--United Lutheran Church in America
+
+
+52) ULCA_C
+Number of churches (1952)--United Lutheran Church in America
+
+
+53) METH_M
+Number of members (1952)--The Methodist Church
+
+
+54) METH_C
+Number of churches (1952)--The Methodist Church
+
+
+55) PCUS_M
+Number of members (1952)--Presbyterian Church in the U.S.
+
+
+56) PCUS_C
+Number of churches (1952)--Presbyterian Church in the U.S.
+
+
+57) PCUSA_M
+Number of members (1952)--Presbyterian Church in the U.S.A.
+
+
+58) PCUSA_C
+Number of churches (1952)--Presbyterian Church in the U.S.A.
+
+
+59) UPCNA_M
+Number of members (1952)--United Presbyterian Church of North America
+
+
+60) UPCNA_C
+Number of churches (1952)--United Presbyterian Church of North America
+
+
+61) EPISC_M
+Number of members (1952)--Protestant Episcopal Church
+
+
+62) EPISC_C
+Number of churches (1952)--Protestant Episcopal Church
+
+
+63) CRC_M
+Number of members (1952)--Christian Reformed Church
+
+
+64) CRC_C
+Number of churches (1952)--Christian Reformed Church
+
+
+65) RCA_M
+Number of members (1952)--Reformed Church in America
+
+
+66) RCA_C
+Number of churches (1952)--Reformed Church in America
+
+
+67) CATH_M
+Number of members (1952)--Roman Catholic Church
+
+
+68) CATH_C
+Number of churches (1952)--Roman Catholic Church
+
+
+69) ACC_M
+Number of members (1952)--Advent Christian Church
+
+
+70) ACC_C
+Number of churches (1952)--Advent Christian Church
+
+
+71) LAU_M
+Number of members (1952)--Life and Advent Union
+
+
+72) LAU_C
+Number of churches (1952)--Life and Advent Union
+
+
+73) AMANA_M
+Number of members (1952)--Amana Church Society
+
+
+74) AMANA_C
+Number of churches (1952)--Amana Church Society
+
+
+75) BAHAI_M
+Number of members (1952)--Baha'i Faith
+
+
+76) BAHAI_C
+Number of churches (1952)--Baha'i Faith
+
+
+77) BAPGC_M
+Number of members (1952)--Baptist General Conference of America
+
+
+78) BAPGC_C
+Number of churches (1952)--Baptist General Conference of America
+
+
+79) CUBA_M
+Number of members (1952)--Christian Unity Baptist Association
+
+
+80) CUBA_C
+Number of churches (1952)--Christian Unity Baptist Association
+
+
+81) NABGC_M
+Number of members (1952)--North American Baptist General Conference
+
+
+82) NABGC_C
+Number of churches (1952)--North American Baptist General Conference
+
+
+83) SDBGC_M
+Number of members (1952)--Seventh Day Baptist General Conference
+
+
+84) SDBGC_C
+Number of churches (1952)--Seventh Day Baptist General Conference
+
+
+85) UNBAP_M
+Number of members (1952)--United Baptists
+
+
+86) UNBAP_C
+Number of churches (1952)--United Baptists
+
+
+87) BPC_M
+Number of members (1952)--Bible Protestant Church
+
+
+88) BPC_C
+Number of churches (1952)--Bible Protestant Church
+
+
+89) BRETO_M
+Number of members (1952)--Brethren Church (Ashland Ohio)
+
+
+90) BRETO_C
+Number of churches (1952)--Brethren Church (Ashland Ohio)
+
+
+91) BRETP_M
+Number of members (1952)--Brethren Church (Progressive)
+
+
+92) BRETP_C
+Number of churches (1952)--Brethren Church (Progressive)
+
+
+93) COGDU_M
+Number of members (1952)--Church of God (New Dunkards)
+
+
+94) COGDU_C
+Number of churches (1952)--Church of God (New Dunkards)
+
+
+95) PLYBR_M
+Number of members (1952)--Plymouth Brethren
+
+
+96) PLYBR_C
+Number of churches (1952)--Plymouth Brethren
+
+
+97) BRCHR_M
+Number of members (1952)--Brethren in Christ
+
+
+98) BRCHR_C
+Number of churches (1952)--Brethren in Christ
+
+
+99) COCUS_M
+Number of members (1952)--Church of Christ (Holiness) U.S.A.
+
+
+100) COCUS_C
+Number of churches (1952)--Church of Christ (Holiness) U.S.A.
+
+
+101) NJUSA_M
+Number of members (1952)--General Convention of the New Jerusalem in the U.S.A.
+
+
+102) NJUSA_C
+Number of churches (1952)--General Convention of the New Jerusalem in the U.S.A.
+
+
+103) GCNJ_M
+Number of members (1952)--General Church of the New Jerusalem
+
+
+104) GCNJ_C
+Number of churches (1952)--General Church of the New Jerusalem
+
+
+105) DIVSC_M
+Number of members (1952)--Divine Science Church
+
+
+106) DIVSC_C
+Number of churches (1952)--Divine Science Church
+
+
+107) ACROC_M
+Number of members (1952)--American Carpatho-Russian Orthodox Greek Catholic Church
+
+
+108) ACROC_C
+Number of churches (1952)--American Carpatho-Russian Orthodox Greek Catholic Church
+
+
+109) BEOC_M
+Number of members (1952)--Bulgarian Eastern Orthodox Church
+
+
+110) BEOC_C
+Number of churches (1952)--Bulgarian Eastern Orthodox Church
+
+
+111) ECC_M
+Number of members (1952)--Evangelical Congregational Church
+
+
+112) ECC_C
+Number of churches (1952)--Evangelical Congregational Church
+
+
+113) EFCA_M
+Number of members (1952)--Evangelical Free Church of America
+
+
+114) EFCA_C
+Number of churches (1952)--Evangelical Free Church of America
+
+
+115) EMCCA_M
+Number of members (1952)--Evangelical Mission Covenant Church of America
+
+
+116) EMCCA_C
+Number of churches (1952)--Evangelical Mission Covenant Church of America
+
+
+117) ACCA_M
+Number of members (1952)--Apostolic Christian Church of America
+
+
+118) ACCA_C
+Number of churches (1952)--Apostolic Christian Church of America
+
+
+119) COG_M
+Number of members (1952)--Church of God
+
+
+120) COG_C
+Number of churches (1952)--Church of God
+
+
+121) MISSB_M
+Number of members (1952)--Missionary Bands of the World, Inc.
+
+
+122) MISSB_C
+Number of churches (1952)--Missionary Bands of the World, Inc.
+
+
+123) MCA_M
+Number of members (1952)--Missionary Church Association
+
+
+124) MCA_C
+Number of churches (1952)--Missionary Church Association
+
+
+125) RSFC_M
+Number of members (1952)--Religious Society of Friends (Conservative)
+
+
+126) RSFC_C
+Number of churches (1952)--Religious Society of Friends (Conservative)
+
+
+127) RSFGC_M
+Number of members (1952)--Religious Society of Friends (General Conference)
+
+
+128) RSFGC_C
+Number of churches (1952)--Religious Society of Friends (General Conference)
+
+
+129) RSFF_M
+Number of members (1952)--Religious Society of Friends (Five Yrs. Mtg.)
+
+
+130) RSFF_C
+Number of churches (1952)--Religious Society of Friends (Five Yrs. Mtg.)
+
+
+131) RSFPV_M
+Number of members (1952)--Religious Society of Friends (Philadelphia and Vicinity)
+
+
+132) RSFPV_C
+Number of churches (1952)--Religious Society of Friends (Philadelphia and Vicinity)
+
+
+133) CYMF_M
+Number of members (1952)--Central Yearly Meeting of Friends
+
+
+134) CYMF_C
+Number of churches (1952)--Central Yearly Meeting of Friends
+
+
+135) OYMFC_M
+Number of members (1952)--Oregon Yearly Meeting of Friends Church
+
+
+136) OYMFC_C
+Number of churches (1952)--Oregon Yearly Meeting of Friends Church
+
+
+137) UCAMM_M
+Number of members (1952)--Unaffiliated Conservative Amish Mennonite Church
+
+
+138) UCAMM_C
+Number of churches (1952)--Unaffiliated Conservative Amish Mennonite Church
+
+
+139) FSQU_M
+Number of members (1952)--International Church of the Foursquare Gospel
+
+
+140) FSQU_C
+Number of churches (1952)--International Church of the Foursquare Gospel
+
+
+141) BICK_M
+Number of members (1952)--The Church of Jesus Christ (Bickertonites)
+
+
+142) BICK_C
+Number of churches (1952)--The Church of Jesus Christ (Bickertonites)
+
+
+143) CUTLR_M
+Number of members (1952)--Church of Jesus Christ (Cutlerites)
+
+
+144) CUTLR_C
+Number of churches (1952)--Church of Jesus Christ (Cutlerites)
+
+
+145) UELC_M
+Number of members (1952)--United Evangelical Lutheran Church
+
+
+146) UELC_C
+Number of churches (1952)--United Evangelical Lutheran Church
+
+
+147) SELC_M
+Number of members (1952)--The Slovak Evangelical Lutheran Church
+
+
+148) SELC_C
+Number of churches (1952)--The Slovak Evangelical Lutheran Church
+
+
+149) NEGM_M
+Number of members (1952)--Negro Missions
+
+
+150) NEGM_C
+Number of churches (1952)--Negro Missions
+
+
+151) LUTHB_M
+Number of members (1952)--Church of the Lutheran Brethren of America
+
+
+152) LUTHB_C
+Number of churches (1952)--Church of the Lutheran Brethren of America
+
+
+153) AELC_M2
+Number of members (1952)--American Evangelical Lutheran Church
+
+
+154) AELC_C2
+Number of churches (1952)--American Evangelical Lutheran Church
+
+
+155) LUTHES_M
+Number of members (1952)--Evangelical Lutheran Church in America (Eilsen Synod)
+
+
+156) LUTHES_C
+Number of churches (1952)--Evangelical Lutheran Church in America (Eilsen Synod)
+
+
+157) FINNL_M
+Number of members (1952)--Finnish Apostolic Lutheran Church of America
+
+
+158) FINNL_C
+Number of churches (1952)--Finnish Apostolic Lutheran Church of America
+
+
+159) FINNS_M
+Number of members (1952)--Finnish Evangelical Lutheran Church (Suomi Synod)
+
+
+160) FINNS_C
+Number of churches (1952)--Finnish Evangelical Lutheran Church (Suomi Synod)
+
+
+161) EVMEN_M
+Number of members (1952)--Conference of the Evangelical Mennonite Church
+
+
+162) EVMEN_C
+Number of churches (1952)--Conference of the Evangelical Mennonite Church
+
+
+163) COMEN_M
+Number of members (1952)--Conservative Mennonite Conference
+
+
+164) COMEN_C
+Number of churches (1952)--Conservative Mennonite Conference
+
+
+165) HUTTB_M
+Number of members (1952)--Hutterian Brethren
+
+
+166) HUTTB_C
+Number of churches (1952)--Hutterian Brethren
+
+
+167) MENB_M
+Number of members (1952)--Mennonite Brethren Church of North America
+
+
+168) MENB_C
+Number of churches (1952)--Mennonite Brethren Church of North America
+
+
+169) MENN_M
+Number of members (1952)--Mennonite Church
+
+
+170) MENN_C
+Number of churches (1952)--Mennonite Church
+
+
+171) OOAMC_M
+Number of members (1952)--Old Order Amish Mennonite Church
+
+
+172) OOAMC_C
+Number of churches (1952)--Old Order Amish Mennonite Church
+
+
+173) OOMEN_M
+Number of members (1952)--Old Order (Wisler) Mennonite Church
+
+
+174) OOMEN_C
+Number of churches (1952)--Old Order (Wisler) Mennonite Church
+
+
+175) MENRE_M
+Number of members (1952)--Reformed Mennonite Church
+
+
+176) MENRE_C
+Number of churches (1952)--Reformed Mennonite Church
+
+
+177) STMEN_M
+Number of members (1952)--Stauffer Mennonite Church
+
+
+178) STMEN_C
+Number of churches (1952)--Stauffer Mennonite Church
+
+
+179) UMISS_M
+Number of members (1952)--United Missionary Church
+
+
+180) UMISS_C
+Number of churches (1952)--United Missionary Church
+
+
+181) FMETH_M
+Number of members (1952)--Free Methodist Church of North America
+
+
+182) FMETH_C
+Number of churches (1952)--Free Methodist Church of North America
+
+
+183) HMETH_M
+Number of members (1952)--Holiness Methodist Church
+
+
+184) HMETH_C
+Number of churches (1952)--Holiness Methodist Church
+
+
+185) LRMET_M
+Number of members (1952)--Lumber River Annual Conference of the Holiness Methodist Church
+
+
+186) LRMET_C
+Number of churches (1952)--Lumber River Annual Conference of the Holiness Methodist Church
+
+
+187) PRMET_M
+Number of members (1952)--Primitive Methodist Church U.S.A.
+
+
+188) PRMET_C
+Number of churches (1952)--Primitive Methodist Church U.S.A.
+
+
+189) PRFRN_M
+Number of members (1952)--Pacific Yearly Meeting of Friends
+
+
+190) PRFRN_C
+Number of churches (1952)--Pacific Yearly Meeting of Friends
+
+
+191) ZUAC_M
+Number of members (1952)--Reformed Zion Union Apostolic Church
+
+
+192) ZUAC_C
+Number of churches (1952)--Reformed Zion Union Apostolic Church
+
+
+193) WESLN_M
+Number of members (1952)--Wesleyan Methodist Church of America
+
+
+194) WESLN_C
+Number of churches (1952)--Wesleyan Methodist Church of America
+
+
+195) BOHMN_M
+Number of members (1952)--Bohemian and Moravian Brethren
+
+
+196) BOHMN_C
+Number of churches (1952)--Bohemian and Moravian Brethren
+
+
+197) MORAV_M
+Number of members (1952)--Moravian Church in America (Unitas Fratrum)
+
+
+198) MORAV_C
+Number of churches (1952)--Moravian Church in America (Unitas Fratrum)
+
+
+199) OCATH_M
+Number of members (1952)--Old Catholic Church in America
+
+
+200) OCATH_C
+Number of churches (1952)--Old Catholic Church in America
+
+
+201) OBSC_M
+Number of members (1952)--Open Bible Standard Churches, Inc.
+
+
+202) OBSC_C
+Number of churches (1952)--Open Bible Standard Churches, Inc.
+
+
+203) PENT_M
+Number of members (1952)--Pentecostal Church of God of America
+
+
+204) PENT_C
+Number of churches (1952)--Pentecostal Church of God of America
+
+
+205) PENTH_M
+Number of members (1952)--The Pentecostal Holiness Church
+
+
+206) PENTH_C
+Number of churches (1952)--The Pentecostal Holiness Church
+
+
+207) PILGH_M
+Number of members (1952)--Pilgrim Holiness Church
+
+
+208) PILGH_C
+Number of churches (1952)--Pilgrim Holiness Church
+
+
+209) ARRPS_M
+Number of members (1952)--Associate Presbyterian Church of North America
+
+
+210) ARRPS_C
+Number of churches (1952)--Associate Presbyterian Church of North America
+
+
+211) CPCH_M
+Number of members (1952)--Cumberland Presbyterian Church
+
+
+212) CPCH_C
+Number of churches (1952)--Cumberland Presbyterian Church
+
+
+213) RECH_M
+Number of members (1952)--Reformed Episcopal Church
+
+
+214) RECH_C
+Number of churches (1952)--Reformed Episcopal Church
+
+
+215) SOCBR_M
+Number of members (1952)--Social Brethren
+
+
+216) SOCBR_C
+Number of churches (1952)--Social Brethren
+
+
+217) NSAC_M
+Number of members (1952)--National Spiritualist Assn. of Churches
+
+
+218) NSAC_C
+Number of churches (1952)--National Spiritualist Assn. of Churches
+
+
+219) UNCHU_M
+Number of members (1952)--Unitarian Church
+
+
+220) UNCHU_C
+Number of churches (1952)--Unitarian Church
+
+
+221) UBC_M
+Number of members (1952)--United Brethren in Christ
+
+
+222) UBC_C
+Number of churches (1952)--United Brethren in Christ
+
+
+223) UCHRC_M
+Number of members (1952)--United Christian Church
+
+
+224) UCHRC_C
+Number of churches (1952)--United Christian Church
+
+
+225) UCA_M
+Number of members (1952)--Universalist Church of America
+
+
+226) UCA_C
+Number of churches (1952)--Universalist Church of America
+
+
+227) VEDS_M
+Number of members (1952)--Vedanta Society
+
+
+228) VEDS_C
+Number of churches (1952)--Vedanta Society
+
+
+229) VLNTR_M
+Number of members (1952)--Volunteers of America
+
+
+230) VLNTR_C
+Number of churches (1952)--Volunteers of America
+
+
+231) CGP_M
+Number of members (1952)--Church of God of Prophecy
+
+
+232) CGP_C
+Number of churches (1952)--Church of God of Prophecy
+
+

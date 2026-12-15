@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from dataclasses import replace
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -945,7 +946,11 @@ def test_fbi_fixture_reuses_existing_geographies_without_capture_residue(
 def test_county_rollup_retains_reported_zero_and_partial_coverage(
     fbi_warehouse: Callable[[], connection],
 ) -> None:
-    """Covers: ETL-053 — missing reports stay absent; a reported zero stays zero."""
+    """Covers: ETL-053 — missing reports stay absent; a reported zero stays zero.
+
+    The roll-up is stored at publication, so each silver edit below is
+    followed by the refresh a publication runs.
+    """
     captured = _persist_fixture_release(fbi_warehouse)
     _run_pipeline(fbi_warehouse, captured)
     reader = fbi_warehouse()
@@ -966,6 +971,7 @@ def test_county_rollup_retains_reported_zero_and_partial_coverage(
                 WHERE geo_id = 'state:55|county:025' AND period = '01-2023'
                   AND counted_entity_basis = 'offense'
             """
+            _refresh_county_rates(cursor)
             cursor.execute(query)
             assert cursor.fetchall() == []
             cursor.execute(
@@ -976,6 +982,7 @@ def test_county_rollup_retains_reported_zero_and_partial_coverage(
                   AND measure_id = 'V:offense:absolute_total'
                 """
             )
+            _refresh_county_rates(cursor)
             cursor.execute(query)
             assert cursor.fetchall() == [(0, ["WI0130000"], 1, 3, False)]
             # Even a numeric report cannot contribute outside the mapping's
@@ -987,8 +994,402 @@ def test_county_rollup_retains_reported_zero_and_partial_coverage(
                 WHERE ori = 'WI0130000' AND relationship_type = 'county'
                 """
             )
+            _refresh_county_rates(cursor)
             cursor.execute(query)
             assert cursor.fetchall() == []
+    finally:
+        reader.rollback()
+        reader.close()
+
+
+def _refresh_county_rates(cursor) -> None:
+    """Recompute the served county rate, as a publication does, after an edit."""
+    cursor.execute(
+        "SELECT gold_fbi.refresh_county_agency_rate(product_id) "
+        "FROM (SELECT DISTINCT product_id FROM silver_fbi.dim_ucr_dataset_release) AS p"
+    )
+
+
+# The single-statement roll-up as PR 418 shipped it, kept as the reference
+# the staged function must reproduce. Its per-row scans of the link set made
+# the first warehouse fill run over 7 h on one product (2026-12-13), so it is
+# only ever run here, on the fixture.
+_REFERENCE_ROLLUP_SQL = """
+    WITH county_link AS (
+        SELECT relationship.product_id, relationship.ori, relationship.geo_id,
+               relationship.geo_sk, relationship.effective_start,
+               relationship.effective_end
+        FROM silver_fbi.agency_geography_relationship AS relationship
+        WHERE relationship.product_id = %(product)s
+          AND relationship.relationship_type = 'county'
+          AND relationship.resolution_status = 'resolved'
+    ), contribution AS (
+        SELECT DISTINCT observation.product_id, observation.release_key,
+               observation.measure_id, link.geo_id, link.geo_sk,
+               observation.period, observation.period_start,
+               observation.period_end, observation.subject_code AS ori,
+               observation.value, observation.value_status,
+               (SELECT COUNT(DISTINCT sibling.geo_id) > 1
+                FROM county_link AS sibling
+                WHERE sibling.product_id = observation.product_id
+                  AND sibling.ori = observation.subject_code
+                  AND observation.period_start >= sibling.effective_start
+                  AND observation.period_end <= sibling.effective_end
+               ) AS is_multi_county
+        FROM gold_fbi.crime_observation AS observation
+        JOIN county_link AS link
+          ON link.product_id = observation.product_id
+         AND link.ori = observation.subject_code
+         AND observation.period_start >= link.effective_start
+         AND observation.period_end <= link.effective_end
+        WHERE observation.product_id = %(product)s
+          AND observation.subject_type = 'agency'
+          AND observation.measure_form = 'absolute_total'
+          AND observation.counted_entity_basis IN ('offense', 'clearance')
+    ), summed AS (
+        SELECT contribution.product_id, contribution.release_key,
+               contribution.measure_id, contribution.geo_id, contribution.geo_sk,
+               contribution.period, contribution.period_start,
+               contribution.period_end,
+               SUM(contribution.value)
+                   FILTER (WHERE contribution.value_status = 'reported') AS value,
+               ARRAY_AGG(DISTINCT contribution.ori ORDER BY contribution.ori)
+                   FILTER (WHERE contribution.value_status = 'reported')
+                   AS contributing_oris,
+               COUNT(DISTINCT contribution.ori)
+                   FILTER (WHERE contribution.value_status = 'reported')
+                   AS reporting_agency_count,
+               BOOL_OR(contribution.is_multi_county)
+                   FILTER (WHERE contribution.value_status = 'reported')
+                   AS includes_multi_county_agency
+        FROM contribution
+        GROUP BY contribution.product_id, contribution.release_key,
+                 contribution.measure_id, contribution.geo_id, contribution.geo_sk,
+                 contribution.period, contribution.period_start,
+                 contribution.period_end
+        HAVING COUNT(*) FILTER (WHERE contribution.value_status = 'reported') > 0
+    )
+    SELECT summed.product_id, summed.release_key, summed.measure_id,
+           summed.geo_id, summed.geo_sk, county.county_name, county.state_fips,
+           county.county_fips, summed.period, summed.period_start,
+           summed.period_end, summed.value, summed.contributing_oris,
+           summed.reporting_agency_count, mapped.mapped_agency_count,
+           summed.includes_multi_county_agency
+    FROM summed
+    JOIN silver_ref.dim_geo_current AS county
+      ON county.geo_id = summed.geo_id
+    JOIN LATERAL (
+        SELECT COUNT(DISTINCT county_link.ori) AS mapped_agency_count
+        FROM county_link
+        WHERE county_link.product_id = summed.product_id
+          AND county_link.geo_id = summed.geo_id
+          AND summed.period_start >= county_link.effective_start
+          AND summed.period_end <= county_link.effective_end
+    ) AS mapped ON TRUE
+"""
+
+
+def _rollup_rows_match_reference(cursor) -> list[tuple]:
+    cursor.execute(
+        "SELECT DISTINCT product_id FROM silver_fbi.dim_ucr_dataset_release "
+        "ORDER BY product_id"
+    )
+    every_row: list[tuple] = []
+    for (product_id,) in cursor.fetchall():
+        cursor.execute(
+            f"SELECT * FROM ({_REFERENCE_ROLLUP_SQL}) AS reference ORDER BY 2, 3, 4, 9",
+            {"product": product_id},
+        )
+        expected = cursor.fetchall()
+        cursor.execute(
+            "SELECT * FROM gold_fbi.county_rollup_rows(%s) ORDER BY 2, 3, 4, 9",
+            (product_id,),
+        )
+        assert cursor.fetchall() == expected, product_id
+        every_row.extend(expected)
+    return every_row
+
+
+def test_staged_county_rollup_reproduces_the_single_statement_rollup(
+    fbi_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-053 — the staged roll-up returns the same rows, row for row.
+
+    Edgerton (WI0540300) serves Dane and Rock, so it is multi-county; ending
+    its Rock link before 2023 makes the flag differ by period, which the
+    staged per-ORI-period flag and grouped mapped count must both follow.
+    """
+    captured = _persist_fixture_release(fbi_warehouse)
+    _run_pipeline(fbi_warehouse, captured)
+    reader = fbi_warehouse()
+    try:
+        with reader.cursor() as cursor:
+            rows = _rollup_rows_match_reference(cursor)
+            assert rows
+            assert any(row[15] for row in rows)
+            cursor.execute(
+                """
+                UPDATE silver_fbi.agency_geography_relationship
+                SET effective_end = '2022-12-31'
+                WHERE ori = 'WI0540300' AND relationship_type = 'county'
+                  AND geo_id <> 'state:55|county:025'
+                """
+            )
+            assert cursor.rowcount > 0
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_crime_observation
+                SET value = NULL, value_status = 'not_reported'
+                WHERE subject_code = 'WI0130000' AND period = '01-2023'
+                  AND measure_id = 'V:offense:absolute_total'
+                """
+            )
+            rows = _rollup_rows_match_reference(cursor)
+            assert rows
+            # Called twice in one transaction, as a multi-product refresh does.
+            _refresh_county_rates(cursor)
+            _refresh_county_rates(cursor)
+    finally:
+        reader.rollback()
+        reader.close()
+
+
+def test_fill_procedure_commits_each_published_product(
+    fbi_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-053 — the post-deploy fill commits one product at a time."""
+    captured = _persist_fixture_release(fbi_warehouse)
+    _run_pipeline(fbi_warehouse, captured)
+    filler = fbi_warehouse()
+    try:
+        with filler.cursor() as cursor:
+            cursor.execute("DELETE FROM gold_fbi.county_rollup_month")
+        filler.commit()
+        # A COMMIT inside a procedure needs a call outside a transaction block.
+        filler.autocommit = True
+        with filler.cursor() as cursor:
+            cursor.execute("CALL gold_fbi.fill_county_rollups()")
+            cursor.execute(
+                """
+                SELECT published.product_id, COUNT(served.product_id)
+                FROM (SELECT DISTINCT product_id
+                        FROM silver_fbi.dim_ucr_dataset_release
+                       WHERE status = 'published') AS published
+                LEFT JOIN gold_fbi.county_rollup_month AS served
+                  ON served.product_id = published.product_id
+                GROUP BY published.product_id
+                """
+            )
+            counts = cursor.fetchall()
+        assert counts and all(count > 0 for _, count in counts)
+    finally:
+        filler.close()
+
+
+def test_county_agency_rate_divides_the_same_agencies_and_refuses_thin_coverage(
+    fbi_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-106, DQ-FBI-010 — a county rate the FBI's way (ADR-0012).
+
+    Dane County's single-county agencies are the Sheriff (85,648 people) and
+    Fitchburg (30,000); Edgerton also serves Rock County, so it is left out of
+    both sides in each. Rock County, served only by Edgerton, has no rate.
+    """
+    from data_ingestion_toolbox.quality.sources import (
+        fbi_county_agency_rate_agreement,
+    )
+
+    captured = _persist_fixture_release(fbi_warehouse)
+    _run_pipeline(fbi_warehouse, captured)
+    reader = fbi_warehouse()
+    query = """
+        SELECT ROUND(rate, 4), unavailable_reason, offenses,
+               covered_population, linked_population,
+               ROUND(coverage_share, 4), contributing_oris,
+               excluded_multi_county_oris, non_reporting_oris,
+               unknown_population_oris
+        FROM gold_fbi.latest_county_agency_rate
+        WHERE product_id = 'summarized_violent_crime'
+          AND geo_id = %s AND period = %s
+    """
+    try:
+        with reader.cursor() as cursor:
+            dane = ("state:55|county:025", "01-2023")
+            cursor.execute(query, dane)
+            # (6 + 7) offenses over 115,648 people covered, per 100,000.
+            assert cursor.fetchall() == [
+                (
+                    Decimal("11.2410"),
+                    None,
+                    Decimal("13"),
+                    Decimal("115648"),
+                    Decimal("115648"),
+                    Decimal("1.0000"),
+                    ["WI0130000", "WI0137000"],
+                    ["WI0540300"],
+                    [],
+                    [],
+                )
+            ]
+            cursor.execute(query, ("state:55|county:105", "01-2023"))
+            assert cursor.fetchall() == [
+                (
+                    None,
+                    "only_multi_county_agencies",
+                    None,
+                    None,
+                    None,
+                    None,
+                    [],
+                    ["WI0540300"],
+                    [],
+                    [],
+                )
+            ]
+            # Fitchburg does not report: the Sheriff alone covers 74 percent.
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_crime_observation
+                SET value = NULL, value_status = 'not_reported'
+                WHERE subject_code = 'WI0137000' AND period = '01-2023'
+                  AND measure_id = 'V:offense:absolute_total'
+                """
+            )
+            _refresh_county_rates(cursor)
+            cursor.execute(query, dane)
+            rate, reason, offenses, covered, linked, share, *lists = cursor.fetchone()
+            assert (rate, reason, offenses, covered, linked, share) == (
+                Decimal("7.0054"),
+                None,
+                Decimal("6"),
+                Decimal("85648"),
+                Decimal("115648"),
+                Decimal("0.7406"),
+            )
+            assert lists == [["WI0130000"], ["WI0540300"], ["WI0137000"], []]
+            # The Sheriff does not report either: only Edgerton, which also
+            # serves Rock County, reported, and then nothing did.
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_crime_observation
+                SET value = NULL, value_status = 'not_reported'
+                WHERE subject_code = 'WI0130000' AND period = '01-2023'
+                  AND measure_id = 'V:offense:absolute_total'
+                """
+            )
+            _refresh_county_rates(cursor)
+            cursor.execute(query, dane)
+            assert cursor.fetchone()[:2] == (None, "only_multi_county_agencies")
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_crime_observation
+                SET value = NULL, value_status = 'not_reported'
+                WHERE subject_code = 'WI0540300' AND period = '01-2023'
+                  AND measure_id = 'V:offense:absolute_total'
+                """
+            )
+            _refresh_county_rates(cursor)
+            cursor.execute(query, dane)
+            assert cursor.fetchone()[:2] == (None, "no_reporting_agency")
+            # Fitchburg alone reports: 30,000 of 115,648 is under the floor,
+            # and the refused row still shows the coverage it was refused on.
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_crime_observation
+                SET value = 7, value_status = 'reported'
+                WHERE subject_code = 'WI0137000' AND period = '01-2023'
+                  AND measure_id = 'V:offense:absolute_total'
+                """
+            )
+            _refresh_county_rates(cursor)
+            cursor.execute(query, dane)
+            row = cursor.fetchone()
+            assert row[:6] == (
+                None,
+                "coverage_below_floor",
+                Decimal("7"),
+                Decimal("30000"),
+                Decimal("115648"),
+                Decimal("0.2594"),
+            )
+            assert row[8] == ["WI0130000"]
+            # An agency with no published population is left out of both
+            # sides and named; the rate stands on the agencies that remain.
+            cursor.execute(
+                """
+                UPDATE silver_fbi.fact_reporting_participation
+                SET population = NULL
+                WHERE subject_code = 'WI0137000' AND period = '02-2023'
+                """
+            )
+            _refresh_county_rates(cursor)
+            cursor.execute(query, ("state:55|county:025", "02-2023"))
+            row = cursor.fetchone()
+            assert row[1:5] == (None, Decimal("6"), Decimal("85648"), Decimal("85648"))
+            assert row[6] == ["WI0130000"]
+            assert row[9] == ["WI0137000"]
+
+            _refresh_county_rates(cursor)
+            outcomes = fbi_county_agency_rate_agreement(cursor, {})
+            assert [(o.result, o.observed_count) for o in outcomes] == [("pass", 0)]
+            # A served numerator that is not its agencies' sum is named.
+            cursor.execute(
+                """
+                UPDATE gold_fbi.county_agency_rate_month
+                SET offenses = offenses + 1
+                WHERE product_id = 'summarized_violent_crime'
+                  AND geo_id = 'state:55|county:025' AND period = '01-2023'
+                """
+            )
+            [tampered] = fbi_county_agency_rate_agreement(cursor, {})
+            assert tampered.result == "fail"
+            assert (
+                "summarized_violent_crime state:55|county:025 01-2023"
+                in tampered.evidence
+            )
+
+            # The directory links Madison's police to Dane County alone, but
+            # its reports were never loaded: its population is unknown, so the
+            # month is refused and Madison named rather than coverage read as
+            # complete on the agencies that were loaded.
+            cursor.execute(
+                """
+                INSERT INTO silver_fbi.dim_agency
+                    (ori, state_code, geo_sk, first_seen_release, last_seen_release)
+                SELECT 'WI0130100', state_code, geo_sk, first_seen_release,
+                       last_seen_release
+                FROM silver_fbi.dim_agency WHERE ori = 'WI0137000';
+                CREATE TEMP TABLE madison_link ON COMMIT DROP AS
+                SELECT * FROM silver_fbi.agency_geography_relationship
+                WHERE ori = 'WI0137000' AND relationship_type = 'county';
+                UPDATE madison_link
+                SET ori = 'WI0130100',
+                    relationship_sk = nextval(pg_get_serial_sequence(
+                        'silver_fbi.agency_geography_relationship',
+                        'relationship_sk'));
+                INSERT INTO silver_fbi.agency_geography_relationship
+                SELECT * FROM madison_link;
+                """
+            )
+            _refresh_county_rates(cursor)
+            cursor.execute(
+                """
+                SELECT rate, unavailable_reason, coverage_share, not_loaded_oris
+                FROM gold_fbi.latest_county_agency_rate
+                WHERE product_id = 'summarized_violent_crime'
+                  AND geo_id = 'state:55|county:025' AND period = '03-2023'
+                """
+            )
+            assert cursor.fetchall() == [
+                (None, "agencies_not_loaded", None, ["WI0130100"])
+            ]
+            # Rock County's links are untouched and keep their own reason.
+            _refresh_county_rates(cursor)
+            cursor.execute(query, ("state:55|county:105", "03-2023"))
+            assert cursor.fetchone()[:2] == (None, "only_multi_county_agencies")
+            _refresh_county_rates(cursor)
+            outcomes = fbi_county_agency_rate_agreement(cursor, {})
+            assert [(o.result, o.observed_count) for o in outcomes] == [("pass", 0)]
     finally:
         reader.rollback()
         reader.close()
