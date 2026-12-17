@@ -6547,6 +6547,7 @@ v gold_dol_childcare.observation_latest
     column source_record_id text
     column capture_id uuid
     column run_id uuid
+    column price_basis text
     body SELECT DISTINCT ON (metric_key, geo_id, year) metric_key,
     body     care_type,
     body     age_group,
@@ -6574,7 +6575,8 @@ v gold_dol_childcare.observation_latest
     body     retrieved_at,
     body     source_record_id,
     body     capture_id,
-    body     run_id
+    body     run_id,
+    body     price_basis
     body    FROM gold_dol_childcare.observation_revision revision
     body   ORDER BY metric_key, geo_id, year, retrieved_at DESC, capture_id DESC;
 
@@ -6607,6 +6609,7 @@ v gold_dol_childcare.observation_revision
     column source_record_id text
     column capture_id uuid
     column run_id uuid
+    column price_basis text
     body SELECT fact.metric_key,
     body     fact.care_type,
     body     fact.age_group,
@@ -6634,7 +6637,14 @@ v gold_dol_childcare.observation_revision
     body     fact.retrieved_at,
     body     fact.source_record_id,
     body     fact.capture_id,
-    body     fact.run_id
+    body     fact.run_id,
+    body         CASE
+    body             WHEN fact.value IS NULL THEN NULL::text
+    body             WHEN SUBSTRING(fact.imputation_code FROM 3 FOR 1) = '1'::text THEN 'modelled_from_state'::text
+    body             WHEN SUBSTRING(fact.imputation_code FROM 5 FOR 1) = '1'::text THEN 'between_surveys'::text
+    body             WHEN SUBSTRING(fact.imputation_code FROM 1 FOR 1) = '1'::text OR SUBSTRING(fact.imputation_code FROM 4 FOR 1) = '1'::text THEN 'surveyed_with_fill'::text
+    body             ELSE 'surveyed'::text
+    body         END AS price_basis
     body    FROM silver_dol_childcare.fact_price fact
     body      JOIN control.dol_childcare_file file ON file.run_id = fact.run_id
     body      JOIN gold_dol_childcare.measure_definition measure ON measure.metric_key = fact.metric_key

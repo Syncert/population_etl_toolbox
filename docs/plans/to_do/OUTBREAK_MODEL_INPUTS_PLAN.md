@@ -101,12 +101,12 @@ loads land.
 | # | Plan | Grain | Estimate |
 | --- | --- | --- | --- |
 | 1 | [`group-quarters-by-type`](GROUP_QUARTERS_BY_TYPE_PLAN.md) | nation, state, county, tract | **1.6 GB measured** (Dane blocks would add about 0.2 GB) |
-| 2 | [`nursing-home-locations`](NURSING_HOME_LOCATIONS_PLAN.md) | facility, quarterly and yearly | about 0.1 GB a year |
+| 2 | [`nursing-home-locations`](../needs_review/NURSING_HOME_LOCATIONS_PLAN.md) | facility, quarterly and yearly | about 0.1 GB a year |
 | 3 | [`lodes-block-grain-for-dane`](LODES_BLOCK_GRAIN_FOR_DANE_PLAN.md) | out of scope 2026-11-13 (block data belongs to the game project) | 0 |
 | 4 | [`block-population-and-age-for-dane`](BLOCK_POPULATION_AND_AGE_FOR_DANE_PLAN.md) | out of scope 2026-11-13 (block data belongs to the game project) | 0 |
-| 5 | [`college-housing-capacity`](COLLEGE_HOUSING_CAPACITY_PLAN.md) | campus point | about 0.5 GB for every published year |
-| 6 | [`hospital-capacity-and-locations`](HOSPITAL_CAPACITY_AND_LOCATIONS_PLAN.md) | facility, weekly 2020 to 2024 | about 12 GB |
-| 7 | [`places-tract-release`](PLACES_TRACT_RELEASE_PLAN.md) | tract | about 4 GB a release |
+| 5 | [`college-housing-capacity`](../needs_review/COLLEGE_HOUSING_CAPACITY_PLAN.md) | campus point | about 0.5 GB for every published year |
+| 6 | [`hospital-capacity-and-locations`](../needs_review/HOSPITAL_CAPACITY_AND_LOCATIONS_PLAN.md) | facility, weekly 2020 to 2024 | about 12 GB |
+| 7 | [`places-tract-release`](../needs_review/PLACES_TRACT_RELEASE_PLAN.md) | tract | about 4 GB a release |
 | 8 | [`outbreak-calibration-sets`](OUTBREAK_CALIBRATION_SETS_PLAN.md) | county by month by age; facility weekly; state weekly | about 23 GB (about 130 GB if the full case file were captured) |
 | 9 | [`air-travel-and-mobility`](AIR_TRAVEL_AND_MOBILITY_PLAN.md) | set aside 2026-11-13 (no plain T-100 download; mobility blocked) | 0 |
 | | Total | | about 60 GB, 150 GB at most (was 12 GB, 30 GB at most) |

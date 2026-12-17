@@ -28,8 +28,8 @@ section on the existing profiles. Each slice is its own plan and PR:
 
 1. [`COST_OF_LIVING_SECTION_PLAN.md`](../in_progress/COST_OF_LIVING_SECTION_PLAN.md) (`cost-of-living-section`)
 2. [`HOME_HEATING_FUEL_PRICES_PLAN.md`](../in_progress/HOME_HEATING_FUEL_PRICES_PLAN.md) (`home-heating-fuel-prices`)
-3. [`THRIFTY_FOOD_PLAN_GROCERY_COST_PLAN.md`](THRIFTY_FOOD_PLAN_GROCERY_COST_PLAN.md) (`thrifty-food-plan-grocery-cost`)
-4. [`COUNTY_CHILDCARE_PRICES_PLAN.md`](COUNTY_CHILDCARE_PRICES_PLAN.md) (`county-childcare-prices`)
+3. [`THRIFTY_FOOD_PLAN_GROCERY_COST_PLAN.md`](../needs_review/THRIFTY_FOOD_PLAN_GROCERY_COST_PLAN.md) (`thrifty-food-plan-grocery-cost`)
+4. [`COUNTY_CHILDCARE_PRICES_PLAN.md`](../needs_review/COUNTY_CHILDCARE_PRICES_PLAN.md) (`county-childcare-prices`)
 
 Estimated load for all four: about 2 million rows and under 1 GB, nearly
 all of it childcare.

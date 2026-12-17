@@ -536,8 +536,12 @@ WHERE care.metric_key = 'center_infant'
 ORDER BY care.year;
 ```
 
-Check the `imputed` and `imputation_code` columns of the childcare rows
-before quoting a year; the site flags those. A price from one program and a
+Check the `price_basis` column of the childcare rows before quoting a year:
+`surveyed` and `surveyed_with_fill` come from that year's survey,
+`between_surveys` and `modelled_from_state` are the Women's Bureau's own
+estimates. Do not use `imputed` for this: it is also true when a surveyed
+daily or monthly price was only converted to a weekly one. The site flags
+imputed prices with their reasons. A price from one program and a
 wage from another that are not the same year are a different calculation,
 the site's newest-wage rule (ADR-0009 amendment, 2026-11-06). If you use
 it, say which year the wage is from.
