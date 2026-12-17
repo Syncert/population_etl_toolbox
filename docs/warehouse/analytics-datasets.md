@@ -505,7 +505,7 @@ Columns: `ccn` VARCHAR · `facility_name` VARCHAR · `street_address` VARCHAR ·
 
 Copies `gold_dol_childcare.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
 
-Columns: `metric_key` VARCHAR · `care_type` VARCHAR · `age_group` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `fips_code` VARCHAR · `county_name` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `imputed` BOOLEAN · `imputation_code` VARCHAR · `release` VARCHAR · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+Columns: `metric_key` VARCHAR · `care_type` VARCHAR · `age_group` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `fips_code` VARCHAR · `county_name` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `imputed` BOOLEAN · `imputation_code` VARCHAR · `release` VARCHAR · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `price_basis` VARCHAR
 
 ### `dol_childcare.measures`
 
@@ -524,7 +524,7 @@ Columns: `metric_key` VARCHAR · `care_type` VARCHAR · `age_group` VARCHAR · `
 Copies `gold_dol_childcare.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
 Note: Every release's figures, beside the newest in dol_childcare.observations.
 
-Columns: `metric_key` VARCHAR · `care_type` VARCHAR · `age_group` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `fips_code` VARCHAR · `county_name` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `imputed` BOOLEAN · `imputation_code` VARCHAR · `release` VARCHAR · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+Columns: `metric_key` VARCHAR · `care_type` VARCHAR · `age_group` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `fips_code` VARCHAR · `county_name` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `imputed` BOOLEAN · `imputation_code` VARCHAR · `release` VARCHAR · `release_key` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID · `price_basis` VARCHAR
 
 ## eia
 
