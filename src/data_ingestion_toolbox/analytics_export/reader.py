@@ -97,6 +97,16 @@ class PostgresGoldReader:
             cursor.execute(
                 "SET LOCAL statement_timeout = %s", (self._statement_timeout_ms,)
             )
+            # No parallel plans. A parallel hash join keeps its hash table
+            # in shared memory (/dev/shm), sized from work_mem for every
+            # worker, and the Postgres container's /dev/shm is small
+            # (ANALYTICS_PG_SHM_SIZE). `fbi.observations_history` failed
+            # every hour from 2026-12-15 with DiskFull while resizing a
+            # shared memory segment. A serial plan keeps its hash in the
+            # backend's own memory and spills to disk.
+            # COPY streams through one backend anyway, so the export loses
+            # little, and the loads and the site keep the parallel workers.
+            cursor.execute("SET LOCAL max_parallel_workers_per_gather = 0")
 
     def end(self) -> None:
         if self._connection is not None:
