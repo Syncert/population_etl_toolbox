@@ -81,3 +81,10 @@ def test_every_transaction_carries_the_statement_timeout():
     log.clear()
     PostgresGoldReader(lambda: _Connection(log)).begin()
     assert any("statement_timeout" in line and "900000" in line for line in log)
+
+
+def test_every_transaction_reads_without_parallel_workers():
+    """Covers: ETL-141 — export reads use serial plans, so no hash table lands in the database container's small /dev/shm."""
+    log: list[str] = []
+    PostgresGoldReader(lambda: _Connection(log)).begin()
+    assert any("max_parallel_workers_per_gather = 0" in line for line in log)
