@@ -29,9 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     # The warehouse step alone runs 10-19 minutes on a hosted runner (the FBI
     # all-offense replay is three of them), so 20 cancelled roughly every
-    # other run on claude/project-thread-ypfqia with no test failing. 35 keeps
-    # a hung run bounded without cancelling a passing one.
-    timeout-minutes: 35
+    # other run on claude/project-thread-ypfqia with no test failing. By
+    # 2026-12-17 the warehouse step ran 16-29 minutes and the whole job 21-35,
+    # and 35 cancelled the main push run of PR #429 (all tests passed) during
+    # the API integration merge. 50 keeps a hung run bounded with room for the
+    # slow runs, as postgres-integration's 40 does for its 20-25 minute tier.
+    timeout-minutes: 50
 
     services:
       postgres:
