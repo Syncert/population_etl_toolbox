@@ -33,6 +33,19 @@ FROM (VALUES
 -- repeats is not stored again (CHURN RULE), so the newest stored row of a
 -- county, year and measure is the one in force. The predicate states the
 -- served geography rule (DB-035).
+--
+-- `price_basis` reads the published imputation code into what the price rests
+-- on, because `imputed` is true for any of the five positions, including a
+-- surveyed daily or monthly price only converted to a weekly one (position 2):
+--   modelled_from_state  position 3: county price modelled from statewide data
+--   between_surveys      position 5: year interpolated between the state's
+--                        surveys, or carried at most two years past the last
+--   surveyed_with_fill   from that year's survey, with the median filled from
+--                        the 75th percentile (4) or another age group (1)
+--   surveyed             from that year's survey as published (00000), or only
+--                        converted to a weekly price (01000)
+-- A missing price has no basis. It is appended last so CREATE OR REPLACE keeps
+-- the existing columns in place.
 CREATE OR REPLACE VIEW gold_dol_childcare.observation_revision AS
 SELECT fact.metric_key,
        fact.care_type,
@@ -61,7 +74,15 @@ SELECT fact.metric_key,
        fact.retrieved_at,
        fact.source_record_id,
        fact.capture_id,
-       fact.run_id
+       fact.run_id,
+       (CASE
+            WHEN fact.value IS NULL THEN NULL
+            WHEN SUBSTRING(fact.imputation_code FROM 3 FOR 1) = '1' THEN 'modelled_from_state'
+            WHEN SUBSTRING(fact.imputation_code FROM 5 FOR 1) = '1' THEN 'between_surveys'
+            WHEN SUBSTRING(fact.imputation_code FROM 1 FOR 1) = '1'
+              OR SUBSTRING(fact.imputation_code FROM 4 FOR 1) = '1' THEN 'surveyed_with_fill'
+            ELSE 'surveyed'
+        END)::TEXT AS price_basis
 FROM silver_dol_childcare.fact_price AS fact
 JOIN control.dol_childcare_file AS file ON file.run_id = fact.run_id
 JOIN gold_dol_childcare.measure_definition AS measure ON measure.metric_key = fact.metric_key

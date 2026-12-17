@@ -65,6 +65,24 @@ def test_the_fixture_records_reach_gold_for_two_counties_and_two_years(
         factory, ndcp.ROCK, "home_school_age", 2022
     )
     assert value is None and status_text == "missing"
+    # What each price rests on, read from the code: surveyed that year,
+    # interpolated between surveys, or no basis for a missing price.
+    assert ndcp.rows(
+        factory,
+        """
+        SELECT geo_id, year, metric_key, price_basis
+        FROM gold_dol_childcare.observation_latest
+        WHERE (geo_id, year, metric_key) IN (
+            (%s, 2022, 'center_infant'), (%s, 2021, 'center_infant'),
+            (%s, 2022, 'home_school_age'))
+        ORDER BY geo_id, year, metric_key
+        """,
+        (ndcp.DANE, ndcp.DANE, ndcp.ROCK),
+    ) == [
+        (ndcp.DANE, 2021, "center_infant", "between_surveys"),
+        (ndcp.DANE, 2022, "center_infant", "surveyed"),
+        (ndcp.ROCK, 2022, "home_school_age", None),
+    ]
     assert ndcp.rows(
         factory,
         "SELECT COUNT(*) FROM gold_dol_childcare.observation_latest WHERE geo_id = %s",

@@ -88,6 +88,21 @@ release every year or two. Each run, through the one-slot
   state's surveys. A price's code combines its age bands' codes. Imputed
   prices are served as published and flagged; the warehouse estimates
   nothing.
+- `price_basis` (gold only, read from the code): what the price rests on.
+  `surveyed` is that year's survey as published, or only converted to a
+  weekly price (`01000`, e.g. a daily rate x 5); `surveyed_with_fill` is that
+  year's survey with the median filled from the 75th percentile or another age
+  group (positions 1 or 4); `between_surveys` is a year the Women's Bureau
+  interpolated, or carried at most two years past the state's last survey
+  (position 5); `modelled_from_state` is a county price modelled from
+  statewide data (position 3). A missing price has none. Use it, not
+  `imputed`, to ask "was this county surveyed that year": `imputed` is true
+  for any position, including a pure unit conversion.
+- Coverage: NDCP is not one national survey. Each state surveys in its own
+  years, and the Women's Bureau publishes no price more than two years past a
+  state's last usable survey. In 2022 there is no center infant price for
+  any county of AR, IN, MO, NM, PA or VT, and 857 counties in 14 states and DC
+  have one from a 2022 survey.
 - A blank price is `missing` (`provider_missing`), never zero. A row that
   cannot be read (a county code that is not a county, a year outside the
   release, a repeated county and year) is set aside in
@@ -99,7 +114,8 @@ Gold: `gold_dol_childcare.observation_latest` (newest revision per county,
 measure and year), `observation_revision`, `measure_export` and
 `metric_publisher`. The API serves `DOL_CHILDCARE:<measure>` on
 `/api/v1/observations` with `care_type`, `age_group`, `imputed` and
-`imputation_code` dimensions. `/api/v1/observations/derived` serves
+`imputation_code` dimensions (`price_basis` is in gold and the Parquet export,
+not yet an API dimension). `/api/v1/observations/derived` serves
 each price's hours of work through the reviewed
 `minutes_of_work_childcare_<measure>` pairings (`docs/semantics/derived_ratios.json`):
 the weekly price over the county's own QCEW average weekly wage over 40
