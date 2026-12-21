@@ -11,8 +11,10 @@ import pytest
 from psycopg2.extensions import connection
 
 from data_ingestion_toolbox.vehicle_registrations.config import (
+    DOT_OPEN_DATA_BASE_URL,
     FHWA_BASE_URL,
     FHWA_MV1_PATH,
+    MV1_SERIES_PATH,
 )
 from tests.support import vehicle_registrations as vehicles
 
@@ -258,6 +260,61 @@ def test_the_series_fills_the_years_no_workbook_covers(
     )
     assert puerto_rico[:3] == (None, "not_reported", "state")
     assert any("may mean not reported" in note["text"] for note in puerto_rico[3])
+
+
+def test_by_default_fhwa_is_not_asked_and_the_series_keeps_loaded_workbooks(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — workbooks off: no FHWA request; 2023-2024 stay the workbook's."""
+    vehicles.load_release(vehicle_warehouse)  # an earlier load that read the workbooks
+    series_url = f"{DOT_OPEN_DATA_BASE_URL}{MV1_SERIES_PATH}"
+    revised = vehicles.fixture_bytes("mv1-series-4dra-vxq7-cut.csv").replace(
+        b'"1925","Wisconsin","Auto",,"528917"', b'"1925","Wisconsin","Auto",,"528918"'
+    )
+    client = vehicles.FixtureClient({series_url: revised})
+    second, changed, published = vehicles.load_release(
+        vehicle_warehouse, client=client, read_fhwa_workbooks=False
+    )
+    assert second is not None and published == 1 and changed == 1
+    assert not any(url.startswith(FHWA_BASE_URL) for url in client.calls)
+    (document,) = _rows(
+        vehicle_warehouse,
+        """
+        SELECT kept_row_count, repeated_row_count FROM control.vehicle_registrations_document
+        WHERE release_id = %s AND document_key = 'fhwa_mv1_series'
+        """,
+        (str(second),),
+    )
+    assert document == (66, 16)
+    workbook_years = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, COUNT(*), MIN(source_label)
+        FROM gold_vehicle_registrations.fhwa_mv1_latest
+        WHERE geo_id = 'state:55' AND data_year IN (2023, 2024)
+        GROUP BY data_year ORDER BY data_year
+        """,
+    )
+    assert workbook_years == [(2023, 15, "Wisconsin (2)"), (2024, 15, "Wisconsin (2)")]
+
+
+def test_a_fresh_warehouse_without_workbooks_takes_every_year_from_the_series(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — workbooks off on an empty warehouse: the series supplies 2023-2025."""
+    release_id, _, published = vehicles.load_release(
+        vehicle_warehouse, read_fhwa_workbooks=False
+    )
+    assert release_id is not None and published == 1
+    years = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, COUNT(*) FROM gold_vehicle_registrations.fhwa_mv1_latest
+        WHERE geo_id = 'state:55' AND data_year >= 2023
+        GROUP BY data_year ORDER BY data_year
+        """,
+    )
+    assert years == [(2023, 8), (2024, 8), (2025, 8)]
 
 
 def test_a_report_in_another_layout_is_set_aside_by_name(

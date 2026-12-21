@@ -2,7 +2,8 @@
 
 A release is one run. It reads WisDOT's two vehicle-information pages, then
 every Report 28 calendar year they link, then FHWA's MV-1 workbook for each
-year from the configured first year to the current one, then FHWA's whole
+year from the configured first year to the current one (only when
+``read_fhwa_workbooks`` is on; it is off by default), then FHWA's whole
 MV-1 series from the DOT open-data portal (which supplies the years no
 workbook covers), each request a pause apart and each body committed before
 anything parses it. An MV-1 year FHWA
@@ -265,7 +266,12 @@ def capture_release(
                 year,
                 optional=False,
             )
-        for year in range(runtime.fhwa_first_year, today().year + 1):
+        workbook_years = (
+            range(runtime.fhwa_first_year, today().year + 1)
+            if runtime.read_fhwa_workbooks
+            else range(0)
+        )
+        for year in workbook_years:
             read(
                 runtime.fhwa_base_url,
                 FHWA_MV1_PATH.format(year=year),

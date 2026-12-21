@@ -90,9 +90,12 @@ class FixtureClient:
         return None
 
 
-def config() -> VehicleRegistrationsConfig:
+def config(*, read_fhwa_workbooks: bool = True) -> VehicleRegistrationsConfig:
     return VehicleRegistrationsConfig(
-        min_spacing_seconds=0, max_attempts=1, fhwa_first_year=2023
+        min_spacing_seconds=0,
+        max_attempts=1,
+        fhwa_first_year=2023,
+        read_fhwa_workbooks=read_fhwa_workbooks,
     )
 
 
@@ -100,11 +103,12 @@ def load_release(
     connection_factory: Callable[[], connection],
     *,
     client: FixtureClient | None = None,
+    read_fhwa_workbooks: bool = True,
 ) -> tuple[UUID | None, int, int]:
     """Capture, replay and publish as the DAG does: (release, changed, published)."""
     release_id = capture_release(
         connection_factory,
-        config=config(),
+        config=config(read_fhwa_workbooks=read_fhwa_workbooks),
         client=client or FixtureClient(),
         sleep=lambda _seconds: None,
         today=lambda: datetime(2025, 6, 1, tzinfo=UTC),

@@ -119,7 +119,11 @@ def fetch_document(
     url = f"{base_url}{path}"
     own_client = client is None
     active = client or httpx.Client(
-        timeout=runtime.timeout_seconds, follow_redirects=True
+        timeout=httpx.Timeout(
+            runtime.timeout_seconds,
+            connect=min(runtime.connect_timeout_seconds, runtime.timeout_seconds),
+        ),
+        follow_redirects=True,
     )
     final_status: int | None = None
     final_error: BaseException | None = None

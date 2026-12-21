@@ -36,7 +36,10 @@ One run is one release, each request one second apart:
    (`/Documents/dmv/shared/rpt-28-cal-YY.pdf`) is read next. A run whose
    pages link none fails.
 2. Each linked Report 28.
-3. MV-1 for every year from 2015 to the current year
+3. Only when `read_fhwa_workbooks` is on (OFF by default since 2026-12-21,
+   when `www.fhwa.dot.gov` stopped answering from OFFICE_LAB; the series
+   below carries the same state figures): MV-1 for every year from 2015 to
+   the current year
    (`/policyinformation/statistics/<year>/xls/mv1.xlsx`). A year FHWA has
    not posted answers 404, and the request is recorded `empty` (not posted).
    Any other refusal fails the release.
@@ -103,8 +106,8 @@ A workbook in another layout is set aside by name and writes nothing.
 
 The body must open with the header `year, state, category, type, vehicles`.
 Each row is one year, state, vehicle class and ownership. Rows of a year the
-release has an MV-1 workbook for (2015 on) are counted as `repeated` on the
-document and not read: the workbook, with its totals and footnotes, is
+release, or any published release, has an MV-1 workbook for (2015-2024,
+loaded 2026-11-17) are counted as `repeated` on the document and not read: the workbook, with its totals and footnotes, is
 served for those years. The series and the 2023 and 2024 workbooks agree on
 all 816 figures they share (checked 2026-12-21).
 
@@ -145,7 +148,7 @@ carries MV-1 with its footnote marks and the table's footnotes.
 The DAG runs monthly on the 5th at 15:00 UTC. WisDOT posts the calendar-year
 report in January, and FHWA posts MV-1 once a year. New DAGs arrive paused.
 **Unpausing starts one run at once** (catchup is off), and that run is the
-full first load, about 16 requests:
+full first load, about 4 requests plus one per Report 28 year:
 
 ```text
 airflow dags unpause vehicle_registrations_ingest
