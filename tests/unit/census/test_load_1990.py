@@ -376,3 +376,52 @@ def test_a_refused_only_segment_skips_the_disc_instead_of_failing(monkeypatch) -
     assert totals["discs"] == 0  # not counted, so a rerun asks again
     assert totals["segments_refused"] == 1
     assert totals["discs_without_cells"] == 1
+
+
+def test_every_load_transforms_under_a_resume_key_of_its_own() -> None:
+    """Covers: ETL-098 -- a fixed key found 1990 finished on 2026-10-30 and transformed nothing new."""
+    from data_ingestion_toolbox.census_acs.load_1990 import resume_key_for_run
+
+    first, second = resume_key_for_run(), resume_key_for_run("load_1980")
+    assert first.startswith("load_1990:") and second.startswith("load_1980:")
+    assert first != resume_key_for_run()
+
+
+@pytest.mark.parametrize("module_name", ["load_1990", "load_1980"])
+def test_main_transforms_under_a_fresh_or_the_named_resume_key(
+    monkeypatch, capsys, module_name: str
+) -> None:
+    """Covers: ETL-098 -- main never reuses a fixed key; --resume-key names one to reuse."""
+    import importlib
+
+    from data_ingestion_toolbox.census_acs.gold_census import (
+        transform as gold_transform,
+    )
+    from data_ingestion_toolbox.census_acs.silver_census import (
+        transform as silver_transform,
+    )
+    from data_ingestion_toolbox.utility import gold_schema
+
+    module = importlib.import_module(f"data_ingestion_toolbox.census_acs.{module_name}")
+    keys: list[str] = []
+
+    class _Hook:
+        get_conn = None
+
+    monkeypatch.setattr(silver_transform, "_get_hook", lambda: _Hook())
+    monkeypatch.setattr(module, "load", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        silver_transform,
+        "transform_census_to_silver",
+        lambda resume_key, years: keys.append(resume_key) or 0,
+    )
+    monkeypatch.setattr(gold_transform, "refresh_acs_elements", lambda **_: {})
+    monkeypatch.setattr(
+        gold_schema, "refresh_serving_layer_in_year_chunks", lambda **_: {}
+    )
+
+    assert module.main([]) == 0
+    assert module.main(["--resume-key", "earlier-run", "--skip-serving"]) == 0
+    stem = module_name
+    assert keys[0].startswith(f"{stem}:") and keys[1] == "earlier-run"
+    assert f'"resume_key": "{keys[0]}"' in capsys.readouterr().out
