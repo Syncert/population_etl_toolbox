@@ -64,6 +64,12 @@ class VehicleRegistrationsConfig(BaseModel):
     wisdot_base_url: str = WISDOT_BASE_URL
     fhwa_base_url: str = FHWA_BASE_URL
     open_data_base_url: str = DOT_OPEN_DATA_BASE_URL
+    #: Whether a run asks FHWA for the MV-1 workbooks. Off: from 2026-12-21
+    #: www.fhwa.dot.gov does not answer from the warehouse host, and the MV-1
+    #: series (DOT open data) carries the same state figures, so every year
+    #: comes from the series unless a published release holds its workbook
+    #: (2015-2024 were loaded 2026-11-17 and keep their totals and footnotes).
+    read_fhwa_workbooks: bool = False
     #: The first MV-1 workbook year asked for. Earlier workbooks exist in
     #: other layouts; the MV-1 series supplies those years instead. A year
     #: whose workbook is not the registered layout is set aside by name,

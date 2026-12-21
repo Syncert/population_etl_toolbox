@@ -2,7 +2,8 @@
 
 A release is one run. It reads WisDOT's two vehicle-information pages, then
 every Report 28 calendar year they link, then FHWA's MV-1 workbook for each
-year from the configured first year to the current one, then FHWA's whole
+year from the configured first year to the current one (only when
+``read_fhwa_workbooks`` is on; it is off by default), then FHWA's whole
 MV-1 series from the DOT open-data portal (which supplies the years no
 workbook covers), each request a pause apart and each body committed before
 anything parses it. An MV-1 year FHWA
@@ -10,14 +11,6 @@ has not posted answers 404 and is recorded as not published. A document whose
 bytes repeat its newest published capture is recorded ``unchanged`` and is
 not parsed again; a release whose every document is unchanged is itself
 ``unchanged`` and writes nothing (CHURN RULE).
-
-An MV-1 workbook year that cannot be reached at all (the connection fails or
-the server keeps erroring, after the configured attempts) does not stop the
-release: the request is recorded failed, that year and every later one
-(not asked for again in the same run) are named in
-``unreachable_mv1_years`` for the caller to report, and the series supplies
-the year unless a published workbook already does. A refusal (any other
-client error) still fails the release.
 """
 
 from __future__ import annotations
@@ -35,13 +28,7 @@ from data_ingestion_toolbox.capture import (
     persist_response_capture,
 )
 
-from .client import (
-    NotPublished,
-    VehicleRegistrationsFetchError,
-    VehicleRegistrationsPayloadError,
-    fetch_document,
-    report28_links,
-)
+from .client import NotPublished, fetch_document, report28_links
 from .config import (
     FHWA_MV1_PATH,
     MV1_SERIES_PATH,
@@ -134,13 +121,8 @@ def capture_release(
     persist_capture: PersistCapture = persist_response_capture,
     sleep: Callable[[float], None] = time.sleep,
     today: Callable[[], datetime] = lambda: datetime.now(UTC),
-    unreachable_mv1_years: list[int] | None = None,
 ) -> UUID | None:
-    """Capture one release; return it when it holds anything to replay.
-
-    MV-1 workbook years that could not be reached are appended to
-    ``unreachable_mv1_years`` when a list is given.
-    """
+    """Capture one release; return it when it holds anything to replay."""
     runtime = config or VehicleRegistrationsConfig()
     pending = pending_release(factory)
     if pending is not None:
@@ -151,7 +133,6 @@ def capture_release(
     changed = 0
     documents = 0
     first = True
-    fhwa_unreachable = False
 
     def read(
         base_url: str,
@@ -162,7 +143,7 @@ def capture_release(
         *,
         optional: bool,
     ) -> bytes | None:
-        nonlocal changed, documents, first, fhwa_unreachable
+        nonlocal changed, documents, first
         if not first:
             sleep(runtime.min_spacing_seconds)
         first = False
@@ -189,22 +170,6 @@ def capture_release(
             )
         except NotPublished:
             capture_control.finish_request(request.request_id, status="empty")
-            return None
-        except VehicleRegistrationsFetchError as exc:
-            reachable_failure = isinstance(exc, VehicleRegistrationsPayloadError) or (
-                exc.code != "retry_exhausted"
-            )
-            if kind != "mv1" or reachable_failure:
-                capture_control.finish_request(
-                    request.request_id, status="failed", error=exc
-                )
-                raise
-            capture_control.finish_request(
-                request.request_id, status="failed", error=exc
-            )
-            fhwa_unreachable = True
-            if unreachable_mv1_years is not None and year is not None:
-                unreachable_mv1_years.append(year)
             return None
         except BaseException as exc:
             capture_control.finish_request(
@@ -301,11 +266,12 @@ def capture_release(
                 year,
                 optional=False,
             )
-        for year in range(runtime.fhwa_first_year, today().year + 1):
-            if fhwa_unreachable:
-                if unreachable_mv1_years is not None:
-                    unreachable_mv1_years.append(year)
-                continue
+        workbook_years = (
+            range(runtime.fhwa_first_year, today().year + 1)
+            if runtime.read_fhwa_workbooks
+            else range(0)
+        )
+        for year in workbook_years:
             read(
                 runtime.fhwa_base_url,
                 FHWA_MV1_PATH.format(year=year),

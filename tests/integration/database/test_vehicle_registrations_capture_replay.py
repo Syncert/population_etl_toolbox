@@ -262,64 +262,21 @@ def test_the_series_fills_the_years_no_workbook_covers(
     assert any("may mean not reported" in note["text"] for note in puerto_rico[3])
 
 
-def test_fhwa_unreachable_still_publishes_the_series_and_names_the_years(
+def test_by_default_fhwa_is_not_asked_and_the_series_keeps_loaded_workbooks(
     vehicle_warehouse: Callable[[], connection],
 ) -> None:
-    """Covers: ETL-138 — FHWA not answering: WisDOT and the series publish; 2023-2025 named."""
-    unreachable: list[int] = []
-    client = vehicles.FixtureClient(unreachable_hosts=(FHWA_BASE_URL,))
-    release_id, changed, published = vehicles.load_release(
-        vehicle_warehouse, client=client, unreachable_mv1_years=unreachable
-    )
-    assert release_id is not None and published == 1 and changed > 0
-    assert unreachable == [2023, 2024, 2025]
-    # The first year that does not connect is asked once; later years are not.
-    assert sum(url.startswith(FHWA_BASE_URL) for url in client.calls) == 1
-    documents = dict(
-        _rows(
-            vehicle_warehouse,
-            """
-            SELECT document_key, status FROM control.vehicle_registrations_document
-            WHERE release_id = %s AND document_kind <> 'index'
-            """,
-            (str(release_id),),
-        )
-    )
-    assert documents == {
-        "wisdot_rpt28:cal:2025": "parsed",
-        "fhwa_mv1_series": "parsed",
-    }
-    # With no workbook ever published, the series supplies 2023 and 2024 too.
-    years = _rows(
-        vehicle_warehouse,
-        """
-        SELECT data_year, COUNT(*) FROM gold_vehicle_registrations.fhwa_mv1_latest
-        WHERE geo_id = 'state:55' AND data_year >= 2023
-        GROUP BY data_year ORDER BY data_year
-        """,
-    )
-    assert years == [(2023, 8), (2024, 8), (2025, 8)]
-
-
-def test_the_series_never_replaces_a_published_workbook_year(
-    vehicle_warehouse: Callable[[], connection],
-) -> None:
-    """Covers: ETL-138 — FHWA down after a workbook load: 2023-2024 stay the workbook's."""
-    vehicles.load_release(vehicle_warehouse)
+    """Covers: ETL-138 — workbooks off: no FHWA request; 2023-2024 stay the workbook's."""
+    vehicles.load_release(vehicle_warehouse)  # an earlier load that read the workbooks
     series_url = f"{DOT_OPEN_DATA_BASE_URL}{MV1_SERIES_PATH}"
     revised = vehicles.fixture_bytes("mv1-series-4dra-vxq7-cut.csv").replace(
         b'"1925","Wisconsin","Auto",,"528917"', b'"1925","Wisconsin","Auto",,"528918"'
     )
-    unreachable: list[int] = []
+    client = vehicles.FixtureClient({series_url: revised})
     second, changed, published = vehicles.load_release(
-        vehicle_warehouse,
-        client=vehicles.FixtureClient(
-            {series_url: revised}, unreachable_hosts=(FHWA_BASE_URL,)
-        ),
-        unreachable_mv1_years=unreachable,
+        vehicle_warehouse, client=client, read_fhwa_workbooks=False
     )
     assert second is not None and published == 1 and changed == 1
-    assert unreachable == [2023, 2024, 2025]
+    assert not any(url.startswith(FHWA_BASE_URL) for url in client.calls)
     (document,) = _rows(
         vehicle_warehouse,
         """
@@ -339,6 +296,25 @@ def test_the_series_never_replaces_a_published_workbook_year(
         """,
     )
     assert workbook_years == [(2023, 15, "Wisconsin (2)"), (2024, 15, "Wisconsin (2)")]
+
+
+def test_a_fresh_warehouse_without_workbooks_takes_every_year_from_the_series(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — workbooks off on an empty warehouse: the series supplies 2023-2025."""
+    release_id, _, published = vehicles.load_release(
+        vehicle_warehouse, read_fhwa_workbooks=False
+    )
+    assert release_id is not None and published == 1
+    years = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, COUNT(*) FROM gold_vehicle_registrations.fhwa_mv1_latest
+        WHERE geo_id = 'state:55' AND data_year >= 2023
+        GROUP BY data_year ORDER BY data_year
+        """,
+    )
+    assert years == [(2023, 8), (2024, 8), (2025, 8)]
 
 
 def test_a_report_in_another_layout_is_set_aside_by_name(

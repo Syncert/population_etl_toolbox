@@ -70,41 +70,23 @@ def _require_shared_geography() -> None:
 def _ingest(**_context: Any) -> dict[str, Any]:
     log = logging.getLogger("airflow.task")
     connection_factory = _get_postgres_hook().get_conn
-    unreachable: list[int] = []
     release_id = capture_release(
-        connection_factory,
-        config=VehicleRegistrationsConfig(),
-        unreachable_mv1_years=unreachable,
+        connection_factory, config=VehicleRegistrationsConfig()
     )
     if release_id is None:
         log.info(
             "every registration document repeats the published release: nothing to write"
         )
-        result = {"release_id": None, "changed": 0, "published": 0}
-    else:
-        changed = replay_release(connection_factory, release_id=release_id)
-        published = publish_release(connection_factory, release_id=release_id)
-        log.info(
-            "release %s: %d figure(s) new or changed, published=%d",
-            release_id,
-            changed,
-            published,
-        )
-        result = {
-            "release_id": str(release_id),
-            "changed": changed,
-            "published": published,
-        }
-    if unreachable:
-        # What could be read is published; the run still fails so the
-        # unreachable workbooks are seen, and the next run asks again.
-        raise RuntimeError(
-            "FHWA MV-1 workbooks could not be reached for "
-            + ", ".join(str(year) for year in sorted(unreachable))
-            + "; everything else was published "
-            + f"({result})"
-        )
-    return result
+        return {"release_id": None, "changed": 0, "published": 0}
+    changed = replay_release(connection_factory, release_id=release_id)
+    published = publish_release(connection_factory, release_id=release_id)
+    log.info(
+        "release %s: %d figure(s) new or changed, published=%d",
+        release_id,
+        changed,
+        published,
+    )
+    return {"release_id": str(release_id), "changed": changed, "published": published}
 
 
 with DAG(

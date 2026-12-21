@@ -69,27 +69,15 @@ def fixture_bytes(name: str) -> bytes:
 
 
 class FixtureClient:
-    """Answers each GET by its URL; ``overrides`` maps a URL to bytes served instead.
+    """Answers each GET by its URL; ``overrides`` maps a URL to bytes served instead."""
 
-    A URL under one of ``unreachable_hosts`` fails to connect, as a host that
-    does not answer does.
-    """
-
-    def __init__(
-        self,
-        overrides: dict[str, bytes] | None = None,
-        *,
-        unreachable_hosts: tuple[str, ...] = (),
-    ) -> None:
+    def __init__(self, overrides: dict[str, bytes] | None = None) -> None:
         self.overrides = dict(overrides or {})
-        self.unreachable_hosts = unreachable_hosts
         self.calls: list[str] = []
 
     def get(self, url: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
         self.calls.append(url)
         request = httpx.Request("GET", url)
-        if url.startswith(self.unreachable_hosts):
-            raise httpx.ConnectError("timed out", request=request)
         if url in self.overrides:
             return httpx.Response(200, content=self.overrides[url], request=request)
         if url in FILES:
@@ -102,9 +90,12 @@ class FixtureClient:
         return None
 
 
-def config() -> VehicleRegistrationsConfig:
+def config(*, read_fhwa_workbooks: bool = True) -> VehicleRegistrationsConfig:
     return VehicleRegistrationsConfig(
-        min_spacing_seconds=0, max_attempts=1, fhwa_first_year=2023
+        min_spacing_seconds=0,
+        max_attempts=1,
+        fhwa_first_year=2023,
+        read_fhwa_workbooks=read_fhwa_workbooks,
     )
 
 
@@ -112,16 +103,15 @@ def load_release(
     connection_factory: Callable[[], connection],
     *,
     client: FixtureClient | None = None,
-    unreachable_mv1_years: list[int] | None = None,
+    read_fhwa_workbooks: bool = True,
 ) -> tuple[UUID | None, int, int]:
     """Capture, replay and publish as the DAG does: (release, changed, published)."""
     release_id = capture_release(
         connection_factory,
-        config=config(),
+        config=config(read_fhwa_workbooks=read_fhwa_workbooks),
         client=client or FixtureClient(),
         sleep=lambda _seconds: None,
         today=lambda: datetime(2025, 6, 1, tzinfo=UTC),
-        unreachable_mv1_years=unreachable_mv1_years,
     )
     if release_id is None:
         return None, 0, 0
