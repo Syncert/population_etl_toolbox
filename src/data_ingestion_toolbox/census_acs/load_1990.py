@@ -239,6 +239,11 @@ def load_state(
     return totals
 
 
+def resume_key_for_run(stem: str = "load_1990") -> str:
+    """A transform resume key no earlier invocation used."""
+    return f"{stem}:{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}:{uuid4().hex[:8]}"
+
+
 def states(dataset: str) -> list[str]:
     """Every state's postal code the archive holds the file for."""
     return sorted(discs_1990()[dataset])
@@ -454,6 +459,10 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--skip-serving", action="store_true")
+    parser.add_argument(
+        "--resume-key",
+        help="the resume key an interrupted run printed, to skip its finished slices",
+    )
     args = parser.parse_args(argv)
 
     hook = _get_hook()
@@ -470,7 +479,13 @@ def main(argv: list[str] | None = None) -> int:
         tables=tables,
     )
     print(json.dumps(results, indent=2))
-    transformed = transform_census_to_silver(resume_key="load_1990", years=[1990])
+    # A resume key of its own per invocation: one fixed key would find
+    # every slice recorded finished by an earlier load (2026-10-30 for
+    # 1990) and transform nothing new (2026-12-21, the vehicle tables).
+    # `--resume-key` reuses an interrupted invocation's key.
+    resume_key = args.resume_key or resume_key_for_run()
+    print(json.dumps({"resume_key": resume_key}))
+    transformed = transform_census_to_silver(resume_key=resume_key, years=[1990])
     print(json.dumps({"transformed": transformed}))
     # The serving join reads 1990's gold table and variable rows; without
     # them a serve publishes nothing.

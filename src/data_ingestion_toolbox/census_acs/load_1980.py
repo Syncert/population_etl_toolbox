@@ -23,6 +23,9 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from data_ingestion_toolbox.census_acs.load_1990 import CapturedFile
+from data_ingestion_toolbox.census_acs.load_1990 import (
+    resume_key_for_run as _resume_key_for_run,
+)
 from data_ingestion_toolbox.census_acs.silver_census.replay import (
     insert_revision_rows,
 )
@@ -254,13 +257,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load the 1980 vehicles available.")
     parser.add_argument("--states", help="comma-separated postal codes; all by default")
     parser.add_argument("--skip-serving", action="store_true")
+    parser.add_argument(
+        "--resume-key",
+        help="the resume key an interrupted run printed, to skip its finished slices",
+    )
     args = parser.parse_args(argv)
 
     hook = _get_hook()
     only = [s.strip().lower() for s in args.states.split(",")] if args.states else None
     results = load(hook.get_conn, only_states=only)
     print(json.dumps(results, indent=2))
-    transformed = transform_census_to_silver(resume_key="load_1980", years=[1980])
+    # A resume key of its own per invocation: one fixed key would find
+    # every slice recorded finished by an earlier load (2026-10-30 for
+    # 1990) and transform nothing new (2026-12-21, the vehicle tables).
+    # `--resume-key` reuses an interrupted invocation's key.
+    resume_key = args.resume_key or _resume_key_for_run("load_1980")
+    print(json.dumps({"resume_key": resume_key}))
+    transformed = transform_census_to_silver(resume_key=resume_key, years=[1980])
     print(json.dumps({"transformed": transformed}))
     elements = refresh_acs_elements(hook=hook, years=[1980])
     print(json.dumps({"elements": elements}))

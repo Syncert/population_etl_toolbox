@@ -376,3 +376,12 @@ def test_a_refused_only_segment_skips_the_disc_instead_of_failing(monkeypatch) -
     assert totals["discs"] == 0  # not counted, so a rerun asks again
     assert totals["segments_refused"] == 1
     assert totals["discs_without_cells"] == 1
+
+
+def test_every_load_transforms_under_a_resume_key_of_its_own() -> None:
+    """Covers: ETL-098 -- a fixed key found 1990 finished on 2026-10-30 and transformed nothing new."""
+    from data_ingestion_toolbox.census_acs.load_1990 import resume_key_for_run
+
+    first, second = resume_key_for_run(), resume_key_for_run("load_1980")
+    assert first.startswith("load_1990:") and second.startswith("load_1980:")
+    assert first != resume_key_for_run()
