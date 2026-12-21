@@ -1588,7 +1588,7 @@ r control.vehicle_registrations_document
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     constraint vehicle_registrations_document_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint vehicle_registrations_document_data_year_check CHECK (((data_year IS NULL) OR ((data_year >= 1990) AND (data_year <= 2100))))
-    constraint vehicle_registrations_document_document_kind_check CHECK ((document_kind = ANY (ARRAY['index'::text, 'rpt28'::text, 'mv1'::text])))
+    constraint vehicle_registrations_document_document_kind_check CHECK ((document_kind = ANY (ARRAY['index'::text, 'rpt28'::text, 'mv1'::text, 'mv1_series'::text])))
     constraint vehicle_registrations_document_kept_row_count_check CHECK ((kept_row_count >= 0))
     constraint vehicle_registrations_document_payload_checksum_check CHECK ((payload_checksum ~ '^[0-9a-f]{64}$'::text))
     constraint vehicle_registrations_document_pkey PRIMARY KEY (release_id, document_key)
@@ -1596,7 +1596,7 @@ r control.vehicle_registrations_document
     constraint vehicle_registrations_document_repeated_row_count_check CHECK ((repeated_row_count >= 0))
     constraint vehicle_registrations_document_row_count_check CHECK ((row_count >= 0))
     constraint vehicle_registrations_document_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'parsed'::text, 'set_aside'::text])))
-    constraint vehicle_registrations_document_year_of_kind CHECK (((document_kind = 'index'::text) = (data_year IS NULL)))
+    constraint vehicle_registrations_document_year_of_kind CHECK (((document_kind = ANY (ARRAY['index'::text, 'mv1_series'::text])) = (data_year IS NULL)))
     index vehicle_registrations_document_capture_idx CREATE INDEX vehicle_registrations_document_capture_idx ON control.vehicle_registrations_document USING btree (capture_id)
     index vehicle_registrations_document_key_idx CREATE INDEX vehicle_registrations_document_key_idx ON control.vehicle_registrations_document USING btree (document_key, release_id)
     index vehicle_registrations_document_pkey CREATE UNIQUE INDEX vehicle_registrations_document_pkey ON control.vehicle_registrations_document USING btree (release_id, document_key)
@@ -20942,7 +20942,7 @@ r silver_vehicle_registrations.fhwa_mv1_figure
     column value numeric
     column value_status text NOT NULL
     constraint fhwa_mv1_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
-    constraint fhwa_mv1_figure_data_year_check CHECK (((data_year >= 1990) AND (data_year <= 2100)))
+    constraint fhwa_mv1_figure_data_year_check CHECK (((data_year >= 1900) AND (data_year <= 2100)))
     constraint fhwa_mv1_figure_ownership_check CHECK ((ownership = ANY (ARRAY['private_commercial'::text, 'publicly_owned'::text, 'total'::text])))
     constraint fhwa_mv1_figure_pkey PRIMARY KEY (data_year, area_name, vehicle_class, ownership, release_id)
     constraint fhwa_mv1_figure_release_id_fkey FOREIGN KEY (release_id) REFERENCES control.vehicle_registrations_release(release_id)

@@ -4,7 +4,8 @@ A replay parses every document the release captured anew (an ``unchanged``
 document is not read again), keeps each printed figure, and writes a figure
 only when the publisher's text for it is new or differs from the newest
 published one (CHURN RULE). A file whose layout is not the registered one is
-set aside by name and writes nothing. The replay is one transaction and
+set aside by name and writes nothing. The MV-1 series supplies only the
+years for which the release holds no MV-1 workbook. The replay is one transaction and
 commits only when every line of every parsed document is stored, counted as
 a repeat, or set aside.
 """
@@ -23,11 +24,13 @@ from data_ingestion_toolbox.capture import load_captured_payload
 from ..registry import (
     MEASURES,
     MV1_CONTRACT_VERSION,
+    MV1_SERIES_NOTES,
     RPT28_CONTRACT_VERSION,
     WISDOT_COUNTIES,
     county_geo_id,
 )
 from .parse_mv1 import parse_mv1
+from .parse_mv1_series import parse_mv1_series
 from .parse_rpt28 import parse_rpt28
 
 
@@ -389,6 +392,86 @@ def _replay_mv1(
     )
 
 
+def _replay_mv1_series(
+    cursor: Any,
+    payload: bytes,
+    *,
+    year: int | None,
+    capture_id: str,
+    release_id: str,
+    run_id: str,
+    key: str,
+) -> None:
+    del year  # the series spans every year; it has no year of its own
+    cursor.execute(
+        """
+        SELECT data_year FROM control.vehicle_registrations_document
+        WHERE release_id = %s AND document_kind = 'mv1' AND status <> 'set_aside'
+        """,
+        (release_id,),
+    )
+    workbook_years = {int(row[0]) for row in cursor.fetchall()}
+    parsed = parse_mv1_series(payload, skip_years=workbook_years)
+    whole = [item for item in parsed.quarantined if item.source_row_index == 0]
+    if whole:
+        _set_aside(cursor, release_id, run_id, capture_id, tuple(whole))
+        _finish_document(cursor, release_id, key, status="set_aside")
+        return
+    if (
+        len(parsed.figures) + parsed.skipped_count + len(parsed.quarantined)
+        != parsed.row_count
+    ):
+        raise VehicleRegistrationsReconciliationError(
+            f"{key}: {len(parsed.figures)} kept, {parsed.skipped_count} under a "
+            f"workbook and {len(parsed.quarantined)} set aside of {parsed.row_count} rows"
+        )
+    _set_aside(cursor, release_id, run_id, capture_id, parsed.quarantined)
+    execute_values(
+        cursor,
+        """
+        INSERT INTO mv1_stage (
+            data_year, area_name, vehicle_class, ownership, source_label, state_fips,
+            footnote_marks, capture_id, source_row_index, value_source, value, value_status
+        ) VALUES %s
+        """,
+        [
+            (
+                figure.data_year,
+                figure.area_name,
+                figure.vehicle_class,
+                figure.ownership,
+                figure.area_name,
+                figure.fips,
+                [],
+                capture_id,
+                figure.source_row_index,
+                figure.source,
+                figure.value,
+                figure.status,
+            )
+            for figure in parsed.figures
+        ],
+        page_size=10_000,
+    )
+    _finish_document(
+        cursor,
+        release_id,
+        key,
+        status="parsed",
+        rows=parsed.row_count,
+        kept=len(parsed.figures),
+        repeated=parsed.skipped_count,
+        footnotes=[{"mark": mark, "text": text} for mark, text in MV1_SERIES_NOTES],
+    )
+
+
+_REPLAYS = {
+    "rpt28": _replay_rpt28,
+    "mv1": _replay_mv1,
+    "mv1_series": _replay_mv1_series,
+}
+
+
 def replay_release(factory: Callable[[], Any], *, release_id: UUID) -> int:
     """Parse and conform one captured release; return the figures written."""
     connection = factory()
@@ -423,13 +506,13 @@ def replay_release(factory: Callable[[], Any], *, release_id: UUID) -> int:
                 FROM control.vehicle_registrations_document
                 WHERE release_id = %s AND document_kind <> 'index'
                   AND status IN ('captured', 'parsed', 'set_aside')
-                ORDER BY document_key
+                ORDER BY document_kind = 'mv1_series', document_key
                 """,
                 (str(release_id),),
             )
             for key, kind, year, capture_id in list(cursor.fetchall()):
                 payload = load_captured_payload(factory, UUID(capture_id))
-                replay = _replay_rpt28 if kind == "rpt28" else _replay_mv1
+                replay = _REPLAYS[kind]
                 replay(
                     cursor,
                     payload,

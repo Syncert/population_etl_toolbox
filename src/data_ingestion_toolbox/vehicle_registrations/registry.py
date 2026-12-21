@@ -21,6 +21,15 @@ trucks, motorcycles, all motor vehicles), each three columns (private and
 commercial, publicly owned, total), one row per state and the District of
 Columbia, a ``Total`` row and footnotes. A state's name may carry footnote
 marks such as ``(2)``; they are kept.
+
+The MV-1 series on the DOT open-data portal is one CSV with the columns
+``year, state, category, type, vehicles``: one row per year, state, vehicle
+class and ownership. Through 1999 a state has one row per class with no
+ownership (``type`` empty): the class total as FHWA's history table MV-201
+prints it. From 2000 each class has a ``Private`` and a ``Public`` row and no
+total. Puerto Rico is carried 2000-2010. The 2025 rows put the class in
+``type`` and the ownership in ``category``; each value is read by what it
+is, not by its column. There is no all-vehicles column and no Total row.
 """
 
 from __future__ import annotations
@@ -31,6 +40,7 @@ from data_ingestion_toolbox.fbi_ucr.registry import STATE_CODE_CONTRACT
 
 RPT28_CONTRACT_VERSION = "wisdot_rpt28_pdf_layout:v2"
 MV1_CONTRACT_VERSION = "fhwa_mv1_xlsx:v1"
+MV1_SERIES_CONTRACT_VERSION = "dot_open_data_mv1_series_csv:v1"
 INDEX_CONTRACT_VERSION = "wisdot_veh_info_html:v1"
 
 #: WisDOT vehicle types, as Report 28 heads its columns.
@@ -162,6 +172,50 @@ MV1_STATE_FIPS: dict[str, str] = {
 }
 MV1_STATE_FIPS["Dist. of Col."] = "11"
 MV1_TOTAL_LABEL = "Total"
+
+#: The MV-1 series' header, as the portal's data API writes it.
+MV1_SERIES_HEADER: tuple[str, ...] = ("year", "state", "category", "type", "vehicles")
+#: The series' vehicle classes and ownership values -> the shared keys.
+MV1_SERIES_CLASSES: dict[str, str] = {
+    "Auto": "automobiles",
+    "Bus": "buses",
+    "Truck": "trucks",
+    "Motorcycle": "motorcycles",
+}
+MV1_SERIES_OWNERSHIP: dict[str, str] = {
+    "Private": "private_commercial",
+    "Public": "publicly_owned",
+}
+#: The series' state names -> two-digit FIPS; it carries Puerto Rico.
+MV1_SERIES_STATE_FIPS: dict[str, str] = {
+    name: fips for name, fips in MV1_STATE_FIPS.items() if name != "Dist. of Col."
+}
+MV1_SERIES_STATE_FIPS["Puerto Rico"] = "72"
+#: The first year the series carries a private and public split. Before it a
+#: 0 is what the series writes where FHWA's printed history (MV-201) shows
+#: no figure, as for Alaska and Hawaii before 1959.
+MV1_SERIES_SPLIT_FROM = 2000
+MV1_SERIES_NOTES: tuple[tuple[str, str], ...] = (
+    (
+        "",
+        "Read from FHWA's MV-1 series on the DOT open-data portal (dataset "
+        "4dra-vxq7), used for each year FHWA posts no MV-1 workbook.",
+    ),
+    (
+        "",
+        "Through 1999 the series gives one figure per vehicle class with no "
+        "private and public split; from 2000 it gives the private and the "
+        "public figure and no total. It has no all-vehicles figure and no "
+        "national Total row.",
+    ),
+    (
+        "",
+        "Before 2000 the series writes 0 where FHWA's printed history table "
+        "MV-201 shows no figure (for example Alaska and Hawaii before 1959, "
+        "and buses in years MV-201 counts them with trucks), so a 0 before "
+        "2000 may mean not reported.",
+    ),
+)
 
 
 @dataclass(frozen=True)

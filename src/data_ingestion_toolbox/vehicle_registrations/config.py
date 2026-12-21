@@ -10,6 +10,10 @@ Two public publishers, read the way a reader of their pages reads them:
   (yearly, Excel), at ``/policyinformation/statistics/<year>/xls/mv1.xlsx``:
   automobiles, buses, trucks and motorcycles per state, private and
   commercial beside publicly owned.
+* The same MV-1 figures as one series, 1900 onward, which FHWA publishes on
+  the DOT open-data portal (dataset ``4dra-vxq7``, "Motor Vehicle
+  Registrations, 1900 - 2025 (MV-1)"), read as CSV from the portal's data
+  API. It supplies every year for which FHWA posts no workbook.
 
 Neither needs a key. Public Domain U.S. and Wisconsin government works.
 Importing this module reads nothing: no network, database or secret.
@@ -32,6 +36,13 @@ WISDOT_INDEX_PATHS = (
 FHWA_BASE_URL = "https://www.fhwa.dot.gov"
 FHWA_MV1_PATH = "/policyinformation/statistics/{year}/xls/mv1.xlsx"
 
+DOT_OPEN_DATA_BASE_URL = "https://data.transportation.gov"
+#: The whole MV-1 series in one read, in the portal's own row order. The
+#: series is about 31,000 rows; a body that reaches the limit is set aside
+#: as possibly cut short, never read as complete.
+MV1_SERIES_LIMIT = 100_000
+MV1_SERIES_PATH = f"/resource/4dra-vxq7.csv?$limit={MV1_SERIES_LIMIT}&$order=:id"
+
 WISDOT_CREDIT = (
     "Source: Wisconsin Department of Transportation, Division of Motor Vehicles, "
     "Report 28, valid vehicle type by county within city/village/town."
@@ -39,6 +50,10 @@ WISDOT_CREDIT = (
 FHWA_CREDIT = (
     "Source: Federal Highway Administration, Highway Statistics, "
     "Table MV-1, State Motor-Vehicle Registrations."
+)
+MV1_SERIES_CREDIT = (
+    "Source: Federal Highway Administration, Motor Vehicle Registrations, "
+    "1900 - 2025 (MV-1), U.S. DOT open data (data.transportation.gov, 4dra-vxq7)."
 )
 
 
@@ -48,9 +63,11 @@ class VehicleRegistrationsConfig(BaseModel):
     postgres_conn_id: str = "public_data"
     wisdot_base_url: str = WISDOT_BASE_URL
     fhwa_base_url: str = FHWA_BASE_URL
-    #: The first MV-1 year asked for. Earlier tables exist in other layouts;
-    #: a year whose workbook is not the registered layout is set aside by
-    #: name, never guessed at.
+    open_data_base_url: str = DOT_OPEN_DATA_BASE_URL
+    #: The first MV-1 workbook year asked for. Earlier workbooks exist in
+    #: other layouts; the MV-1 series supplies those years instead. A year
+    #: whose workbook is not the registered layout is set aside by name,
+    #: never guessed at.
     fhwa_first_year: int = 2015
     timeout_seconds: float = 300.0
     min_spacing_seconds: float = 1.0
@@ -60,7 +77,11 @@ class VehicleRegistrationsConfig(BaseModel):
     )
 
     @field_validator(
-        "postgres_conn_id", "user_agent", "wisdot_base_url", "fhwa_base_url"
+        "postgres_conn_id",
+        "user_agent",
+        "wisdot_base_url",
+        "fhwa_base_url",
+        "open_data_base_url",
     )
     @classmethod
     def _non_empty(cls, value: str) -> str:
