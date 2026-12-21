@@ -270,5 +270,38 @@ def _mv1_measures() -> tuple[Measure, ...]:
     )
 
 
-MEASURES: tuple[Measure, ...] = _wisdot_measures() + _mv1_measures()
+#: The prefix of the nation's figure this warehouse adds up from the states'
+#: MV-1 figures. FHWA prints its own Total row only in the 2015 to 2024
+#: workbooks; the DOT open-data series carries states alone. The sum is a
+#: derived figure, labelled as one and kept apart from FHWA's Total
+#: (`fhwa_mv1:*` on the nation), so the two can be set side by side.
+MV1_STATE_SUM_PREFIX = "fhwa_mv1_state_sum"
+
+#: The areas the sum adds: the 50 states and DC (Puerto Rico, in the series
+#: 2000 to 2010 only, is not in FHWA's Total either).
+MV1_STATE_SUM_AREAS = 51
+
+
+def _mv1_state_sum_measures() -> tuple[Measure, ...]:
+    return tuple(
+        Measure(
+            f"{MV1_STATE_SUM_PREFIX}:{vehicle_class}:{ownership}",
+            "fhwa_mv1",
+            f"{vehicle_class}:{ownership}",
+            f"{MV1_VEHICLE_CLASS_LABELS[vehicle_class]} registered, {ownership_label}: "
+            "sum of the 50 states and DC",
+            f"derived: the sum of the {MV1_STATE_SUM_AREAS} figures MV-1 publishes "
+            f"for the 50 states and DC ({MV1_VEHICLE_CLASS_LABELS[vehicle_class].lower()}, "
+            f"{ownership_label}), served only for a year in which every one of them "
+            "is reported (and, before 2000, none is 0, which the series may print "
+            "for not reported); not FHWA's own Total",
+        )
+        for _label, vehicle_class in MV1_GROUPS
+        for ownership, ownership_label in MV1_OWNERSHIP
+    )
+
+
+MEASURES: tuple[Measure, ...] = (
+    _wisdot_measures() + _mv1_measures() + _mv1_state_sum_measures()
+)
 MEASURE_IDS = frozenset(measure.measure_id for measure in MEASURES)

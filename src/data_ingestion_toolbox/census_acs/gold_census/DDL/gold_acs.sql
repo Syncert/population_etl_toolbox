@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS gold_census.dim_acs_table (
     acs_table_sk      BIGSERIAL PRIMARY KEY,
     dataset_code      TEXT NOT NULL CONSTRAINT dim_acs_table_dataset_code_census_check
         CHECK (dataset_code IN ('acs1', 'acs5', 'dec2000sf1', 'dec2000sf3',
-                                'dec1990stf1', 'dec1990stf3')),
+                                'dec1990stf1', 'dec1990stf3', 'dec1980stf3')),
     vintage_year      INTEGER NOT NULL,
     table_id          TEXT NOT NULL,
     table_title       TEXT,
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS gold_census.dim_acs_variable (
     acs_table_sk           BIGINT NOT NULL REFERENCES gold_census.dim_acs_table(acs_table_sk),
     dataset_code           TEXT NOT NULL CONSTRAINT dim_acs_variable_dataset_code_census_check
         CHECK (dataset_code IN ('acs1', 'acs5', 'dec2000sf1', 'dec2000sf3',
-                                'dec1990stf1', 'dec1990stf3')),
+                                'dec1990stf1', 'dec1990stf3', 'dec1980stf3')),
     vintage_year           INTEGER NOT NULL,
     variable_code          TEXT NOT NULL,
     variable_label         TEXT,
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS gold_census.rpt_acs_observations (
     value                      NUMERIC,
     dataset_code               TEXT NOT NULL CONSTRAINT rpt_acs_observations_dataset_code_census_check
         CHECK (dataset_code IN ('acs1', 'acs5', 'dec2000sf1', 'dec2000sf3',
-                                'dec1990stf1', 'dec1990stf3')),
+                                'dec1990stf1', 'dec1990stf3', 'dec1980stf3')),
     vintage_year               INTEGER NOT NULL,
     table_id                   TEXT NOT NULL,
     table_title                TEXT,

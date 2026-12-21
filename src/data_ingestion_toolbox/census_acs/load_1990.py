@@ -32,6 +32,7 @@ from data_ingestion_toolbox.census_acs.stf1990 import (
     parse_header,
     parse_segment,
     read_dbf,
+    measures,
     requested_cells,
     revision_values,
     segment_tracts,
@@ -76,6 +77,8 @@ TABLE_TITLES: dict[str, str] = {
     "P117": "POVERTY STATUS IN 1989 BY AGE",
     "H043A": "MEDIAN GROSS RENT",
     "H061A": "MEDIAN VALUE",
+    "H037": "TENURE BY VEHICLES AVAILABLE",
+    "H038": "AGGREGATE VEHICLES AVAILABLE BY TENURE",
 }
 
 
@@ -141,15 +144,24 @@ Insert = Callable[[UUID, list[dict[str, object]]], int]
 
 
 def load_state(
-    dataset: str, state: str, *, capture: Capture, insert: Insert
+    dataset: str,
+    state: str,
+    *,
+    capture: Capture,
+    insert: Insert,
+    tables: frozenset[str] | None = None,
 ) -> dict[str, int]:
-    """Capture and replay one state's 1990 file from every disc holding it."""
+    """Capture and replay one state's 1990 file from every disc holding it.
+
+    With `tables`, only the cells of those ACS tables' measures are read and
+    replayed (a measure added after the state was loaded).
+    """
     if dataset not in DATASETS_1990:
         raise ValueError(f"{dataset!r} is not a 1990 file")
     discs = discs_1990()[dataset].get(state)
     if not discs:
         raise ValueError(f"no archived disc holds {dataset} for {state!r}")
-    cells = requested_cells(dataset)
+    cells = requested_cells(dataset, tables)
     seen: set[tuple] = set()
     totals = {"discs": 0, "rows": 0, "repeated": 0}
     for disc in discs:
@@ -201,7 +213,7 @@ def load_state(
         else:
             totals["header_fallbacks"] = totals.get("header_fallbacks", 0) + 1
             row_capture = segment_capture
-        rows = revision_values(dataset, header, by_record)
+        rows = revision_values(dataset, header, by_record, tables)
         fresh = [row for row in rows if geography_key(row) not in seen]
         totals["repeated"] += len(rows) - len(fresh)
         seen.update(geography_key(row) for row in fresh)
@@ -286,14 +298,20 @@ def warehouse_capture(connection_factory: Callable, run_id: UUID) -> Capture:
     return capture
 
 
-def loaded_states(connection_factory: Callable, dataset: str) -> set[str]:
+def loaded_states(
+    connection_factory: Callable,
+    dataset: str,
+    tables: frozenset[str] | None = None,
+) -> set[str]:
     """States whose every disc already has replayed revision rows.
 
     A rerun after a failure resumes at the first state not finished; a split
     state with any disc missing is read again in full, since its discs share
-    geographies and are deduplicated together.
+    geographies and are deduplicated together. With `tables`, a disc counts
+    only when its replayed rows include those ACS tables.
     """
     discs = discs_1990()[dataset]
+    table_list = sorted(tables) if tables is not None else None
     database = connection_factory()
     try:
         with database.cursor() as cursor:
@@ -307,9 +325,10 @@ def loaded_states(connection_factory: Callable, dataset: str) -> set[str]:
                   AND EXISTS (
                       SELECT 1 FROM silver_census.observation_revision AS r
                       WHERE r.capture_id = capture.capture_id
+                        AND (%s::text[] IS NULL OR r.table_id = ANY(%s::text[]))
                   )
                 """,
-                (SOURCE_CODE, dataset),
+                (SOURCE_CODE, dataset, table_list, table_list),
             )
             replayed = cursor.fetchall()
     finally:
@@ -326,8 +345,14 @@ def load(
     connection_factory: Callable,
     datasets: Iterable[str] = DATASETS_1990,
     only_states: Iterable[str] | None = None,
+    tables: frozenset[str] | None = None,
 ) -> dict[str, dict[str, int]]:
-    """Capture and replay the 1990 files into the revision table, one run."""
+    """Capture and replay the 1990 files into the revision table, one run.
+
+    `tables` reads only those ACS tables' measures, in every state that does
+    not hold them yet (a measure added after the first load); a file that
+    declares none of them is skipped.
+    """
     from data_ingestion_toolbox.capture import CaptureControl
 
     control = CaptureControl(connection_factory, source_code=SOURCE_CODE)
@@ -340,7 +365,13 @@ def load(
     results: dict[str, dict[str, int]] = {}
     try:
         for dataset in datasets:
-            done = loaded_states(connection_factory, dataset)
+            dataset_tables = None
+            if tables is not None:
+                declared = {m.acs_variable.split("_", 1)[0] for m in measures(dataset)}
+                dataset_tables = frozenset(tables & declared)
+                if not dataset_tables:
+                    continue
+            done = loaded_states(connection_factory, dataset, dataset_tables)
             for state in only_states or states(dataset):
                 if state not in discs_1990()[dataset]:
                     continue
@@ -349,7 +380,11 @@ def load(
                     continue
                 try:
                     results[f"{dataset}/{state}"] = load_state(
-                        dataset, state, capture=capture, insert=insert
+                        dataset,
+                        state,
+                        capture=capture,
+                        insert=insert,
+                        tables=dataset_tables,
                     )
                 except LayoutMismatch as exc:
                     # Recorded and left out, never read under the wrong table.
@@ -368,7 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     """Load the 1990 census end to end inside the Airflow image.
 
         docker exec docker-airflow-scheduler-1 \
-            python -m data_ingestion_toolbox.census_acs.load_1990 [--states vt,nh]
+            python -m data_ingestion_toolbox.census_acs.load_1990 [--states vt,nh] \
+            [--tables B25044,B25046]
 
     Captures and replays the files, then transforms year 1990, builds its
     gold table and variable rows and serves it with the ACS adapter's own
@@ -393,12 +429,29 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load the 1990 census.")
     parser.add_argument("--states", help="comma-separated postal codes; all by default")
     parser.add_argument("--datasets", default=",".join(DATASETS_1990))
+    parser.add_argument(
+        "--tables",
+        help=(
+            "comma-separated ACS table ids: read only their measures, in states "
+            "that do not hold them yet (a measure added after the first load)"
+        ),
+    )
     parser.add_argument("--skip-serving", action="store_true")
     args = parser.parse_args(argv)
 
     hook = _get_hook()
     only = [s.strip().lower() for s in args.states.split(",")] if args.states else None
-    results = load(hook.get_conn, datasets=args.datasets.split(","), only_states=only)
+    tables = (
+        frozenset(t.strip().upper() for t in args.tables.split(",") if t.strip())
+        if args.tables
+        else None
+    )
+    results = load(
+        hook.get_conn,
+        datasets=args.datasets.split(","),
+        only_states=only,
+        tables=tables,
+    )
     print(json.dumps(results, indent=2))
     transformed = transform_census_to_silver(resume_key="load_1990", years=[1990])
     print(json.dumps({"transformed": transformed}))

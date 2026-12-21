@@ -21,7 +21,7 @@ r control.acs_ingestion_slices
     column last_error text
     column county_fips text
     constraint acs_ingestion_slices_check CHECK (((finished_at IS NULL) OR ((started_at IS NOT NULL) AND (started_at <= finished_at))))
-    constraint acs_ingestion_slices_dataset_census_check CHECK ((dataset = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint acs_ingestion_slices_dataset_census_check CHECK ((dataset = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint acs_ingestion_slices_focus_county_check CHECK (((county_fips IS NULL) OR ((geo_level = 'tract'::text) AND (county_fips ~ '^[0-9]{3}$'::text))))
     constraint acs_ingestion_slices_geo_level_metro_check CHECK ((geo_level = ANY (ARRAY['us'::text, 'state'::text, 'county'::text, 'place'::text, 'tract'::text, 'metro'::text])))
     constraint acs_ingestion_slices_pkey PRIMARY KEY (id)
@@ -4291,7 +4291,7 @@ r gold_census.dim_acs_table
     column survey_span_years integer NOT NULL
     column reference_url text
     column updated_at timestamp with time zone NOT NULL DEFAULT now()
-    constraint dim_acs_table_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint dim_acs_table_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint dim_acs_table_dataset_code_vintage_year_table_id_key UNIQUE (dataset_code, vintage_year, table_id)
     constraint dim_acs_table_pkey PRIMARY KEY (acs_table_sk)
     constraint dim_acs_table_survey_span_years_census_check CHECK ((survey_span_years = ANY (ARRAY[0, 1, 5])))
@@ -4312,7 +4312,7 @@ r gold_census.dim_acs_variable
     column is_publishable_default boolean NOT NULL DEFAULT true
     column updated_at timestamp with time zone NOT NULL DEFAULT now()
     constraint dim_acs_variable_acs_table_sk_fkey FOREIGN KEY (acs_table_sk) REFERENCES gold_census.dim_acs_table(acs_table_sk)
-    constraint dim_acs_variable_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint dim_acs_variable_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint dim_acs_variable_dataset_code_vintage_year_variable_code_key UNIQUE (dataset_code, vintage_year, variable_code)
     constraint dim_acs_variable_pkey PRIMARY KEY (acs_variable_sk)
     constraint dim_acs_variable_value_role_check CHECK ((value_role = ANY (ARRAY['ESTIMATE'::text, 'MOE'::text, 'ANNOTATION'::text])))
@@ -4569,7 +4569,7 @@ p gold_census.rpt_acs_observations
     column units text
     column metric_code text
     column metric_display_name text
-    constraint rpt_acs_observations_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint rpt_acs_observations_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint rpt_acs_observations_published_value_check CHECK (((value_status <> 'valid'::text) OR (estimate_value IS NOT NULL)))
     constraint rpt_acs_observations_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'absent'::text, 'blank'::text, 'sentinel'::text, 'invalid'::text])))
     index ix_rpt_acs_latest_selection CREATE INDEX ix_rpt_acs_latest_selection ON ONLY gold_census.rpt_acs_observations USING btree (geo_id, variable_code, metric_code, observation_date DESC, updated_at DESC, (
@@ -15731,7 +15731,10 @@ v gold_vehicle_registrations.metric_publisher
     body     'measure'::text AS source_object_type,
     body     measure.measure_label AS metric_display_name,
     body     measure.unit AS units,
-    body     'source_fact'::text AS measure_kind,
+    body         CASE
+    body             WHEN measure.measure_id ~~ 'fhwa_mv1_state_sum:%'::text THEN 'derived_summary'::text
+    body             ELSE 'source_fact'::text
+    body         END AS measure_kind,
     body     served.valid_geo_grains,
     body     ARRAY['ANNUAL'::text] AS valid_time_grains,
     body     NULL::text AS aggregation_characteristic,
@@ -15741,7 +15744,11 @@ v gold_vehicle_registrations.metric_publisher
     body     served.publication_time,
     body         CASE measure.publisher
     body             WHEN 'wisdot_rpt28'::text THEN 'WisDOT DMV Report 28, registered vehicles by county and city/village/town'::text
-    body             ELSE 'FHWA Highway Statistics, Table MV-1, state motor-vehicle registrations'::text
+    body             ELSE
+    body             CASE
+    body                 WHEN measure.measure_id ~~ 'fhwa_mv1_state_sum:%'::text THEN 'Sum of the 50 states and DC in FHWA Highway Statistics, Table MV-1 (derived)'::text
+    body                 ELSE 'FHWA Highway Statistics, Table MV-1, state motor-vehicle registrations'::text
+    body             END
     body         END AS source_name,
     body     'government-statistics'::text AS source_type,
     body         CASE measure.publisher
@@ -15888,6 +15895,30 @@ v gold_vehicle_registrations.registration_revision
     body             value.capture_id,
     body             value.release_id
     body            FROM silver_vehicle_registrations.fhwa_mv1_figure value
+    body         UNION ALL
+    body          SELECT (('fhwa_mv1_state_sum:'::text || state_sum.vehicle_class) || ':'::text) || state_sum.ownership,
+    body             state_sum.data_year,
+    body             'us:1'::text,
+    body             'nation'::text,
+    body             '50 states and DC (sum)'::text,
+    body             state_sum.value,
+    body             'valid'::text,
+    body             ('sum of '::text || state_sum.areas) || ' state figures'::text,
+    body             ARRAY[]::text[] AS "array",
+    body             (((state_sum.data_year::text || '|mv1_state_sum|'::text) || state_sum.vehicle_class) || '|'::text) || state_sum.ownership,
+    body             state_sum.capture_id,
+    body             state_sum.release_id
+    body            FROM ( SELECT latest.data_year,
+    body                     latest.vehicle_class,
+    body                     latest.ownership,
+    body                     sum(latest.value) AS value,
+    body                     count(*) AS areas,
+    body                     (array_agg(latest.capture_id ORDER BY latest.published_at DESC, latest.release_id DESC))[1] AS capture_id,
+    body                     (array_agg(latest.release_id ORDER BY latest.published_at DESC, latest.release_id DESC))[1] AS release_id
+    body                    FROM gold_vehicle_registrations.fhwa_mv1_latest latest
+    body                   WHERE latest.geo_type = 'state'::text AND latest.geo_id <> 'state:72'::text
+    body                   GROUP BY latest.data_year, latest.vehicle_class, latest.ownership
+    body                  HAVING count(*) = 51 AND count(DISTINCT latest.geo_id) = 51 AND bool_and(latest.value_status = 'valid'::text AND latest.value IS NOT NULL) AND (min(latest.data_year) >= 2000 OR bool_and(latest.value > 0::numeric))) state_sum
     body         )
     body  SELECT served.measure_id,
     body     served.measure_id AS metric_key,

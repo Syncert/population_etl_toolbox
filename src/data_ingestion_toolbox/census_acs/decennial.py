@@ -92,6 +92,7 @@ CENSUS_TITLES = {
     "dec2000sf3": "Census 2000 Summary File 3",
     "dec1990stf1": "1990 Census Summary Tape File 1A",
     "dec1990stf3": "1990 Census Summary Tape File 3A",
+    "dec1980stf3": "1980 Census Summary Tape File 3A",
 }
 
 
@@ -104,6 +105,7 @@ def census_metadata_rows() -> list[tuple[str, int, str, str, str, None]]:
     the crosswalk's label (with the year of any dollars) and the file's title
     as the concept.
     """
+    from .stf1980 import DATASET_1980, MEASURES_1980, YEAR_1980
     from .stf1990 import YEAR_1990, crosswalk_1990
 
     def label(text: str, dollars_of: int | None) -> str:
@@ -134,4 +136,15 @@ def census_metadata_rows() -> list[tuple[str, int, str, str, str, None]]:
                     None,
                 )
             )
+    for measure in MEASURES_1980:
+        rows.append(
+            (
+                DATASET_1980,
+                YEAR_1980,
+                measure.acs_variable,
+                measure.label,
+                CENSUS_TITLES[DATASET_1980],
+                None,
+            )
+        )
     return rows

@@ -5070,6 +5070,7 @@ ACS_SERVED_DATASETS: tuple[str, ...] = (
     "dec2000sf3",
     "dec1990stf1",
     "dec1990stf3",
+    "dec1980stf3",
 )
 
 #: Served rows one superseded-arm statement joins at most, by its estimate.

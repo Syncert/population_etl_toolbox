@@ -87,7 +87,7 @@ def refresh_acs_elements(
             WHERE source_system = 'CENSUS_ACS'
               AND dataset IN (
                   'acs1', 'acs5', 'dec2000sf1', 'dec2000sf3',
-                  'dec1990stf1', 'dec1990stf3'
+                  'dec1990stf1', 'dec1990stf3', 'dec1980stf3'
               )
               AND (
                   %(years)s::INT[] IS NULL
@@ -127,6 +127,8 @@ def refresh_acs_elements(
                             THEN 'https://www2.census.gov/census_1990/1990STF1.html'
                         WHEN 'dec1990stf3'
                             THEN 'https://www2.census.gov/census_1990/1990STF3.html'
+                        WHEN 'dec1980stf3'
+                            THEN 'https://www2.census.gov/census_1980/stf3a/'
                         ELSE 'https://api.census.gov/data/' || f.estimate_year::TEXT ||
                             CASE f.dataset
                                 WHEN 'dec2000sf1' THEN '/dec/sf1'
