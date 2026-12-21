@@ -419,3 +419,40 @@ def test_mv1_series_in_another_layout_or_with_unknown_values_is_set_aside() -> N
         "repeated_figure",
     ]
     assert len(parsed.figures) == 1 and parsed.row_count == 5
+
+
+def test_a_report_with_an_overprinted_line_reconciles() -> None:
+    """Covers: ETL-138 — a line drawn over its clean copy is accounted for.
+
+    The 2022 report WisDOT posted in December 2026 read 2,207 kept, 75
+    repeated, 0 set aside and 1 overprinted line of 2,283; the replay left the
+    overprint out of its sum and failed the release.
+    """
+    from data_ingestion_toolbox.vehicle_registrations.silver_vehicle_registrations.load import (
+        rpt28_unaccounted,
+    )
+    from data_ingestion_toolbox.vehicle_registrations.silver_vehicle_registrations.parse_rpt28 import (
+        Rpt28Parse,
+    )
+
+    report = parse_rpt28((FIXTURES / "rpt-28-cal-21-painted-over.pdf").read_bytes())
+    assert rpt28_unaccounted(report) is None
+    lines = report.lines[:-1]
+    overprinted = Rpt28Parse(
+        data_year=report.data_year,
+        lines=lines,
+        quarantined=(),
+        row_count=len(lines) + 3 + 1,
+        repeated_count=3,
+        overprinted_count=1,
+    )
+    assert rpt28_unaccounted(overprinted) is None
+    short = Rpt28Parse(
+        data_year=report.data_year,
+        lines=lines,
+        quarantined=(),
+        row_count=len(lines) + 3 + 2,
+        repeated_count=3,
+        overprinted_count=1,
+    )
+    assert "1 overprinted" in (rpt28_unaccounted(short) or "")
