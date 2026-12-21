@@ -32,3 +32,13 @@ toolbox user agent) from the publishers' own sites.
   2024 and 2023 (`/policyinformation/statistics/<year>/xls/mv1.xlsx`), whole.
   2023 holds FHWA's estimates stored with decimals; Wisconsin 2024 is
   5,836,776 motor vehicles in all.
+- `mv1-series-4dra-vxq7-cut.csv` — FHWA's MV-1 series, "Motor Vehicle
+  Registrations, 1900 - 2025 (MV-1)", from the DOT open-data portal's data
+  API (`/resource/4dra-vxq7.csv?$limit=50000&$order=:id`), read on
+  2026-12-21 (31,096 rows) and cut line by line, bytes unchanged, to the
+  header and 82 rows: Wisconsin 1925, 1958, 1959, 1999, 2000, 2013 and
+  2023-2025; Alaska and Hawaii 1958-1959 (0 before statehood, as the series
+  writes it); Puerto Rico 2000 (public counts empty); New Hampshire 2000
+  motorcycles (public empty). The 2025 rows carry the ownership under
+  `category` and the class under `type`. Wisconsin automobiles 1925:
+  528,917.

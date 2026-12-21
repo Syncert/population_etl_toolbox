@@ -1,4 +1,4 @@
-"""Vehicle registrations adapter contracts: index links, Report 28 and MV-1 parsing.
+"""Vehicle registrations adapter contracts: index links, Report 28, MV-1 and its series.
 
 Covers: ETL-138
 """
@@ -12,6 +12,7 @@ import pytest
 
 from data_ingestion_toolbox.vehicle_registrations.client import (
     VehicleRegistrationsPayloadError,
+    _check_csv,
     _check_pdf,
     _check_xlsx,
     report28_links,
@@ -22,6 +23,9 @@ from data_ingestion_toolbox.vehicle_registrations.registry import (
 )
 from data_ingestion_toolbox.vehicle_registrations.silver_vehicle_registrations.parse_mv1 import (
     parse_mv1,
+)
+from data_ingestion_toolbox.vehicle_registrations.silver_vehicle_registrations.parse_mv1_series import (
+    parse_mv1_series,
 )
 from data_ingestion_toolbox.vehicle_registrations.silver_vehicle_registrations.parse_rpt28 import (
     parse_rpt28,
@@ -55,6 +59,9 @@ def test_a_body_that_is_not_the_registered_kind_is_refused() -> None:
     assert raised.value.code == "expected_pdf"
     with pytest.raises(VehicleRegistrationsPayloadError):
         _check_xlsx(b"%PDF-1.4", "/x.xlsx")
+    with pytest.raises(VehicleRegistrationsPayloadError) as raised:
+        _check_csv(b"<html>maintenance</html>", "/resource/x.csv")
+    assert raised.value.code == "expected_csv"
 
 
 def test_wisdot_county_codes_place_each_county_by_its_fips_code() -> None:
@@ -322,3 +329,93 @@ def test_an_mv1_workbook_in_another_layout_is_set_aside() -> None:
     assert [item.error_code for item in parse_mv1(b"PK\x03\x04junk").quarantined] == [
         "unregistered_layout"
     ]
+
+
+SERIES = FIXTURES / "mv1-series-4dra-vxq7-cut.csv"
+
+
+def _series_figures(skip_years=()) -> dict:  # noqa: ANN001
+    parsed = parse_mv1_series(SERIES.read_bytes(), skip_years=skip_years)
+    assert parsed.quarantined == ()
+    return {
+        (f.data_year, f.area_name, f.vehicle_class, f.ownership): f
+        for f in parsed.figures
+    }
+
+
+def test_mv1_series_reads_each_era_as_published() -> None:
+    """Covers: ETL-138 — one total per class to 1999, private and public from 2000."""
+    figures = _series_figures()
+    wisconsin_1925 = {
+        key[2]: (figure.ownership, figure.value)
+        for key, figure in figures.items()
+        if key[:2] == (1925, "Wisconsin")
+    }
+    assert wisconsin_1925 == {
+        "automobiles": ("total", Decimal("528917")),
+        "buses": ("total", Decimal("0")),
+        "trucks": ("total", Decimal("68076")),
+        "motorcycles": ("total", Decimal("3523")),
+    }
+    auto_2013 = {
+        key[3]: figure.value
+        for key, figure in figures.items()
+        if key[:3] == (2013, "Wisconsin", "automobiles")
+    }
+    assert auto_2013 == {
+        "private_commercial": Decimal("2239717"),
+        "publicly_owned": Decimal("16812"),
+    }
+    assert (
+        figures[(2013, "Wisconsin", "automobiles", "private_commercial")].fips == "55"
+    )
+
+
+def test_mv1_series_reads_2025_swapped_columns_by_value() -> None:
+    """Covers: ETL-138 — 2025 writes the ownership under category, the class under type."""
+    figure = _series_figures()[(2025, "Wisconsin", "automobiles", "private_commercial")]
+    assert figure.status == "valid" and figure.value > 0
+
+
+def test_mv1_series_keeps_blanks_unreported_and_zeros_as_written() -> None:
+    """Covers: ETL-138 — an empty count is never zero; Alaska 1958 is 0 as written."""
+    figures = _series_figures()
+    blank = figures[(2000, "Puerto Rico", "automobiles", "publicly_owned")]
+    assert (blank.status, blank.value, blank.fips) == ("not_reported", None, "72")
+    alaska = figures[(1958, "Alaska", "automobiles", "total")]
+    assert (alaska.status, alaska.value, alaska.source) == ("valid", Decimal("0"), "0")
+    assert figures[(1959, "Alaska", "automobiles", "total")].value == Decimal("51592")
+
+
+def test_mv1_series_skips_years_a_workbook_covers() -> None:
+    """Covers: ETL-138 — 2023 and 2024 come from the workbooks, counted not read."""
+    parsed = parse_mv1_series(SERIES.read_bytes(), skip_years={2023, 2024})
+    assert {f.data_year for f in parsed.figures}.isdisjoint({2023, 2024})
+    assert parsed.skipped_count == 16
+    assert len(parsed.figures) + parsed.skipped_count == parsed.row_count
+
+
+def test_mv1_series_in_another_layout_or_with_unknown_values_is_set_aside() -> None:
+    """Covers: ETL-138 — a changed header sets the file aside; a bad row by name."""
+    assert [
+        item.error_code
+        for item in parse_mv1_series(
+            b"yr,state,class,kind,count\n1900,Ohio,Auto,,1\n"
+        ).quarantined
+    ] == ["unregistered_layout"]
+    body = (
+        b'"year","state","category","type","vehicles"\n'
+        b'"1990","Guam","Auto",,"5"\n'
+        b'"1990","Ohio","Tractor",,"5"\n'
+        b'"1990","Ohio","Auto",,"n/a"\n'
+        b'"1990","Ohio","Bus",,"7"\n'
+        b'"1990","Ohio","Bus",,"7"\n'
+    )
+    parsed = parse_mv1_series(body)
+    assert [item.error_code for item in parsed.quarantined] == [
+        "unregistered_area",
+        "unregistered_vehicle_type",
+        "unreadable_value",
+        "repeated_figure",
+    ]
+    assert len(parsed.figures) == 1 and parsed.row_count == 5

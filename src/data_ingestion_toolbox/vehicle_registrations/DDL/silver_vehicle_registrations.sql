@@ -26,13 +26,16 @@ CREATE INDEX IF NOT EXISTS vehicle_registrations_release_status_idx
     ON control.vehicle_registrations_release (status, created_at);
 
 -- One captured page or file per release. `document_key` is
--- `wisdot_index:<path>`, `wisdot_rpt28:cal:<year>` or `fhwa_mv1:<year>`.
+-- `wisdot_index:<path>`, `wisdot_rpt28:cal:<year>`, `fhwa_mv1:<year>` or
+-- `fhwa_mv1_series` (FHWA's MV-1 series from the DOT open-data portal, every
+-- year in one file, so it has no `data_year`; its `repeated_row_count`
+-- counts the rows of years an MV-1 workbook covers, which are not read).
 -- `unchanged` repeats the newest published bytes and is not parsed again;
 -- `set_aside` is a file whose layout is not the registered one.
 CREATE TABLE IF NOT EXISTS control.vehicle_registrations_document (
     release_id UUID NOT NULL REFERENCES control.vehicle_registrations_release(release_id),
     document_key TEXT NOT NULL,
-    document_kind TEXT NOT NULL CHECK (document_kind IN ('index', 'rpt28', 'mv1')),
+    document_kind TEXT NOT NULL CHECK (document_kind IN ('index', 'rpt28', 'mv1', 'mv1_series')),
     data_year SMALLINT CHECK (data_year IS NULL OR data_year BETWEEN 1990 AND 2100),
     source_url TEXT NOT NULL,
     capture_id UUID NOT NULL REFERENCES raw_capture.response_capture(capture_id),
@@ -49,8 +52,21 @@ CREATE TABLE IF NOT EXISTS control.vehicle_registrations_document (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (release_id, document_key),
     CONSTRAINT vehicle_registrations_document_year_of_kind
-        CHECK ((document_kind = 'index') = (data_year IS NULL))
+        CHECK ((document_kind IN ('index', 'mv1_series')) = (data_year IS NULL))
 );
+
+-- Re-declared so a warehouse built before the MV-1 series was read takes
+-- the wider kinds on the next manifest apply.
+ALTER TABLE control.vehicle_registrations_document
+    DROP CONSTRAINT IF EXISTS vehicle_registrations_document_document_kind_check;
+ALTER TABLE control.vehicle_registrations_document
+    ADD CONSTRAINT vehicle_registrations_document_document_kind_check
+    CHECK (document_kind IN ('index', 'rpt28', 'mv1', 'mv1_series'));
+ALTER TABLE control.vehicle_registrations_document
+    DROP CONSTRAINT IF EXISTS vehicle_registrations_document_year_of_kind;
+ALTER TABLE control.vehicle_registrations_document
+    ADD CONSTRAINT vehicle_registrations_document_year_of_kind
+    CHECK ((document_kind IN ('index', 'mv1_series')) = (data_year IS NULL));
 
 CREATE INDEX IF NOT EXISTS vehicle_registrations_document_capture_idx
     ON control.vehicle_registrations_document (capture_id);
@@ -139,11 +155,14 @@ CREATE INDEX IF NOT EXISTS vehicle_registrations_wisdot_count_release_idx
 
 -- MV-1, one row per area (state, District or Total), year, vehicle class and
 -- ownership column, for each release in which FHWA's text for it first
--- appeared or changed (CHURN RULE). The value is the workbook's stored text,
+-- appeared or changed (CHURN RULE). Years with a workbook are read from it;
+-- every other year, back to 1900, from FHWA's MV-1 series (no Total row and
+-- no all-vehicles class; one `total` per class through 1999, then the
+-- private and public figures only; Puerto Rico 2000-2010). The value is the workbook's stored text,
 -- decimals kept where FHWA stored an estimate with them; an empty or dashed
 -- cell is `not_reported` with no number.
 CREATE TABLE IF NOT EXISTS silver_vehicle_registrations.fhwa_mv1_figure (
-    data_year SMALLINT NOT NULL CHECK (data_year BETWEEN 1990 AND 2100),
+    data_year SMALLINT NOT NULL CHECK (data_year BETWEEN 1900 AND 2100),
     area_name TEXT NOT NULL,
     vehicle_class TEXT NOT NULL CHECK (vehicle_class IN ('automobiles', 'buses', 'trucks', 'motorcycles', 'all_motor_vehicles')),
     ownership TEXT NOT NULL CHECK (ownership IN ('private_commercial', 'publicly_owned', 'total')),
@@ -162,6 +181,13 @@ CREATE TABLE IF NOT EXISTS silver_vehicle_registrations.fhwa_mv1_figure (
     CONSTRAINT vehicle_registrations_mv1_other_value_absent
         CHECK (value_status = 'valid' OR value IS NULL)
 );
+
+-- Re-declared so a warehouse built before the series took years from 1900.
+ALTER TABLE silver_vehicle_registrations.fhwa_mv1_figure
+    DROP CONSTRAINT IF EXISTS fhwa_mv1_figure_data_year_check;
+ALTER TABLE silver_vehicle_registrations.fhwa_mv1_figure
+    ADD CONSTRAINT fhwa_mv1_figure_data_year_check
+    CHECK (data_year BETWEEN 1900 AND 2100);
 
 CREATE INDEX IF NOT EXISTS vehicle_registrations_mv1_capture_idx
     ON silver_vehicle_registrations.fhwa_mv1_figure (capture_id);

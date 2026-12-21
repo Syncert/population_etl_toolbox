@@ -44,7 +44,7 @@ def _rows(
 def test_a_release_captures_every_document_and_records_unpublished_years(
     vehicle_warehouse: Callable[[], connection],
 ) -> None:
-    """Covers: ETL-138 — two index pages, one Report 28, MV-1 2023-2025 (2025 404)."""
+    """Covers: ETL-138 — two index pages, one Report 28, MV-1 2023-2025 (2025 404), the series."""
     client = vehicles.FixtureClient()
     release_id, changed, published = vehicles.load_release(
         vehicle_warehouse, client=client
@@ -66,8 +66,9 @@ def test_a_release_captures_every_document_and_records_unpublished_years(
         "wisdot_rpt28:cal:2025": "parsed",
         "fhwa_mv1:2023": "parsed",
         "fhwa_mv1:2024": "parsed",
+        "fhwa_mv1_series": "parsed",
     }
-    assert len(client.calls) == 6
+    assert len(client.calls) == 7
     statuses = _rows(
         vehicle_warehouse,
         """
@@ -80,7 +81,7 @@ def test_a_release_captures_every_document_and_records_unpublished_years(
         """,
         (str(release_id),),
     )
-    assert statuses == [("captured", 5), ("empty", 1)]
+    assert statuses == [("captured", 6), ("empty", 1)]
 
 
 def test_dane_county_and_wisconsin_reach_gold_as_published(
@@ -180,6 +181,7 @@ def test_repeating_files_write_nothing_and_a_changed_file_only_its_changes(
         "wisdot_rpt28:cal:2025": "unchanged",
         "fhwa_mv1:2023": "unchanged",
         "fhwa_mv1:2024": "parsed",
+        "fhwa_mv1_series": "unchanged",
     }
     written = _rows(
         vehicle_warehouse,
@@ -195,6 +197,67 @@ def test_repeating_files_write_nothing_and_a_changed_file_only_its_changes(
         "SELECT COUNT(*) FROM silver_vehicle_registrations.wisdot_count WHERE release_id = %s",
         (str(second),),
     ) == [(0,)]
+
+
+def test_the_series_fills_the_years_no_workbook_covers(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — 1925-2013 and 2025 from the series; 2023-2024 from the workbooks."""
+    release_id, _, _ = vehicles.load_release(vehicle_warehouse)
+    (document,) = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, row_count, kept_row_count, repeated_row_count,
+               jsonb_array_length(footnotes)
+        FROM control.vehicle_registrations_document
+        WHERE release_id = %s AND document_key = 'fhwa_mv1_series'
+        """,
+        (str(release_id),),
+    )
+    assert document == (None, 82, 66, 16, 3)
+    years = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, COUNT(*) FROM gold_vehicle_registrations.registration_latest
+        WHERE geo_id = 'state:55' AND publisher = 'fhwa_mv1'
+        GROUP BY data_year ORDER BY data_year
+        """,
+    )
+    assert years == [
+        (1925, 4),
+        (1958, 4),
+        (1959, 4),
+        (1999, 4),
+        (2000, 8),
+        (2013, 8),
+        (2023, 15),
+        (2024, 15),
+        (2025, 8),
+    ]
+    (auto_1925,) = _rows(
+        vehicle_warehouse,
+        """
+        SELECT value, value_status, source_area, source_url
+        FROM gold_vehicle_registrations.registration_latest
+        WHERE geo_id = 'state:55' AND data_year = 1925
+          AND metric_key = 'fhwa_mv1:automobiles:total'
+        """,
+    )
+    assert int(auto_1925[0]) == 528_917 and auto_1925[1:3] == ("valid", "Wisconsin")
+    assert auto_1925[3].startswith(
+        "https://data.transportation.gov/resource/4dra-vxq7.csv"
+    )
+    (puerto_rico,) = _rows(
+        vehicle_warehouse,
+        """
+        SELECT value, value_status, geo_type, table_footnotes
+        FROM gold_vehicle_registrations.fhwa_mv1_latest
+        WHERE geo_id = 'state:72' AND data_year = 2000
+          AND vehicle_class = 'automobiles' AND ownership = 'publicly_owned'
+        """,
+    )
+    assert puerto_rico[:3] == (None, "not_reported", "state")
+    assert any("may mean not reported" in note["text"] for note in puerto_rico[3])
 
 
 def test_a_report_in_another_layout_is_set_aside_by_name(

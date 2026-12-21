@@ -1,4 +1,4 @@
-"""Transport for WisDOT's vehicle-information pages and FHWA's MV-1 workbooks.
+"""Transport for WisDOT's vehicle-information pages, FHWA's MV-1 workbooks and series.
 
 Plain GETs with the pipeline's own client identity, the way a reader's
 browser fetches the same pages and files; there is no key. A client error
@@ -6,7 +6,8 @@ fails without retrying, except that a ``404`` for an MV-1 year is reported
 as "not published" (FHWA has not posted that year); ``429`` and server
 errors retry with backoff. Error text names the URL path and status only.
 A body is kept only when it is the registered kind: an index page that is
-HTML, a Report 28 that is a PDF, an MV-1 that is a zip workbook. A refusal
+HTML, a Report 28 that is a PDF, an MV-1 that is a zip workbook, the MV-1
+series a CSV that opens with its ``year`` column. A refusal
 is reported, never worked around.
 """
 
@@ -85,6 +86,11 @@ def _check_xlsx(raw: bytes, path: str) -> None:
         raise VehicleRegistrationsPayloadError(path, code="expected_xlsx")
 
 
+def _check_csv(raw: bytes, path: str) -> None:
+    if not raw.lstrip(b"\xef\xbb\xbf").startswith((b'"year"', b"year")):
+        raise VehicleRegistrationsPayloadError(path, code="expected_csv")
+
+
 CHECKS: dict[str, tuple[Callable[[bytes, str], None], str]] = {
     "index": (_check_html, "text/html"),
     "rpt28": (_check_pdf, "application/pdf"),
@@ -92,6 +98,7 @@ CHECKS: dict[str, tuple[Callable[[bytes, str], None], str]] = {
         _check_xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ),
+    "mv1_series": (_check_csv, "text/csv"),
 }
 
 
