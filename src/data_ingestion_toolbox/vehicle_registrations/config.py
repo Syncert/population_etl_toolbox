@@ -70,6 +70,9 @@ class VehicleRegistrationsConfig(BaseModel):
     #: never guessed at.
     fhwa_first_year: int = 2015
     timeout_seconds: float = 300.0
+    #: How long to wait for a connection: a host that does not answer is
+    #: reported after this, not after the whole read timeout.
+    connect_timeout_seconds: float = 30.0
     min_spacing_seconds: float = 1.0
     max_attempts: int = 4
     user_agent: str = (
@@ -96,7 +99,7 @@ class VehicleRegistrationsConfig(BaseModel):
             raise ValueError("must be at least 1")
         return value
 
-    @field_validator("timeout_seconds")
+    @field_validator("timeout_seconds", "connect_timeout_seconds")
     @classmethod
     def _timeout(cls, value: float) -> float:
         if value <= 0:

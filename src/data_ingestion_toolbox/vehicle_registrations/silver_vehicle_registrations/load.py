@@ -5,7 +5,8 @@ document is not read again), keeps each printed figure, and writes a figure
 only when the publisher's text for it is new or differs from the newest
 published one (CHURN RULE). A file whose layout is not the registered one is
 set aside by name and writes nothing. The MV-1 series supplies only the
-years for which the release holds no MV-1 workbook. The replay is one transaction and
+years for which neither the release nor a published release holds an MV-1
+workbook. The replay is one transaction and
 commits only when every line of every parsed document is stored, counted as
 a repeat, or set aside.
 """
@@ -421,8 +422,14 @@ def _replay_mv1_series(
     del year  # the series spans every year; it has no year of its own
     cursor.execute(
         """
-        SELECT data_year FROM control.vehicle_registrations_document
-        WHERE release_id = %s AND document_kind = 'mv1' AND status <> 'set_aside'
+        SELECT DISTINCT document.data_year
+        FROM control.vehicle_registrations_document AS document
+        JOIN control.vehicle_registrations_release AS release
+          ON release.release_id = document.release_id
+        WHERE document.document_kind = 'mv1' AND document.status <> 'set_aside'
+          AND (document.release_id = %s
+               OR (release.status = 'published'
+                   AND document.status IN ('parsed', 'unchanged')))
         """,
         (release_id,),
     )

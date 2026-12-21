@@ -11,8 +11,10 @@ import pytest
 from psycopg2.extensions import connection
 
 from data_ingestion_toolbox.vehicle_registrations.config import (
+    DOT_OPEN_DATA_BASE_URL,
     FHWA_BASE_URL,
     FHWA_MV1_PATH,
+    MV1_SERIES_PATH,
 )
 from tests.support import vehicle_registrations as vehicles
 
@@ -258,6 +260,85 @@ def test_the_series_fills_the_years_no_workbook_covers(
     )
     assert puerto_rico[:3] == (None, "not_reported", "state")
     assert any("may mean not reported" in note["text"] for note in puerto_rico[3])
+
+
+def test_fhwa_unreachable_still_publishes_the_series_and_names_the_years(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — FHWA not answering: WisDOT and the series publish; 2023-2025 named."""
+    unreachable: list[int] = []
+    client = vehicles.FixtureClient(unreachable_hosts=(FHWA_BASE_URL,))
+    release_id, changed, published = vehicles.load_release(
+        vehicle_warehouse, client=client, unreachable_mv1_years=unreachable
+    )
+    assert release_id is not None and published == 1 and changed > 0
+    assert unreachable == [2023, 2024, 2025]
+    # The first year that does not connect is asked once; later years are not.
+    assert sum(url.startswith(FHWA_BASE_URL) for url in client.calls) == 1
+    documents = dict(
+        _rows(
+            vehicle_warehouse,
+            """
+            SELECT document_key, status FROM control.vehicle_registrations_document
+            WHERE release_id = %s AND document_kind <> 'index'
+            """,
+            (str(release_id),),
+        )
+    )
+    assert documents == {
+        "wisdot_rpt28:cal:2025": "parsed",
+        "fhwa_mv1_series": "parsed",
+    }
+    # With no workbook ever published, the series supplies 2023 and 2024 too.
+    years = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, COUNT(*) FROM gold_vehicle_registrations.fhwa_mv1_latest
+        WHERE geo_id = 'state:55' AND data_year >= 2023
+        GROUP BY data_year ORDER BY data_year
+        """,
+    )
+    assert years == [(2023, 8), (2024, 8), (2025, 8)]
+
+
+def test_the_series_never_replaces_a_published_workbook_year(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — FHWA down after a workbook load: 2023-2024 stay the workbook's."""
+    vehicles.load_release(vehicle_warehouse)
+    series_url = f"{DOT_OPEN_DATA_BASE_URL}{MV1_SERIES_PATH}"
+    revised = vehicles.fixture_bytes("mv1-series-4dra-vxq7-cut.csv").replace(
+        b'"1925","Wisconsin","Auto",,"528917"', b'"1925","Wisconsin","Auto",,"528918"'
+    )
+    unreachable: list[int] = []
+    second, changed, published = vehicles.load_release(
+        vehicle_warehouse,
+        client=vehicles.FixtureClient(
+            {series_url: revised}, unreachable_hosts=(FHWA_BASE_URL,)
+        ),
+        unreachable_mv1_years=unreachable,
+    )
+    assert second is not None and published == 1 and changed == 1
+    assert unreachable == [2023, 2024, 2025]
+    (document,) = _rows(
+        vehicle_warehouse,
+        """
+        SELECT kept_row_count, repeated_row_count FROM control.vehicle_registrations_document
+        WHERE release_id = %s AND document_key = 'fhwa_mv1_series'
+        """,
+        (str(second),),
+    )
+    assert document == (66, 16)
+    workbook_years = _rows(
+        vehicle_warehouse,
+        """
+        SELECT data_year, COUNT(*), MIN(source_label)
+        FROM gold_vehicle_registrations.fhwa_mv1_latest
+        WHERE geo_id = 'state:55' AND data_year IN (2023, 2024)
+        GROUP BY data_year ORDER BY data_year
+        """,
+    )
+    assert workbook_years == [(2023, 15, "Wisconsin (2)"), (2024, 15, "Wisconsin (2)")]
 
 
 def test_a_report_in_another_layout_is_set_aside_by_name(

@@ -39,7 +39,13 @@ One run is one release, each request one second apart:
 3. MV-1 for every year from 2015 to the current year
    (`/policyinformation/statistics/<year>/xls/mv1.xlsx`). A year FHWA has
    not posted answers 404, and the request is recorded `empty` (not posted).
-   Any other refusal fails the release.
+   Any other refusal fails the release. If `www.fhwa.dot.gov` cannot be
+   reached at all (no connection within 30 s, or server errors through every
+   attempt), the year is recorded `failed`, later years are not asked in that
+   run, and the release goes on: WisDOT and the series are published, the
+   series supplying any year no published workbook covers. The task then
+   fails, naming the years, so the outage is seen; the next run asks again.
+   (FHWA did not answer from OFFICE_LAB on 2026-12-21.)
 4. The MV-1 series in one read from the portal's data API
    (`data.transportation.gov/resource/4dra-vxq7.csv?$limit=100000&$order=:id`;
    the portal's `rows.csv` export answers 410 Gone). A body that reaches the
@@ -103,8 +109,8 @@ A workbook in another layout is set aside by name and writes nothing.
 
 The body must open with the header `year, state, category, type, vehicles`.
 Each row is one year, state, vehicle class and ownership. Rows of a year the
-release has an MV-1 workbook for (2015 on) are counted as `repeated` on the
-document and not read: the workbook, with its totals and footnotes, is
+release, or any published release, has an MV-1 workbook for (2015 on) are
+counted as `repeated` on the document and not read: the workbook, with its totals and footnotes, is
 served for those years. The series and the 2023 and 2024 workbooks agree on
 all 816 figures they share (checked 2026-12-21).
 
