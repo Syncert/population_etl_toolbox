@@ -189,6 +189,7 @@ def load_state(
         by_record: dict[str, dict[str, str]] = {}
         segment_capture = None
         header: list = []
+        refused_here = 0
         for stem, stem_cells in sorted(stems.items()):
             if header_file is not None and stem == HEADER_STEM[dataset]:
                 segment = header_file
@@ -201,12 +202,28 @@ def load_state(
                     # stay absent for this disc's geographies; the rest of
                     # the state still loads.
                     totals["segments_refused"] = totals.get("segments_refused", 0) + 1
+                    refused_here += 1
+                    logger.warning(
+                        "[CENSUS_1990] %s %s: the archive refused %s/%s%s.dbf",
+                        dataset,
+                        state,
+                        disc,
+                        stem,
+                        state,
+                    )
                     continue
             if header_file is None and segment_capture is None:
                 segment_capture = segment
                 header = segment_tracts(segment.payload)
             for record, values in parse_segment(segment.payload, stem_cells).items():
                 by_record.setdefault(record, {}).update(values)
+        if not by_record and refused_here:
+            # Every segment carrying a requested cell was refused (a load
+            # narrowed by `tables` asks for one segment only). Nothing of
+            # this disc is replayed, so the state is not counted as loaded
+            # and a rerun asks for the disc again; the rest goes on.
+            totals["discs_without_cells"] = totals.get("discs_without_cells", 0) + 1
+            continue
         if header_file is not None:
             header = parse_header(header_file.payload)
             row_capture = header_file

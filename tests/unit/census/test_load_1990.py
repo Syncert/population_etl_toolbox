@@ -332,3 +332,47 @@ def test_naming_a_table_the_file_does_not_declare_refuses() -> None:
 
     with pytest.raises(ValueError, match="B99999"):
         measures("dec1990stf3", frozenset({"B99999"}))
+
+
+def test_a_refused_only_segment_skips_the_disc_instead_of_failing(monkeypatch) -> None:
+    """Covers: ETL-098 -- a `tables` load whose one segment the archive refuses writes nothing.
+
+    On 2026-12-21 `--tables B25044,B25046` failed at the first state with
+    "logical record 000001 has no segment cells": the archive refused the
+    vehicle segment (STF330), so no requested cell was read at all.
+    """
+    from data_ingestion_toolbox.census_acs.load_1990 import RejectedDownload
+
+    vehicle_cells = sorted(
+        requested_cells("dec1990stf3", frozenset({"B25044", "B25046"}))
+    )
+    other_cells = sorted(requested_cells("dec1990stf3") - set(vehicle_cells))
+    tables = _tables_dbf(
+        {
+            **{cell: "STF330" for cell in vehicle_cells},
+            **{c: "STF314" for c in other_cells},
+        }
+    )
+    files = {"tables.dbf": tables, "stf300vt.dbf": _dbf(HEADER_FIELDS, [STATE])}
+    monkeypatch.setattr(
+        load_1990, "discs_1990", lambda: {"dec1990stf3": {"vt": ["DISC_A"]}}
+    )
+
+    def capture(url: str, parameters: dict) -> CapturedFile:
+        name = url.rsplit("/", 1)[-1]
+        if name == "stf330vt.dbf":
+            raise RejectedDownload("Request Rejected")
+        return CapturedFile(uuid4(), files[name])
+
+    inserted: list[dict] = []
+    totals = load_state(
+        "dec1990stf3",
+        "vt",
+        capture=capture,
+        insert=lambda _capture_id, rows: inserted.extend(rows) or len(rows),
+        tables=frozenset({"B25044", "B25046"}),
+    )
+    assert inserted == []
+    assert totals["discs"] == 0  # not counted, so a rerun asks again
+    assert totals["segments_refused"] == 1
+    assert totals["discs_without_cells"] == 1
