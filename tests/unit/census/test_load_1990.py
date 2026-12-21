@@ -268,3 +268,67 @@ def test_the_loader_builds_1990s_gold_dimensions_before_serving(monkeypatch) -> 
     order.clear()
     assert load_1990.main(["--skip-serving"]) == 0
     assert order == ["load", "transform [1990]", "elements [1990]"]
+
+
+def test_a_table_added_later_is_read_alone_for_a_loaded_state(monkeypatch) -> None:
+    """Covers: ETL-098 -- `tables` reads only the vehicle segment and replays only its measures."""
+    vehicle_cells = sorted(
+        requested_cells("dec1990stf3", frozenset({"B25044", "B25046"}))
+    )
+    assert vehicle_cells == [f"H03700{i:02d}" for i in range(1, 13)] + [
+        "H0380001",
+        "H0380002",
+    ]
+    other_cells = sorted(requested_cells("dec1990stf3") - set(vehicle_cells))
+    tables = _tables_dbf(
+        {
+            **{cell: "STF330" for cell in vehicle_cells},
+            **{c: "STF314" for c in other_cells},
+        }
+    )
+    header = _dbf(HEADER_FIELDS, [STATE])
+    segment = _dbf(
+        [("LOGRECNU", 6)] + [(cell, 9) for cell in vehicle_cells],
+        [[STATE[2]] + [str(i + 1) for i in range(len(vehicle_cells))]],
+    )
+    files = {"tables.dbf": tables, "stf300vt.dbf": header, "stf330vt.dbf": segment}
+    monkeypatch.setattr(
+        load_1990, "discs_1990", lambda: {"dec1990stf3": {"vt": ["DISC_A"]}}
+    )
+    fetched: list[str] = []
+    inserted: list[dict] = []
+
+    def capture(url: str, parameters: dict) -> CapturedFile:
+        name = url.rsplit("/", 1)[-1]
+        fetched.append(name)
+        return CapturedFile(uuid4(), files[name])
+
+    def insert(capture_id, rows):
+        inserted.extend(rows)
+        return len(rows)
+
+    load_state(
+        "dec1990stf3",
+        "vt",
+        capture=capture,
+        insert=insert,
+        tables=frozenset({"B25044", "B25046"}),
+    )
+    # The income, poverty and commute segment (STF314) is never asked for.
+    assert sorted(fetched) == ["stf300vt.dbf", "stf330vt.dbf", "tables.dbf"]
+    values = {row["variable_name"]: row["value"] for row in inserted}
+    assert {name.split("_")[0] for name in values} == {"B25044", "B25046"}
+    assert values["B25044_003E"] == 1  # owner occupied, no vehicle (H0370001)
+    assert values["B25044_002E"] == sum(range(1, 7))
+    assert values["B25044_009E"] == sum(range(7, 13))
+    assert values["B25044_001E"] == sum(range(1, 13))
+    assert values["B25046_001E"] == 13 + 14
+    assert all(row["value_status"] == "valid" for row in inserted)
+
+
+def test_naming_a_table_the_file_does_not_declare_refuses() -> None:
+    """Covers: ETL-098 -- a typo never loads nothing silently."""
+    from data_ingestion_toolbox.census_acs.stf1990 import measures
+
+    with pytest.raises(ValueError, match="B99999"):
+        measures("dec1990stf3", frozenset({"B99999"}))

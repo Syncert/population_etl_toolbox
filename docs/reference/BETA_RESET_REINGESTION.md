@@ -1226,6 +1226,15 @@ python scripts/run_acs_backfill.py --grain area --years 2000
 # transform, gold dimensions, serve. Resumes by state.
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1990
 
+# A 1990 table added to the crosswalk after the first load (vehicles
+# available, B25044/B25046): reads only its segment, in states lacking it.
+docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1990 --datasets dec1990stf3 --tables B25044,B25046
+
+# The 1980 census's vehicles available (STF 3A, one zip per state; states
+# and counties). Apply migration 044 first. Resumes by state; a county the
+# geography reference lacks is left out and named in the output.
+docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1980
+
 # FBI Return A master files: every agency's monthly offenses, one national
 # file a year. Apply migration 040 first. Resumes by year; a rerun skips a
 # year already loaded from the same file. Then back to 1985 the same way.

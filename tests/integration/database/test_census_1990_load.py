@@ -117,3 +117,54 @@ def test_a_state_whose_tables_are_titled_otherwise_is_recorded_and_skipped(
         postgres_connection_factory, datasets=["dec1990stf1"], only_states=["pr"]
     )
     assert results == {"dec1990stf1/pr": {"layout_refused": 1}}
+
+
+def test_a_table_added_later_is_read_only_where_it_is_missing(
+    postgres_connection_factory: Callable[[], connection], monkeypatch
+) -> None:
+    """Covers: ETL-098 -- `tables` counts a state done only once it holds those tables."""
+    files = _disc([STATE, PLACE, TRACT_A])
+    monkeypatch.setattr(
+        load_1990, "discs_1990", lambda: {"dec1990stf1": {"vt": ["DISC_U"]}}
+    )
+
+    def get(self, url: str, **_kwargs) -> httpx.Response:
+        name = url.rsplit("/", 1)[-1]
+        return httpx.Response(
+            200, content=files[name], request=httpx.Request("GET", url)
+        )
+
+    monkeypatch.setattr(httpx.Client, "get", get)
+    database = postgres_connection_factory()
+    database.autocommit = True
+    try:
+        load_1990.load(
+            postgres_connection_factory, datasets=["dec1990stf1"], only_states=["vt"]
+        )
+        all_done = load_1990.loaded_states(postgres_connection_factory, "dec1990stf1")
+        housing = frozenset({"B25001"})
+        held = load_1990.loaded_states(
+            postgres_connection_factory, "dec1990stf1", housing
+        )
+        missing = load_1990.loaded_states(
+            postgres_connection_factory, "dec1990stf1", frozenset({"B25044"})
+        )
+        # A file that declares none of the named tables is not read at all.
+        skipped = load_1990.load(
+            postgres_connection_factory,
+            datasets=["dec1990stf1"],
+            only_states=["vt"],
+            tables=frozenset({"B25044"}),
+        )
+    finally:
+        with database.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM silver_census.observation_revision "
+                "WHERE dataset = 'dec1990stf1' AND year = 1990"
+            )
+        database.close()
+
+    assert "vt" in all_done
+    assert "vt" in held
+    assert "vt" not in missing
+    assert skipped == {}

@@ -341,3 +341,87 @@ def test_a_report_in_another_layout_is_set_aside_by_name(
         """,
         (str(release_id),),
     ) == [("set_aside", "not_a_pdf")]
+
+
+def _series_of_every_state() -> bytes:
+    """A series in which every area reports: 1999 one bus 0, 2001 one truck missing."""
+    from data_ingestion_toolbox.vehicle_registrations.registry import (
+        MV1_SERIES_STATE_FIPS,
+    )
+
+    lines = ['"year","state","category","type","vehicles"']
+    for name in sorted(MV1_SERIES_STATE_FIPS):
+        if name == "Puerto Rico":
+            lines.append(f'"2001","{name}","Auto","Private","7"')
+            continue
+        lines += [
+            f'"1999","{name}","Auto",,"1000"',
+            f'"1999","{name}","Bus",,"{0 if name == "Alaska" else 5}"',
+            f'"2001","{name}","Auto","Private","100"',
+            f'"2001","{name}","Auto","Public","10"',
+        ]
+        if name != "Wyoming":
+            lines.append(f'"2001","{name}","Truck","Private","50"')
+    return ("\n".join(lines) + "\n").encode()
+
+
+def test_the_nation_is_served_as_the_sum_of_the_states_where_all_report(
+    vehicle_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-138 — a derived nation: 50 states and DC, every one reported, no pre-2000 zero."""
+    client = vehicles.FixtureClient(
+        overrides={
+            f"{vehicles.DOT_OPEN_DATA_BASE_URL}{vehicles.MV1_SERIES_PATH}": (
+                _series_of_every_state()
+            )
+        }
+    )
+    release_id, _, published = vehicles.load_release(
+        vehicle_warehouse, client=client, read_fhwa_workbooks=False
+    )
+    assert release_id is not None and published == 1
+    sums = _rows(
+        vehicle_warehouse,
+        """
+        SELECT metric_key, data_year, value, geo_type, source_area, value_source
+        FROM gold_vehicle_registrations.registration_latest
+        WHERE metric_key LIKE 'fhwa_mv1_state_sum:%%'
+        ORDER BY data_year, metric_key
+        """,
+    )
+    assert sums == [
+        (
+            "fhwa_mv1_state_sum:automobiles:total",
+            1999,
+            51000,
+            "nation",
+            "50 states and DC (sum)",
+            "sum of 51 state figures",
+        ),
+        (
+            "fhwa_mv1_state_sum:automobiles:private_commercial",
+            2001,
+            5100,
+            "nation",
+            "50 states and DC (sum)",
+            "sum of 51 state figures",
+        ),
+        (
+            "fhwa_mv1_state_sum:automobiles:publicly_owned",
+            2001,
+            510,
+            "nation",
+            "50 states and DC (sum)",
+            "sum of 51 state figures",
+        ),
+    ]
+    published_kinds = _rows(
+        vehicle_warehouse,
+        """
+        SELECT source_object_key, measure_kind, valid_geo_grains
+        FROM gold_vehicle_registrations.metric_publisher
+        WHERE source_object_key LIKE 'fhwa_mv1_state_sum:%%'
+        ORDER BY 1
+        """,
+    )
+    assert [row[1] for row in published_kinds] == ["derived_summary"] * 3

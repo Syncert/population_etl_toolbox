@@ -15,12 +15,16 @@ vehicles by type from public publishers (no key):
   posts no MV-1 workbook, so state history runs from 1900.
 
 Counties are Wisconsin only. No free national source counts registered
-vehicles by county (Nick, 2026-12-21: state history only, no per-state DMV
-sources). For a county outside Wisconsin, use ACS household vehicles
-available: `CENSUS_ACS:B25046_001` (aggregate vehicles available) and
-`B08201` / `B25044` (households by vehicles available), every county from
-the 2009 5-year. They count vehicles kept by households, not registrations,
-so they leave out business and government fleets.
+vehicles by county (Nick, 2026-12-21: no per-state DMV sources). For a
+county outside Wisconsin, use the Census household vehicles available,
+under the ACS estimates in `CENSUS_ACS`: `B25046_001` (aggregate vehicles
+available) and `B25044` (tenure by vehicles available) every county from
+the 2009 5-year and in the 1990 and 2000 censuses (`dec1990stf3`,
+`dec2000sf3`), and `B08201_001`-`004` (households with no, 1 and 2
+vehicles) from the 2009 5-year and the 1980 census (`dec1980stf3`, which
+prints only "3 or more" beyond 2). 2001-2008 has no county figure. They
+count vehicles kept by households, not registrations, so they leave out
+business and government fleets.
 
 Every request is a plain GET with the toolbox's own client identity, the same
 pages and files a reader's browser fetches. A refusal is reported and the run
@@ -117,7 +121,8 @@ How the series is published, kept as it is:
   motorcycles) with no private and public split; it is served as
   `fhwa_mv1:<class>:total`. From 2000 it has the private and the public
   figure and no total. No year has an all-vehicles figure or a national
-  Total row; neither is computed.
+  Total row. The all-vehicles figure is not computed; the nation is served
+  as a separate, labelled sum (below).
 - The 2025 rows put the ownership under `category` and the class under
   `type`. Each value is read by what it is.
 - Puerto Rico is carried 2000-2010 (`state:72`).
@@ -137,6 +142,7 @@ for every release) serves through the catalog and `/api/v1/observations`:
 | --- | --- |
 | `wisdot_rpt28:aucy`, `auto`, `cycl`, `trlr`, `truk`, `all` | Wisconsin counties (Table 2); Wisconsin (the statewide Sum) |
 | `fhwa_mv1:<class>:<ownership>` (5 classes, 3 ownerships) | states, the District, the nation (`Total`); 1900-2014 and years with no workbook from the series (states, the District, Puerto Rico 2000-2010) |
+| `fhwa_mv1_state_sum:<class>:<ownership>` (derived) | the nation: the sum of the 50 states' and DC's newest MV-1 figures, for each year and column in which all 51 are reported (before 2000, also none 0). Not FHWA's Total, which is kept under `fhwa_mv1:*` for 2015-2024; Puerto Rico is not added. Glossary `measure_kind` `derived_summary`. |
 
 City, village and town lines, and vehicles WisDOT places in no county, are in
 `gold_vehicle_registrations.wisdot_registration_latest` only. They are not a

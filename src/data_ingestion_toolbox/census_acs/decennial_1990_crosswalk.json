@@ -1,5 +1,5 @@
 {
-  "description": "1990 census cells that measure what an ACS estimate measures, keyed by that ACS estimate. A measure the 1990 tables publish only as parts is the declared sum of its cells. Cells were read from each file's tables.dbf on the Bureau's archived discs on 2026-10-27 (decennial-2000-and-1990-history).",
+  "description": "1990 census cells that measure what an ACS estimate measures, keyed by that ACS estimate. A measure the 1990 tables publish only as parts is the declared sum of its cells. Cells were read from each file's tables.dbf on the Bureau's archived discs on 2026-10-27 (the vehicles-available tables H037 and H038 from cd903c01/tables.dbf on 2026-12-21) (decennial-2000-and-1990-history).",
   "datasets": {
     "dec1990stf1": {
       "B01003_001E": {"cells": ["P0010001"], "label": "Total population"},
@@ -62,7 +62,25 @@
         "dollars_of": 1990,
         "median": true,
         "note": "Specified owner-occupied units only (one-family houses on less than ten acres, no business)"
-      }
+      },
+      "B25044_001E": {"cells": ["H0370001", "H0370002", "H0370003", "H0370004", "H0370005", "H0370006", "H0370007", "H0370008", "H0370009", "H0370010", "H0370011", "H0370012"], "label": "Occupied housing units (tenure by vehicles available)"},
+      "B25044_002E": {"cells": ["H0370001", "H0370002", "H0370003", "H0370004", "H0370005", "H0370006"], "label": "Owner occupied"},
+      "B25044_003E": {"cells": ["H0370001"], "label": "Owner occupied, No vehicle available"},
+      "B25044_004E": {"cells": ["H0370002"], "label": "Owner occupied, 1 vehicle available"},
+      "B25044_005E": {"cells": ["H0370003"], "label": "Owner occupied, 2 vehicles available"},
+      "B25044_006E": {"cells": ["H0370004"], "label": "Owner occupied, 3 vehicles available"},
+      "B25044_007E": {"cells": ["H0370005"], "label": "Owner occupied, 4 vehicles available"},
+      "B25044_008E": {"cells": ["H0370006"], "label": "Owner occupied, 5 or more vehicles available"},
+      "B25044_009E": {"cells": ["H0370007", "H0370008", "H0370009", "H0370010", "H0370011", "H0370012"], "label": "Renter occupied"},
+      "B25044_010E": {"cells": ["H0370007"], "label": "Renter occupied, No vehicle available"},
+      "B25044_011E": {"cells": ["H0370008"], "label": "Renter occupied, 1 vehicle available"},
+      "B25044_012E": {"cells": ["H0370009"], "label": "Renter occupied, 2 vehicles available"},
+      "B25044_013E": {"cells": ["H0370010"], "label": "Renter occupied, 3 vehicles available"},
+      "B25044_014E": {"cells": ["H0370011"], "label": "Renter occupied, 4 vehicles available"},
+      "B25044_015E": {"cells": ["H0370012"], "label": "Renter occupied, 5 or more vehicles available"},
+      "B25046_001E": {"cells": ["H0380001", "H0380002"], "label": "Aggregate number of vehicles available"},
+      "B25046_002E": {"cells": ["H0380001"], "label": "Aggregate number of vehicles available, owner occupied"},
+      "B25046_003E": {"cells": ["H0380002"], "label": "Aggregate number of vehicles available, renter occupied"}
     }
   }
 }

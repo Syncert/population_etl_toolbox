@@ -137,21 +137,27 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         publisher="U.S. Census Bureau",
         topic="People and population",
         module="census_acs (decennial.py, load_1990.py)",
-        dag="acs_ingest (2000); operator load (1990 discs)",
+        dag="acs_ingest (2000); operator load (1990 discs, 1980 STF 3A)",
         cadence="One-time history load",
         release="Fixed historical releases",
         grains={"nation": "n", "state": "n", "county": "n", "place": "n", "tract": "n"},
-        years=[(1990, 1990), (2000, 2000)],
-        years_note="2000 SF1 and SF3 from the Data API; 1990 STF1A and STF3A from the Bureau's archived discs",
+        years=[(1980, 1980), (1990, 1990), (2000, 2000)],
+        years_note=(
+            "2000 SF1 and SF3 from the Data API; 1990 STF1A and STF3A from the Bureau's "
+            "archived discs; 1980 STF 3A (vehicles available, states and counties) from "
+            "the Bureau's archive"
+        ),
         datasets=[
             "dec2000sf1 (100-percent counts)",
             "dec2000sf3 (long-form sample)",
             "dec1990stf1",
             "dec1990stf3",
+            "dec1980stf3 (vehicles available)",
         ],
         measures=(
             "The ACS curated tables, crosswalked to the 2000 and 1990 tables (decennial_crosswalk.json, "
-            "decennial_1990_crosswalk.json). No margins of error."
+            "decennial_1990_crosswalk.json); 1980 vehicles available as ACS B08201 (stf1980.py). "
+            "No margins of error."
         ),
         raw=["raw_census.acs_variables"],
         control=["control.acs_ingestion_slices"],
