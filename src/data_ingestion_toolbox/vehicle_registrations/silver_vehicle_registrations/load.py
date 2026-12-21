@@ -31,7 +31,7 @@ from ..registry import (
 )
 from .parse_mv1 import parse_mv1
 from .parse_mv1_series import parse_mv1_series
-from .parse_rpt28 import parse_rpt28
+from .parse_rpt28 import Rpt28Parse, parse_rpt28
 
 
 PUBLISHER_SCHEMA = "gold_vehicle_registrations"
@@ -240,6 +240,27 @@ def _finish_document(
     )
 
 
+def rpt28_unaccounted(parsed: Rpt28Parse) -> str | None:
+    """Why a parsed report's lines do not add up to the lines it read, or None.
+
+    Every line read is kept, repeated (a page-foot Sum printed again), drawn
+    over its clean copy (an overprint, 2021-2024) or set aside.
+    """
+    accounted = (
+        len(parsed.lines)
+        + parsed.repeated_count
+        + parsed.overprinted_count
+        + len(parsed.quarantined)
+    )
+    if accounted == parsed.row_count:
+        return None
+    return (
+        f"{len(parsed.lines)} kept, {parsed.repeated_count} repeated, "
+        f"{parsed.overprinted_count} overprinted and {len(parsed.quarantined)} "
+        f"set aside of {parsed.row_count} lines"
+    )
+
+
 def _replay_rpt28(
     cursor: Any,
     payload: bytes,
@@ -266,14 +287,9 @@ def _replay_rpt28(
         _set_aside(cursor, release_id, run_id, capture_id, tuple(whole))
         _finish_document(cursor, release_id, key, status="set_aside")
         return
-    if (
-        len(parsed.lines) + parsed.repeated_count + len(parsed.quarantined)
-        != parsed.row_count
-    ):
-        raise VehicleRegistrationsReconciliationError(
-            f"{key}: {len(parsed.lines)} kept, {parsed.repeated_count} repeated and "
-            f"{len(parsed.quarantined)} set aside of {parsed.row_count} lines"
-        )
+    unaccounted = rpt28_unaccounted(parsed)
+    if unaccounted:
+        raise VehicleRegistrationsReconciliationError(f"{key}: {unaccounted}")
     _set_aside(cursor, release_id, run_id, capture_id, parsed.quarantined)
     values = [
         (
@@ -316,7 +332,7 @@ def _replay_rpt28(
         status="parsed",
         rows=parsed.row_count,
         kept=len(parsed.lines),
-        repeated=parsed.repeated_count,
+        repeated=parsed.repeated_count + parsed.overprinted_count,
         disagreements=[
             {
                 "check": check,

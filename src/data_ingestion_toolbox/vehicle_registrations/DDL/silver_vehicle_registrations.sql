@@ -30,6 +30,8 @@ CREATE INDEX IF NOT EXISTS vehicle_registrations_release_status_idx
 -- `fhwa_mv1_series` (FHWA's MV-1 series from the DOT open-data portal, every
 -- year in one file, so it has no `data_year`; its `repeated_row_count`
 -- counts the rows of years an MV-1 workbook covers, which are not read).
+-- A Report 28's `repeated_row_count` counts lines printed again (a Sum at a
+-- page foot) and lines drawn over their clean copy (2021-2024).
 -- `unchanged` repeats the newest published bytes and is not parsed again;
 -- `set_aside` is a file whose layout is not the registered one.
 CREATE TABLE IF NOT EXISTS control.vehicle_registrations_document (
