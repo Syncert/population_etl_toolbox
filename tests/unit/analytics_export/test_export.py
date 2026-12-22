@@ -540,6 +540,18 @@ def test_a_pilot_exports_only_the_chosen_partitions_and_is_never_skipped(
         _run(gold, tmp_path, only={"metric_code": "m:a"})
 
 
+def test_a_limited_run_that_would_change_the_columns_is_refused(gold, tmp_path):
+    """Covers: ETL-141 — a limited run never drops the other partitions from the snapshot."""
+    _run(gold, tmp_path)
+    before = _files(tmp_path)
+    gold.offered = [*COLUMNS[:-1], ("held", "VARCHAR")]
+    with pytest.raises(AnalyticsExportError, match="without --only"):
+        _run(gold, tmp_path, only={"year": "1980"})
+    assert _files(tmp_path) == before
+    state = read_current_manifest(tmp_path).datasets["fixture.observations"]
+    assert state.complete is True and state.rows == 5
+
+
 def test_an_unsized_numeric_is_sized_to_its_values_and_never_rounded():
     """Covers: ETL-141 — an unsized numeric is sized to its values and never rounded."""
     # Postgres describes `numeric` with no precision as 65535, 65535: the

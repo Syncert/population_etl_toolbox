@@ -88,9 +88,12 @@ def main() -> int:
         action="append",
         default=[],
         metavar="KEY=VALUE",
-        help="a pilot: export only partitions with this key value, for example "
-        "--only vintage_year=2023 --only state_fips=55. The dataset stays "
-        "marked incomplete until a run without --only",
+        help="export only partitions with this key value, for example "
+        "--only dataset_code=dec1980stf3 or --only vintage_year=2023 --only "
+        "state_fips=55; every other partition keeps its file. The dataset stays "
+        "marked incomplete until a run without --only, which only means that "
+        "run reads it in full instead of skipping it. Refused when it would "
+        "change the dataset's columns",
     )
     parser.add_argument(
         "--full",
