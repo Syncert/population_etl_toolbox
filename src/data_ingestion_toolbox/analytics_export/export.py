@@ -311,6 +311,16 @@ def _export_dataset(
         and prior.partition_by == list(dataset.partition_by)
     )
 
+    if only and prior is not None and prior.files and not same_shape:
+        # A limited run keeps the other partitions' files only when they
+        # share its columns; otherwise the snapshot would name the chosen
+        # partitions alone and every other file would move to superseded/.
+        raise AnalyticsExportError(
+            f"{dataset.key}: a run limited by {dict(only)} would change the "
+            "dataset's columns or partitioning, which would drop every other "
+            "partition from the snapshot. Run it without --only."
+        )
+
     def chosen(keys: Mapping[str, Any]) -> bool:
         return all(str(keys[name]) == value for name, value in only.items())
 

@@ -11,7 +11,10 @@ Operator notes:
   whose rows changed get a new file.
 - **ACS observations are not scheduled.** Reading them takes about 19 hours;
   run `python -m scripts.analytics_export --dataset census_acs.observations`
-  with this DAG paused (two writers must not share the folder).
+  with this DAG paused (two writers must not share the folder). A newly
+  loaded census or ACS release alone: add `--only dataset_code=<code>`
+  (and `--only vintage_year=<year>` for an ACS year); every other partition
+  keeps its file.
 - **Where it writes.** `ANALYTICS_EXPORT_ROOT` in the environment, or the
   Airflow Variable of that name, inside the `ANALYTICS_HOST_DIR` mount at
   `/opt/analytics`. Unset, the task skips and writes nothing.
