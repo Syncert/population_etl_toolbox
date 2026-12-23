@@ -106,7 +106,7 @@ make test-compose-smoke    # the Compose stack
 make test-web-smoke        # the live-stack frontend smoke
 ```
 
-**21 plans.**
+**22 plans.**
 
 | Plan | Complexity | Verification beyond the base tiers | Depends on |
 | --- | --- | --- | --- |
@@ -120,6 +120,7 @@ make test-web-smoke        # the live-stack frontend smoke
 | [`fbi-return-a-bulk-load`](to_do/FBI_RETURN_A_BULK_LOAD_PLAN.md) | high | `postgres` | -- |
 | [`gold-exports-to-parquet-for-analysis`](in_progress/GOLD_EXPORTS_TO_PARQUET_FOR_ANALYSIS_PLAN.md) | high | `postgres` | -- |
 | [`group-quarters-by-type`](to_do/GROUP_QUARTERS_BY_TYPE_PLAN.md) | medium | `postgres` | -- |
+| [`health-insurance-premiums`](in_progress/HEALTH_INSURANCE_PREMIUMS_PLAN.md) | high | `postgres` | -- |
 | [`home-heating-fuel-prices`](in_progress/HOME_HEATING_FUEL_PRICES_PLAN.md) | medium | `browser`, `postgres` | `cost-of-living-section` |
 | [`lodes-block-grain-for-dane`](to_do/LODES_BLOCK_GRAIN_FOR_DANE_PLAN.md) | medium | `postgres` | `block-population-and-age-for-dane` |
 | [`outbreak-calibration-sets`](to_do/OUTBREAK_CALIBRATION_SETS_PLAN.md) | high | `postgres` | `nursing-home-locations` |
