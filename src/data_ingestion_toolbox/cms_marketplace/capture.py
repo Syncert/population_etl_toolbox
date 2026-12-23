@@ -40,8 +40,8 @@ LATEST_PUBLISHED_SQL = """
     LIMIT 1
 """
 
-#: Its revision rows name the geographies a replay would resolve (utility.unchanged).
-REVISION_TABLE = "silver_cms_marketplace.observation_revision"
+#: The listing rows name the geographies a replay would resolve (utility.unchanged).
+REVISION_TABLE = "silver_cms_marketplace.county_listing"
 
 
 def capture_file(

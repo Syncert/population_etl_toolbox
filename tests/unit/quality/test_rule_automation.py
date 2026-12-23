@@ -235,10 +235,11 @@ def test_every_block_rule_is_automated_or_states_the_gap() -> None:
     # rules (DQ-ILINET-001 and -002) seventy-one, and the vehicle
     # registrations' (DQ-VEH-001 and -002) seventy-three, and the religion
     # census studies' (DQ-RELIGION-001 and -002) seventy-five.
+    # HealthCare.gov premiums (DQ-MARKET-001 and -002) make seventy-seven.
     enforced = sorted(
         rule.rule_id for rule in blocking if rule.automation == "enforced"
     )
-    assert len(enforced) == 75, enforced
+    assert len(enforced) == 77, enforced
 
 
 def test_every_rule_the_operations_guide_names_can_be_selected() -> None:
@@ -474,6 +475,7 @@ def test_the_component_each_source_records_is_declared_once() -> None:
         "CDC_ILINET",
         "VEHICLE_REGISTRATIONS",
         "RELIGION_CENSUS",
+        "CMS_MARKETPLACE",
         "EIA",
         "FBI_UCR",
         "EPA_AQS",

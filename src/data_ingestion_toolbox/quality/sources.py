@@ -2895,6 +2895,88 @@ def religion_census_set_aside(
     ]
 
 
+def cms_marketplace_file_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MARKET-003 — every file's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.cms_marketplace_file")
+    if total == 0:
+        return [RuleOutcome("control.cms_marketplace_file", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT file.*
+              FROM control.cms_marketplace_file AS file
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.cms_marketplace_file AS later
+                    WHERE later.plan_year = file.plan_year
+                      AND later.file_scope = file.file_scope
+                      AND (later.created_at, later.run_id)
+                          > (file.created_at, file.run_id)
+             )
+        )
+        SELECT newest.plan_year, newest.file_scope, newest.status, newest.run_id
+          FROM newest
+          LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS figures,
+                       COUNT(DISTINCT fact.metric_key) AS metrics
+                  FROM silver_cms_marketplace.fact_figure AS fact
+                 WHERE fact.run_id = newest.run_id
+          ) AS stored ON newest.status IN ('silver_ready', 'published')
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND (stored.figures <> stored.metrics
+                         * (newest.county_count - newest.unplaced_county_count)
+                     OR newest.stated_row_count <> newest.captured_row_count))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.cms_marketplace_file",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cms_marketplace_unplaced_counties(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MARKET-004 — counties a newest published file names that were not placed."""
+    del scope
+    published = _count(
+        cursor,
+        "SELECT COUNT(*) FROM control.cms_marketplace_file WHERE status = 'published'",
+    )
+    if published == 0:
+        return [RuleOutcome("silver_cms_marketplace.county_listing", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT listing.plan_year, listing.state_code, listing.source_county,
+               listing.county_name, listing.geography_status
+          FROM silver_cms_marketplace.county_listing AS listing
+          JOIN gold_cms_marketplace.file_latest AS file ON file.run_id = listing.run_id
+         WHERE listing.geography_status <> 'resolved'
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "silver_cms_marketplace.county_listing",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
 def decennial_part_sums(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome]:
     """DQ-DECENNIAL-003 — each count's parts add to it as published, per area."""
     del scope
@@ -5962,6 +6044,8 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-ILINET-003": cdc_ilinet_set_aside_rows,
     "DQ-VEH-003": vehicle_registrations_set_aside,
     "DQ-RELIGION-003": religion_census_set_aside,
+    "DQ-MARKET-003": cms_marketplace_file_reconciliation,
+    "DQ-MARKET-004": cms_marketplace_unplaced_counties,
     "DQ-DECENNIAL-003": decennial_part_sums,
     "DQ-DECENNIAL-004": decennial_tract_county_sums,
     "DQ-USASPENDING-002": usaspending_request_reconciliation,

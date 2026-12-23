@@ -825,6 +825,38 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="cms_marketplace.premiums",
+        source="CMS_MARKETPLACE",
+        publisher_schema="gold_cms_marketplace",
+        datasets=("2017:federal", "2019:federal", "2026:federal"),
+        fixtures=(
+            "tests/fixtures/cms_marketplace/PY2017_Medi-Indi-Land-08_11_2017.zip",
+            "tests/fixtures/cms_marketplace/Individual_Market_Medical_07_25_2019.xlsx",
+            "tests/fixtures/cms_marketplace/py2026/individual_market_medical.zip",
+        ),
+        serving_relations=(
+            "gold_cms_marketplace.observation_revision",
+            "gold_cms_marketplace.observation_latest",
+            "gold_cms_marketplace.county_rating_area",
+            "gold_cms_marketplace.state_coverage",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_cms_marketplace_pipeline.py::"
+            "test_county_premiums_reach_the_neutral_api_with_the_plan_they_are_read_from"
+        ),
+        api_absence_reason=(
+            "HealthCare.gov premiums publish no source-specific HTTP route: each "
+            "figure is the neutral observation shape with its age and plan as "
+            "dimensions, so `/api/v1/observations` serves them through the "
+            "dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="dol_childcare.prices",
         source="DOL_CHILDCARE",
         publisher_schema="gold_dol_childcare",

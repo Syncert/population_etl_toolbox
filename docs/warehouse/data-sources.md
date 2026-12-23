@@ -52,6 +52,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [House Price Index (annual, all transactions)](#fhfa_hpi) | Federal Housing Finance Agency |  |  | ● |  |  |  |  | 1975–2025 | Monthly | Loaded |
 | [Fair Market Rents and income limits](#hud_fmr_il) | HUD |  |  | ● |  |  |  |  | 2026–2027 | Monthly | Loaded |
 | [Gasoline, diesel and home energy prices](#eia) | Energy Information Administration | ● | ◌ |  |  |  |  | ● | 1973–2026 | Weekly | Partly loaded |
+| [HealthCare.gov plan premiums by county](#cms_marketplace) | Centers for Medicare & Medicaid Services |  |  | ● |  |  |  |  | 2014–2027 | Monthly | Not loaded yet |
 | [County childcare prices](#dol_childcare) | DOL Women's Bureau |  |  | ● |  |  |  |  | 2008–2022 | Monthly | Not yet loaded |
 | [FRED national indicators](#fred) | Federal Reserve Bank of St. Louis | ● |  |  |  |  |  |  | 1990–2026 | Monthly | Loaded |
 | [Crime Data Explorer and Return A master files](#fbi_ucr) | FBI | ● | ● | ◐ |  |  |  | ● | 1990–2025 | Weekly | Loaded |
@@ -444,6 +445,21 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Areas:** gasoline and diesel for the nation, 9 states and 19 cities and EIA regions (PADDs); electricity and natural gas by state; heating oil and propane by state where EIA surveys it, else its petroleum region.
 - **Status (operator checks 2026-11-06):** Partly loaded. Gasoline loaded every week 2015-01-05 to 2026-11-02 for the nation, 9 states and 19 areas. The diesel and home-energy routes (#314) load on their first weekly run after deploy; check with `LIVE_CHECKS_314.sql`.
 - **Shown on:** place pages, Cost of living section: gasoline and diesel per gallon, home heating (natural gas, heating oil, propane) and electricity, each from the smallest area EIA publishes that contains the place, named beside the price.
+
+<a id="cms_marketplace"></a>
+### HealthCare.gov plan premiums by county (`CMS_MARKETPLACE`)
+
+- **Publisher:** Centers for Medicare & Medicaid Services (CMS)
+- **Code:** `src/data_ingestion_toolbox/cms_marketplace` · DAG `cms_marketplace_ingest` · Monthly, 11th 15:00 UTC ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** a new plan year each autumn, corrected through the following summer
+- **Credential:** none
+- **Years:** plan years 2014–2027, for the states that sold plans through HealthCare.gov that year (36 in 2014, 29 in 2027). States with their own exchange are not in the files; `gold_cms_marketplace.state_coverage` lists them for each year.
+- **Measures:** Per county: the listed monthly premium, before any tax credit, of the lowest-cost bronze, silver and gold plan and of the second-lowest-cost silver plan at ages 21, 27, 30, 40, 50 and 60; the part of that second-lowest premium that pays for essential health benefits (from 2016); that plan's medical deductible and out-of-pocket maximum; the numbers of insurers and plans; the county's rating area.
+- **Placement:** By county code from plan year 2017; by exact county name before it. A county that cannot be placed is counted by DQ-MARKET-004 and not served.
+- **Capture and control:** `control.cms_marketplace_file` (one row per read of a file)
+- **Silver:** `silver_cms_marketplace.fact_figure`, `silver_cms_marketplace.county_listing`, `silver_cms_marketplace.quarantine`
+- **Gold:** `gold_cms_marketplace.observation_revision`, `gold_cms_marketplace.observation_latest`, `gold_cms_marketplace.county_rating_area`, `gold_cms_marketplace.state_coverage`
+- **Status:** Not loaded yet (added 2026-12-23, plan `HEALTH_INSURANCE_PREMIUMS_PLAN`).
 
 <a id="dol_childcare"></a>
 ### County childcare prices (`DOL_CHILDCARE`)

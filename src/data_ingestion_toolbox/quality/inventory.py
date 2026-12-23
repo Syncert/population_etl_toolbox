@@ -92,6 +92,7 @@ SOURCES: tuple[str, ...] = (
     "CDC_ILINET",
     "VEHICLE_REGISTRATIONS",
     "RELIGION_CENSUS",
+    "CMS_MARKETPLACE",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
     "BLS_QCEW",
@@ -3344,6 +3345,132 @@ _RELIGION_CENSUS_OBJECTS: tuple[WarehouseObject, ...] = (
 )
 
 # ---------------------------------------------------------------------------
+# HealthCare.gov plan premiums by county (CMS landscape files).
+# ---------------------------------------------------------------------------
+
+_CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.cms_marketplace_file",
+        "control",
+        "CMS_MARKETPLACE",
+        grain="run_id (one captured landscape file)",
+        lineage="raw_capture.response_capture",
+        scope_method="every file in cms_marketplace/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_cms_marketplace.county_listing",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="capture_id, state_code, source_county",
+        lineage="raw_capture.response_capture",
+        scope_method="each county a file lists plans for, placed on a geo_id or marked unmapped",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_cms_marketplace.quarantine",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="capture_id, source_row_index, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="rows of a refused file; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every file was read",
+    ),
+    _obj(
+        "silver_cms_marketplace.fact_figure",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="metric_key, geo_id, plan_year, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every figure of every placed county",
+        cadence="per replay",
+        empty_behavior="a county with no such plan is retained as missing with its reason",
+    ),
+    _obj(
+        "gold_cms_marketplace.measure_definition",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="metric_key",
+        scope_method="the measures of cms_marketplace/measures.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cms_marketplace.observation_revision",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="metric_key, geo_id, year, capture_id (published files only)",
+        lineage="silver_cms_marketplace.fact_figure, control.cms_marketplace_file",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.observation_latest",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="metric_key, geo_id, year (newest published)",
+        lineage="gold_cms_marketplace.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.file_latest",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="plan_year, file_scope",
+        lineage="control.cms_marketplace_file",
+        scope_method="the newest published capture of each file",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.county_rating_area",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="plan_year, geo_id, rating_area",
+        lineage="silver_cms_marketplace.county_listing",
+        scope_method="the rating areas of each listed county",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.state_coverage",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="plan_year, geo_id",
+        lineage="silver_cms_marketplace.county_listing",
+        scope_method="every state and the District of Columbia, listed or not in the files, for each published plan year",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.measure_export",
+        "publisher",
+        "CMS_MARKETPLACE",
+        grain="source_object_key",
+        lineage="gold_cms_marketplace.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cms_marketplace.metric_publisher",
+        "publisher",
+        "CMS_MARKETPLACE",
+        grain="source_object_key (measure_id, age)",
+        lineage="gold_cms_marketplace.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published file",
+    ),
+)
+
+# ---------------------------------------------------------------------------
 # Vehicle registrations by type (WisDOT Report 28, FHWA MV-1).
 # ---------------------------------------------------------------------------
 
@@ -6269,6 +6396,7 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _CDC_ILINET_OBJECTS
     + _VEHICLE_REGISTRATIONS_OBJECTS
     + _RELIGION_CENSUS_OBJECTS
+    + _CMS_MARKETPLACE_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
     + _BEA_OBJECTS
@@ -6665,6 +6793,7 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_cdc_ilinet.metric_publisher",
             "gold_vehicle_registrations.metric_publisher",
             "gold_religion_census.metric_publisher",
+            "gold_cms_marketplace.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
             "gold_census_bps.metric_publisher",
@@ -8076,6 +8205,94 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "the route's registry entry does not survey) in a published read "
             "(home-heating-fuel-prices). A summer week EIA does not publish has "
             "no row and is not a finding."
+        ),
+    ),
+    # -- HealthCare.gov plan premiums (health-insurance-premiums) -----------
+    _rule(
+        "DQ-MARKET-001",
+        "BLOCK",
+        "uniqueness",
+        "A HealthCare.gov figure has one row per measure, county, plan year "
+        "and captured file; a corrected file is a second row beside the first.",
+        (
+            "silver_cms_marketplace.fact_figure",
+            "silver_cms_marketplace.county_listing",
+            "gold_cms_marketplace.observation_revision",
+            "gold_cms_marketplace.observation_latest",
+            "gold_cms_marketplace.county_rating_area",
+            "gold_cms_marketplace.state_coverage",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cms_marketplace.fact_figure",
+                ("metric_key", "geo_id", "plan_year", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_cms_marketplace.county_listing",
+                ("capture_id", "state_code", "source_county"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MARKET-002",
+        "BLOCK",
+        "conformance",
+        "A county with no plan of a metal level has a missing figure with its "
+        "reason and no number, never a zero or another county's figure.",
+        (
+            "silver_cms_marketplace.fact_figure",
+            "gold_cms_marketplace.measure_definition",
+            "gold_cms_marketplace.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cms_marketplace.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="cms_marketplace_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_cms_marketplace.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="cms_marketplace_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MARKET-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published landscape file stores every figure of every placed "
+        "county, agrees with the record count CMS states in it, and no newest "
+        "read of a file is left unreplayed or refused.",
+        (
+            "control.cms_marketplace_file",
+            "silver_cms_marketplace.fact_figure",
+            "silver_cms_marketplace.quarantine",
+            "gold_cms_marketplace.file_latest",
+        ),
+    ),
+    _rule(
+        "DQ-MARKET-004",
+        "WARN",
+        "completeness",
+        "Counties of a newest published landscape file that could not be "
+        "placed on one county of the shared geography are counted. Their "
+        "figures are in the captured file and are not served.",
+        (
+            "silver_cms_marketplace.county_listing",
+            "control.cms_marketplace_file",
         ),
     ),
     # -- DOL Women's Bureau childcare prices (county-childcare-prices) -------

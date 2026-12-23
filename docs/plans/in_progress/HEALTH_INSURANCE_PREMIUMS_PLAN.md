@@ -15,10 +15,9 @@ verify:
 ## Status
 
 Requested by Nick on 2026-12-23 ("Work on a data pipeline that pulls in
-healthcare premium data"). Checkpoint 0 is in progress: the publishers' pages
-have been read, the files have not. Everything under "Sources" marked
-*(page)* is what a publisher's page says; nothing here is confirmed against a
-file until checkpoint 0 closes.
+healthcare premium data"). Slice 1 is built and tested offline; nothing is
+deployed or loaded. Checkpoint 0 closed on 2026-12-23: the files were read and
+the findings are under "What the files showed". Slices 2 and 3 are not started.
 
 ## Why
 
@@ -48,12 +47,11 @@ independent check on it.
 - **Listed premium and paid premium never share a measure.** Slice 1 is the
   price before any tax credit. Slice 2's "after credit" is an average over
   buyers, including those with no credit, and excludes state subsidies.
-- **Second-lowest silver is a selection, and says so.** It is the
-  second-lowest listed silver premium in the county at the stated age: one
-  published number picked by a stated rule. It is not labelled the official
-  benchmark, because the tax-credit benchmark counts only the essential health
-  benefits part of a premium and depends on where in a county a plan is sold.
-  Checkpoint 0 measures how often it equals CMS's own figure.
+- **Second-lowest silver follows CMS's ranking, and says how.** Silver plans
+  are ranked by the part of the premium that pays for essential health
+  benefits, which the files state from plan year 2016. 2014 and 2015 rank by
+  the listed premium. Both the plan's listed premium and its essential-benefit
+  part are served, as two measures.
 - **Ages are the published ones.** No age is worked out from the federal age
   curve.
 - **States that run their own exchange are shown as not published.**
@@ -69,14 +67,51 @@ independent check on it.
 - **No averages of ours.** No state or national average is made from county
   or plan rows.
 
+## What the files showed (checkpoint 0, 2026-12-23)
+
+Slice 1, 19 landscape files, 907 MB in all:
+
+- 1.2 million plan rows. States with files: 36 in 2014, 39 in 2017, 29 in 2027.
+- County codes start in plan year 2017. Before that, names are matched exactly
+  within the state. The matcher was run on the 2,726 counties CMS names *and*
+  codes in its Open Enrollment files, and every one landed on CMS's own code.
+- The 2019 file and those from 2022 print their record count in the first row;
+  it equals the rows held in all seven, and the loader checks it.
+- **Compared with CMS's own county appendix (2025 edition), 55 county-years in
+  the samples:** lowest bronze, silver and gold at 40 agree 55 of 55 each;
+  second-lowest silver 48 of 55 at 21 and at 40; insurers 52 of 55. Four of the
+  seven silver differences are 2014-2015, the years without the
+  essential-benefit share; the other three are 4 cents or less.
+
+Slices 2 and 3:
+
+- The 2015 and 2016 county enrollment files hold counts only. Average tax
+  credit starts in the 2017 file.
+- AHRQ publishes 1996-2020 as one web page per table and year, and 2021-2025 as
+  one workbook per state. Deductible tables start in 2002.
+
+**Decision, slice 1:** plan rows are not stored in silver. The county figures
+name their plan and source row, and the captured file holds every plan, so a
+plan-level table can be replayed later without a download. It would have added
+about 1.2 million wide rows that nothing reads.
+
+**Size and memory, measured here on synthetic rows at full size** (not on the
+real files): 1.19 million figures take 515 MB with indexes; a workbook of
+134,912 rows, the 2023 size, parses in 101 seconds with a 0.39 GB peak. With
+the captured files the first load is about 1.4 GB on disk.
+
+**Not checked yet:** the parser has read CMS's rows for ten counties, not a whole
+file. Before the load it must read all 19 kept downloads on OFFICE_LAB, and
+list any refused file and any county name it could not place.
+
 ## Checkpoints
 
 0. **Read the real files.** `probe_health_premiums.py` on OFFICE_LAB: layout of
    every year, row counts, states per year, table titles for every MEPS year.
    Record here what differs from the table above. Compare second-lowest silver
    with the CMS appendix for the years it covers.
-1. **Slice 1, Marketplace listed premiums by county.** Capture, silver plan
-   rows, a county table of the selected premiums (lowest bronze, lowest silver,
+1. **Slice 1, Marketplace listed premiums by county.** Capture, a county
+   table of the selected premiums (lowest bronze, lowest silver,
    second-lowest silver, lowest gold, by published age), issuer and plan
    counts, coverage table, quality rules, glossary, API, Parquet export. One PR.
 2. **Slice 2, what buyers paid.** County and state. One PR.

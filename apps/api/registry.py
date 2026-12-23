@@ -1691,6 +1691,51 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="CMS_MARKETPLACE",
+            latest_relation="gold_cms_marketplace.observation_latest",
+            released_relation="gold_cms_marketplace.observation_revision",
+            lineage_schema="gold_cms_marketplace",
+            lineage_relation="observation_revision",
+            # One metric per figure and age (`lowest_silver_premium:age_40`),
+            # published for counties only (health-insurance-premiums).
+            lineage_key_column="metric_key",
+            # CMS names no release for a corrected file; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                ("age", "age::TEXT"),
+                ("plan_year", "plan_year::TEXT"),
+                # The plan the figure is read from; empty for a count.
+                ("plan_id", "plan_id"),
+                ("plan_name", "plan_name"),
+                ("issuer_name", "issuer_name"),
+                ("metal_level", "metal_level"),
+                # Why a county has no figure (`no_plan_listed`), and what the
+                # figure leaves out (a separate prescription deductible).
+                ("missing_reason", "missing_reason"),
+                ("footnote", "footnote"),
+                ("value_source", "value_source"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year"),
+            released_order=("year", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="DOL_CHILDCARE",
             latest_relation="gold_dol_childcare.observation_latest",
             released_relation="gold_dol_childcare.observation_revision",
@@ -2788,6 +2833,12 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         SourceDiscovery(
             source_code="NCES_CCD",
             display_name="NCES Common Core of Data (public schools)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="CMS_MARKETPLACE",
+            display_name="HealthCare.gov plan premiums by county (CMS)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

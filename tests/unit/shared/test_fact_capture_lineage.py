@@ -176,6 +176,13 @@ FACTS = [
         "silver_bea.fact_observation",
         "valid",
     ),
+    # A county with no plan of a metal level is `missing` with its reason.
+    FactContract(
+        "CMS_MARKETPLACE",
+        SRC / "cms_marketplace/DDL/silver_cms_marketplace.sql",
+        "silver_cms_marketplace.fact_figure",
+        "valid",
+    ),
     FactContract(
         "DOL_CHILDCARE",
         SRC / "dol_childcare/DDL/silver_dol_childcare.sql",

@@ -467,6 +467,26 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     *_measures("cms_ltc", "gold_cms_ltc"),
     _published(
+        "cms_marketplace",
+        "observations",
+        "gold_cms_marketplace.observation_latest",
+        sort_by=("metric_key", "geo_id", "year"),
+        period_column="period_end",
+    ),
+    _published(
+        "cms_marketplace",
+        "county_rating_areas",
+        "gold_cms_marketplace.county_rating_area",
+        sort_by=("plan_year", "geo_id", "rating_area"),
+    ),
+    _published(
+        "cms_marketplace",
+        "state_coverage",
+        "gold_cms_marketplace.state_coverage",
+        sort_by=("plan_year", "geo_id"),
+    ),
+    *_measures("cms_marketplace", "gold_cms_marketplace", definitions=True),
+    _published(
         "dol_childcare",
         "observations",
         "gold_dol_childcare.observation_latest",
@@ -936,6 +956,9 @@ _REVISIONS: dict[str, str] = {
     "gold_census_sae.estimate_latest": "gold_census_sae.estimate_revision",
     "gold_cms_ltc.area_latest": "gold_cms_ltc.area_revision",
     "gold_cms_ltc.facility_latest": "gold_cms_ltc.facility_history",
+    "gold_cms_marketplace.observation_latest": (
+        "gold_cms_marketplace.observation_revision"
+    ),
     "gold_cdc.latest_release_observation": "gold_cdc.health_observation",
     "gold_dol_childcare.observation_latest": "gold_dol_childcare.observation_revision",
     "gold_eia.observation_latest": "gold_eia.observation_revision",
@@ -1031,6 +1054,7 @@ EXCLUDED_PATTERNS: tuple[tuple[str, str], ...] = (
 
 #: Single gold relations not exported, with why.
 EXCLUDED: dict[str, str] = {
+    "gold_cms_marketplace.file_latest": "load bookkeeping",
     "gold_religion_census.study_coverage": (
         "lists every loaded study, the held 2000-2020 ones included, with their "
         "group counts; the held lock would refuse it on every run. Exported "

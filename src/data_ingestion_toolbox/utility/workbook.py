@@ -70,6 +70,31 @@ def _sheet_member(archive: zipfile.ZipFile, sheet: str) -> str:
     raise WorkbookError("sheet_missing")
 
 
+def sheet_names(raw_bytes: bytes) -> tuple[str, ...]:
+    """The workbook's sheet names, in workbook order."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
+            workbook = fromstring(archive.read("xl/workbook.xml"))
+    except (zipfile.BadZipFile, KeyError, ParseError) as exc:
+        raise WorkbookError("not_a_workbook") from exc
+    return tuple(str(element.get("name")) for element in workbook.iter(f"{_MAIN}sheet"))
+
+
+def _shared_strings(archive: zipfile.ZipFile) -> list[str]:
+    """The shared string table, read one entry at a time.
+
+    A workbook of a hundred thousand plan rows holds a table far larger than
+    the text kept from it, so each parsed entry is released as it is read.
+    """
+    strings: list[str] = []
+    with archive.open("xl/sharedStrings.xml") as stream:
+        for _event, element in iterparse(stream):
+            if element.tag == f"{_MAIN}si":
+                strings.append(_text(element))
+                element.clear()
+    return strings
+
+
 def read_sheet(raw_bytes: bytes, sheet: str) -> Iterator[tuple[int, dict[int, Cell]]]:
     """Yield (row number, {column number: cell}) for every stored row."""
     try:
@@ -80,10 +105,9 @@ def read_sheet(raw_bytes: bytes, sheet: str) -> Iterator[tuple[int, dict[int, Ce
     strings: list[str] = []
     if "xl/sharedStrings.xml" in archive.namelist():
         try:
-            table = fromstring(archive.read("xl/sharedStrings.xml"))
+            strings = _shared_strings(archive)
         except ParseError as exc:
             raise WorkbookError("not_a_workbook") from exc
-        strings = [_text(item) for item in table.findall(f"{_MAIN}si")]
     try:
         stream = archive.open(member)
     except KeyError as exc:
