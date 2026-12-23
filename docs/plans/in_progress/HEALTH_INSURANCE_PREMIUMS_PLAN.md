@@ -61,6 +61,11 @@ independent check on it.
   21 state-run exchanges, California, New York and Pennsylvania among them.
   They have slice 2 state figures and slice 3 figures, and no slice 1 county
   figures.
+- **Fits an 8 GB stack** (Nick, 2026-12-23). The whole stack is capped at 8 GB
+  while a load runs. Plan files are streamed row by row, never held whole;
+  each plan year is its own transaction and a rerun resumes at the first year
+  not published. The peak memory of the largest file is measured and recorded
+  here before the load is asked for.
 - **No averages of ours.** No state or national average is made from county
   or plan rows.
 
