@@ -1,5 +1,5 @@
--- Provider-neutral glossary publisher contract for HealthCare.gov plan
--- premiums by county (health-insurance-premiums). One row per published
+-- Provider-neutral glossary publisher contract for Marketplace plan premiums
+-- and open enrollment (health-insurance-premiums). One row per published
 -- measure. The aggregate reads the revision view and is first hashed down to
 -- one row per measure, geography type and run, so only those few rows are
 -- sorted (speed gate). Applied in the `publisher` phase and re-applied by the
@@ -9,7 +9,9 @@ SELECT 'CMS_MARKETPLACE'::TEXT AS source_code,
        '1.0'::TEXT AS publisher_contract_version,
        served.metric_key AS source_object_key,
        'measure'::TEXT AS source_object_type,
-       (export.measure_label || ' (HealthCare.gov)')::TEXT AS metric_display_name,
+       (export.measure_label || CASE export.product
+           WHEN 'open_enrollment' THEN ' (Marketplace)' ELSE ' (HealthCare.gov)'
+       END)::TEXT AS metric_display_name,
        export.unit::TEXT AS units,
        'source_fact'::TEXT AS measure_kind,
        served.valid_geo_grains,
@@ -23,9 +25,17 @@ SELECT 'CMS_MARKETPLACE'::TEXT AS source_code,
        served.source_watermark,
        served.source_run_id,
        served.publication_time,
-       'Centers for Medicare & Medicaid Services HealthCare.gov plan landscape files'::TEXT AS source_name,
+       CASE export.product
+           WHEN 'open_enrollment' THEN
+               'Centers for Medicare & Medicaid Services Marketplace Open Enrollment Period Public Use Files'
+           ELSE 'Centers for Medicare & Medicaid Services HealthCare.gov plan landscape files'
+       END::TEXT AS source_name,
        'government-administrative-records'::TEXT AS source_type,
-       'https://www.healthcare.gov/health-plan-information/'::TEXT AS reference_url
+       CASE export.product
+           WHEN 'open_enrollment' THEN
+               'https://www.cms.gov/data-research/statistics-trends-reports/marketplace-products/2026-marketplace-open-enrollment-period-public-use-files'
+           ELSE 'https://www.healthcare.gov/health-plan-information/'
+       END::TEXT AS reference_url
 FROM (
     SELECT grouped.metric_key,
            MAX(grouped.max_year)::TEXT AS source_watermark,

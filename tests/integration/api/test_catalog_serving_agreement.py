@@ -1098,11 +1098,12 @@ def published_marketplace_metric(
     postgres_connection_factory: Callable[[], connection],
     request: pytest.FixtureRequest,
 ) -> str:
-    """Publish the 2026 HealthCare.gov fixture file's county premiums."""
+    """Publish 2026 listed premiums, and what buyers paid by state and nation."""
     factory = marketplace_support.reviewed_warehouse(
         postgres_connection_factory, request
     )
     marketplace_support.run_file(factory, "2026:federal")
+    marketplace_support.run_file(factory, "2026:enrollment_state")
     harvest_publisher(factory, Publisher("gold_cms_marketplace"))
     return _one_published_code(factory, "CMS_MARKETPLACE")
 

@@ -2947,7 +2947,7 @@ def cms_marketplace_file_reconciliation(
 def cms_marketplace_unplaced_counties(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
-    """DQ-MARKET-004 — counties a newest published file names that were not placed."""
+    """DQ-MARKET-004 — places a newest published file names that were not placed."""
     del scope
     published = _count(
         cursor,
@@ -2963,6 +2963,12 @@ def cms_marketplace_unplaced_counties(
           FROM silver_cms_marketplace.county_listing AS listing
           JOIN gold_cms_marketplace.file_latest AS file ON file.run_id = listing.run_id
          WHERE listing.geography_status <> 'resolved'
+        UNION ALL
+        SELECT place.plan_year, place.geo_type, place.source_code,
+               place.place_name, place.geography_status
+          FROM silver_cms_marketplace.enrollment_place AS place
+          JOIN gold_cms_marketplace.file_latest AS file ON file.run_id = place.run_id
+         WHERE place.geography_status <> 'resolved'
         """,
         order_by="1, 2, 3",
     )

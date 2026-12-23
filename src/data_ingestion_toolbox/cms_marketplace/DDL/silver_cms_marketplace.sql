@@ -1,4 +1,4 @@
--- Control and silver relations for HealthCare.gov plan premiums by county
+-- Control and silver relations for Marketplace plan premiums and enrollment
 -- (health-insurance-premiums). Applied by the bootstrap manifest in the
 -- `silver` phase and re-applied by the `cms_marketplace_ingest` DAG's
 -- `ensure_cms_marketplace_schema` task. Every statement is rerun-safe.
@@ -7,15 +7,21 @@ CREATE SCHEMA IF NOT EXISTS silver_cms_marketplace;
 
 CREATE SCHEMA IF NOT EXISTS gold_cms_marketplace;
 
--- One run per captured file: a plan year and the states the file covers.
+-- One run per captured file: a plan year and what the file covers. A plan
+-- landscape file is `federal` or one state; an open enrollment file is
+-- `enrollment_county` or `enrollment_state`.
 CREATE TABLE IF NOT EXISTS control.cms_marketplace_file (
     run_id UUID PRIMARY KEY REFERENCES control.ingestion_run(run_id),
-    file_scope TEXT NOT NULL CHECK (file_scope ~ '^(federal|[A-Z]{2})$'),
+    file_scope TEXT NOT NULL CHECK (
+        file_scope ~ '^(federal|[A-Z]{2}|enrollment_county|enrollment_state)$'
+    ),
     plan_year INTEGER NOT NULL CHECK (plan_year BETWEEN 2014 AND 2100),
     capture_id UUID NOT NULL REFERENCES raw_capture.response_capture(capture_id),
-    -- Plan rows read, and the count the file's own banner states (2019, 2022 on).
+    -- Plan rows (or enrollment places) read, and the count the file's own banner states (2019, 2022 on).
     captured_row_count INTEGER NOT NULL DEFAULT 0 CHECK (captured_row_count >= 0),
     stated_row_count INTEGER CHECK (stated_row_count >= 0),
+    -- The places the file names: counties, or for `enrollment_state` the states
+    -- and the nation.
     county_count INTEGER NOT NULL DEFAULT 0 CHECK (county_count >= 0),
     unplaced_county_count INTEGER NOT NULL DEFAULT 0 CHECK (unplaced_county_count >= 0),
     -- `unchanged`: the bytes repeat the file's last published capture, so the
@@ -67,6 +73,31 @@ CREATE INDEX IF NOT EXISTS cms_marketplace_listing_geo_idx
 CREATE INDEX IF NOT EXISTS cms_marketplace_listing_run_idx
     ON silver_cms_marketplace.county_listing (run_id);
 
+-- Every place an open enrollment file names. A county code the shared geography
+-- lacks stays unplaced and its figures are not stored.
+CREATE TABLE IF NOT EXISTS silver_cms_marketplace.enrollment_place (
+    capture_id UUID NOT NULL REFERENCES raw_capture.response_capture(capture_id),
+    -- The file's five-digit county code or postal code; `US` for the nation.
+    source_code TEXT NOT NULL,
+    run_id UUID NOT NULL REFERENCES control.ingestion_run(run_id),
+    plan_year INTEGER NOT NULL,
+    place_name TEXT,
+    -- `HC.gov`, or `SBM`/`SBE` for a state's own exchange; empty for the nation.
+    platform TEXT CHECK (platform IN ('HC.gov', 'SBM', 'SBE')),
+    geo_type TEXT NOT NULL CHECK (geo_type IN ('county', 'state', 'nation')),
+    geo_id TEXT NOT NULL,
+    geo_sk BIGINT REFERENCES silver_ref.dim_geo_entity(geo_sk),
+    geography_status TEXT NOT NULL CHECK (geography_status IN ('resolved', 'unmapped')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (capture_id, source_code),
+    CONSTRAINT cms_marketplace_place_resolved_has_key CHECK (
+        geography_status <> 'resolved' OR geo_sk IS NOT NULL
+    )
+);
+
+CREATE INDEX IF NOT EXISTS cms_marketplace_place_run_idx
+    ON silver_cms_marketplace.enrollment_place (run_id);
+
 -- Rows the parser could not read, and files it refused whole (row 0).
 CREATE TABLE IF NOT EXISTS silver_cms_marketplace.quarantine (
     run_id UUID NOT NULL REFERENCES control.ingestion_run(run_id),
@@ -78,8 +109,8 @@ CREATE TABLE IF NOT EXISTS silver_cms_marketplace.quarantine (
     PRIMARY KEY (capture_id, source_row_index, error_code)
 );
 
--- One figure per measure, county, plan year and capture, with the plan it is
--- read from, the row of the file that lists the plan and the file's own text.
+-- One figure per measure, place, plan year and capture, with the file's own
+-- text and row. A premium read from the plan landscape names its plan.
 CREATE TABLE IF NOT EXISTS silver_cms_marketplace.fact_figure (
     metric_key TEXT NOT NULL,
     geo_id TEXT NOT NULL,
@@ -87,15 +118,19 @@ CREATE TABLE IF NOT EXISTS silver_cms_marketplace.fact_figure (
     capture_id UUID NOT NULL REFERENCES raw_capture.response_capture(capture_id),
     run_id UUID NOT NULL REFERENCES control.ingestion_run(run_id),
     geo_sk BIGINT NOT NULL REFERENCES silver_ref.dim_geo_entity(geo_sk),
-    geo_type TEXT NOT NULL CHECK (geo_type = 'county'),
+    geo_type TEXT NOT NULL CHECK (geo_type IN ('county', 'state', 'nation')),
     geography_status TEXT NOT NULL CHECK (geography_status = 'resolved'),
     value NUMERIC,
     value_source TEXT,
     value_status TEXT NOT NULL CHECK (value_status IN ('valid', 'missing')),
     missing_reason TEXT CHECK (
-        missing_reason IN ('no_plan_listed', 'one_silver_plan_listed', 'not_a_dollar_amount')
+        missing_reason IN (
+            'no_plan_listed', 'one_silver_plan_listed', 'not_a_dollar_amount',
+            -- Open enrollment: `*` and `NR` in the file.
+            'suppressed', 'not_reported'
+        )
     ),
-    -- Empty for a count, which is of every plan the county lists.
+    -- Empty for a count and for every open enrollment figure.
     plan_id TEXT CHECK (plan_id ~ '^[0-9]{5}[A-Z]{2}[0-9]{7}$'),
     plan_name TEXT,
     issuer_name TEXT,

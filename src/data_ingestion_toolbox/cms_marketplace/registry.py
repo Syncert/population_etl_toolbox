@@ -1,19 +1,35 @@
-"""The registered HealthCare.gov plan landscape files.
+"""The registered Marketplace files: plan landscapes and open enrollment.
+
+**Plan landscape files** list the plans on sale and their listed premiums.
 
 One file covers every federal-platform state for a plan year. Five extra
 files in 2014 and 2015 carry states that CMS posted on their own. The URLs
 are the ones listed on ``https://www.healthcare.gov/health-plan-information/``;
 CMS renames them from year to year, so each is written out.
+
+**Open enrollment files** count who selected a plan and state what they paid,
+before and after the premium tax credit: one file by county (HealthCare.gov
+states, from 2015) and one by state (every state, from 2017) for each year.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
-from .config import LANDSCAPE_BASE_URL
+from .config import (
+    ENROLLMENT_BASE_URL,
+    ENROLLMENT_CONTRACT_VERSION,
+    EARLY_ENROLLMENT_BASE_URL,
+    LANDSCAPE_BASE_URL,
+    LANDSCAPE_CONTRACT_VERSION,
+)
 
 #: The file that covers every federal-platform state of its plan year.
 FEDERAL = "federal"
+#: The scopes of the two open enrollment files of a year.
+ENROLLMENT_COUNTY = "enrollment_county"
+ENROLLMENT_STATE = "enrollment_state"
 
 
 @dataclass(frozen=True)
@@ -23,6 +39,8 @@ class LandscapeFile:
     scope: str
     path: str
 
+    parser_contract: ClassVar[str] = LANDSCAPE_CONTRACT_VERSION
+
     @property
     def key(self) -> str:
         return f"{self.plan_year}:{self.scope}"
@@ -30,6 +48,30 @@ class LandscapeFile:
     @property
     def url(self) -> str:
         return f"{LANDSCAPE_BASE_URL}/{self.path}"
+
+
+@dataclass(frozen=True)
+class EnrollmentFile:
+    plan_year: int
+    #: ``enrollment_county`` or ``enrollment_state``.
+    scope: str
+    path: str
+
+    parser_contract: ClassVar[str] = ENROLLMENT_CONTRACT_VERSION
+
+    @property
+    def key(self) -> str:
+        return f"{self.plan_year}:{self.scope}"
+
+    @property
+    def url(self) -> str:
+        base = (
+            EARLY_ENROLLMENT_BASE_URL if self.plan_year < 2020 else ENROLLMENT_BASE_URL
+        )
+        return f"{base}/{self.path}"
+
+
+MarketplaceFile = LandscapeFile | EnrollmentFile
 
 
 LANDSCAPE_FILES: tuple[LandscapeFile, ...] = (
@@ -52,16 +94,43 @@ LANDSCAPE_FILES: tuple[LandscapeFile, ...] = (
     ),
 )
 
-_BY_KEY = {item.key: item for item in LANDSCAPE_FILES}
+ENROLLMENT_FILES: tuple[EnrollmentFile, ...] = (
+    EnrollmentFile(
+        2015, ENROLLMENT_COUNTY, "2015_oep_county-level_public_use_file.zip"
+    ),
+    EnrollmentFile(
+        2016, ENROLLMENT_COUNTY, "2016_oep_county-level_public_use_file.zip"
+    ),
+    EnrollmentFile(
+        2017, ENROLLMENT_COUNTY, "2017_oep_county-level_public_use_file.zip"
+    ),
+    EnrollmentFile(2017, ENROLLMENT_STATE, "2017_oep_state-level_public_use_file.zip"),
+    EnrollmentFile(2018, ENROLLMENT_COUNTY, "2018_oe_county.zip"),
+    EnrollmentFile(2018, ENROLLMENT_STATE, "2018_oe_state.zip"),
+    EnrollmentFile(2019, ENROLLMENT_COUNTY, "2019oepcountylevelpublicusefile.zip"),
+    EnrollmentFile(2019, ENROLLMENT_STATE, "2019oepstatelevelpublicusefile.zip"),
+    *(
+        EnrollmentFile(year, scope, f"{year}-oep-{level}-level-public-use-file.zip")
+        for year in range(2020, 2027)
+        for scope, level in (
+            (ENROLLMENT_COUNTY, "county"),
+            (ENROLLMENT_STATE, "state"),
+        )
+    ),
+)
+
+REGISTERED_FILES: tuple[MarketplaceFile, ...] = (*LANDSCAPE_FILES, *ENROLLMENT_FILES)
+
+_BY_KEY = {item.key: item for item in REGISTERED_FILES}
 
 
-def get_file(key: str) -> LandscapeFile:
+def get_file(key: str) -> MarketplaceFile:
     return _BY_KEY[key]
 
 
 def registered_years() -> list[int]:
-    return sorted({item.plan_year for item in LANDSCAPE_FILES})
+    return sorted({item.plan_year for item in REGISTERED_FILES})
 
 
-def files_for_year(plan_year: int) -> list[LandscapeFile]:
-    return [item for item in LANDSCAPE_FILES if item.plan_year == plan_year]
+def files_for_year(plan_year: int) -> list[MarketplaceFile]:
+    return [item for item in REGISTERED_FILES if item.plan_year == plan_year]

@@ -1,8 +1,8 @@
-"""The landscape files one scheduled run captures (see ``utility.backfill``).
+"""The Marketplace files one scheduled run captures (see ``utility.backfill``).
 
 The period is the plan year and its slices are the files the registry lists
-for that year (one for every federal-platform state, plus the states CMS
-posted on their own). A run captures the newest two plan years -- CMS posts a
+for that year: the plan landscape (one for every federal-platform state, plus
+the states CMS posted on their own) and the open enrollment files. A run captures the newest two plan years -- CMS posts a
 corrected file now and then -- and every registered year a file of which
 has never been published, so a fresh warehouse loads every registered year
 on its first scheduled run and later runs read two years.
@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from data_ingestion_toolbox.cms_marketplace.registry import (
-    LandscapeFile,
+    MarketplaceFile,
     files_for_year,
     registered_years,
 )
@@ -44,7 +44,7 @@ def answered_years(connection: Any) -> set[int]:
 def files_to_capture(
     conf: dict[str, Any] | None,
     answered: set[int] | frozenset[int] = frozenset(),
-) -> list[LandscapeFile]:
+) -> list[MarketplaceFile]:
     """Every file of the revision window and of each year never answered."""
     years = registered_years()
     planned = plan_capture(

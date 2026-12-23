@@ -1,17 +1,26 @@
-# Operating the HealthCare.gov plan premium pipeline
+# Operating the Marketplace premium and enrollment pipeline
 
 The `cms_marketplace_ingest` DAG loads what health plans on HealthCare.gov
 cost in each county, by age and plan year, from the plan landscape files of
 the Centers for Medicare & Medicaid Services (CMS). Values are served by
 `/api/v1/observations`.
 
-**These are listed premiums, before any tax credit.** What buyers paid after
-the credit is a different CMS product and is not in this pipeline.
+It also loads what the people who bought a plan paid, before and after the
+premium tax credit, from CMS's Open Enrollment Period Public Use Files.
+
+**Listed premiums and paid premiums are different measures.** A listed premium
+is one plan's price for one adult of a stated age. A paid premium is an average
+over everyone who selected a plan, of every age and plan. Do not subtract one
+from the other.
 
 ## What is registered
 
-`src/data_ingestion_toolbox/cms_marketplace/registry.py` names 19 files for
-plan years 2014 to 2027, all under `https://data.healthcare.gov/datafile/`.
+`src/data_ingestion_toolbox/cms_marketplace/registry.py` names 41 files: 19
+plan files and 22 open enrollment files.
+
+### Plan files
+
+19 files for plan years 2014 to 2027, all under `https://data.healthcare.gov/datafile/`.
 No credential is needed. One file covers every HealthCare.gov state of a year;
 in 2014 and 2015 CMS posted a few states on their own (ID, NM, NV, OR).
 
@@ -28,6 +37,36 @@ them. `gold_cms_marketplace.state_coverage` lists every state and year.
 | `issuers`, `plans` | How many insurers and plans the county lists |
 
 `N` is 21, 27, 30, 40, 50 or 60.
+
+### Open enrollment files
+
+One file by county for each year from 2015 to 2026 and one by state from 2017
+to 2026, under `https://www.cms.gov`. No credential is needed.
+
+| Metric | What it is | County from | State and nation from |
+| --- | --- | --- | --- |
+| `plan_selections` | People who selected a plan, or were re-enrolled | 2015 | 2017 |
+| `consumers_with_tax_credit` | Those with an advance premium tax credit | 2015 | 2017 |
+| `average_premium` | Average monthly premium per person before credits | 2018 | 2017 |
+| `average_premium_after_tax_credit` | The same after credits, over everyone | 2018 | 2017 |
+| `average_tax_credit` | Average monthly credit of people who receive one | 2017 | 2017 |
+| `average_premium_after_tax_credit_of_recipients` | Average premium after credits of people who receive one | 2018 | 2017 |
+
+- **County figures cover HealthCare.gov states only** (37 states in 2015, 30 in
+  2026). State figures cover all 50 states and the District of Columbia.
+- **States with their own exchange report their own figures.** CMS does not
+  validate them and says definitions may differ. Each carries that note in
+  `footnote`.
+- **The nation has counts from 2017 but averages only from 2023.** CMS marks
+  the earlier ones `NR`, not reported.
+- `missing_reason` is `suppressed` where the file has `*` (ten people or fewer,
+  or a figure that would reveal such a count) and `not_reported` for `NR`.
+- Dollars are rounded to whole dollars in the files from 2020.
+
+Checked on 2026-12-23: all 22 complete files were read, 154,797 figures and none
+refused. The states' plan selections add up to CMS's national count in all ten
+years. Counties add up to their state's figure in the state file except where
+CMS withheld a county or did not know it.
 
 ## How the second-lowest silver plan is chosen
 
@@ -71,7 +110,7 @@ county-years that agree to the cent.
 
 The DAG runs at 15:00 UTC on the 11th of each month. Each run reads the newest
 two plan years, because CMS corrects them, and every year of which a file was
-never published. A first run therefore reads all 19 files, and a first run
+never published. A first run therefore reads all 41 files, and a first run
 that is stopped goes on next time with the years it had not finished.
 `{"history": true}` re-reads every year.
 
@@ -91,6 +130,8 @@ A file is refused whole, and nothing of it is served, when a row cannot be
 read, a column is missing, or its rows do not add up to the record count CMS
 prints in the first row (2019, and 2022 on). The lowest premium of a list with
 a plan missing may be the wrong plan's, so no part of such a file is used.
+An enrollment file is also refused when its states do not add up to its
+national count, or its counties exceed its total.
 
 The 2017 file lists 200 plans twice in the same county (168 rows in Montana, 32
 in Maine). The two rows agree in everything the loader reads and differ, if at
@@ -111,7 +152,10 @@ unfinished.
 
 ## Counties that were not placed
 
-Files before plan year 2017 name a county without a code. The loader matches
+Open enrollment files give a code for every county. Those they name that the
+shared geography lacks are in `silver_cms_marketplace.enrollment_place`.
+
+Plan files before plan year 2017 name a county without a code. The loader matches
 the name within its state, exactly apart from case, spacing and punctuation.
 Ten names the 2014 file misspells or shortens, such as `MANASSUS CITY`, are
 listed in `places.py`; `county_match` is `source_spelling` for those.
@@ -131,4 +175,5 @@ ORDER BY 1, 2, 3;
 
 CMS posts the next year's file each autumn. Add it to `LANDSCAPE_FILES`, run
 `pytest tests/external/test_cms_marketplace_source_contracts.py`, and deploy.
-The next scheduled run loads it.
+The next scheduled run loads it. Add the open enrollment files the same way to
+`ENROLLMENT_FILES`; CMS posts them once enrollment for the year has closed.

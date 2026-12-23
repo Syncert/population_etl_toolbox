@@ -11,7 +11,11 @@ from decimal import Decimal
 import pytest
 from psycopg2.extensions import connection
 
-from data_ingestion_toolbox.cms_marketplace.measures import MEASURES
+from data_ingestion_toolbox.cms_marketplace.measures import (
+    ALL_MEASURES,
+    ENROLLMENT_MEASURES,
+    MEASURES,
+)
 from data_ingestion_toolbox.cms_marketplace.plan import answered_years
 from data_ingestion_toolbox.glossary.harvest import (
     Publisher,
@@ -111,7 +115,7 @@ def test_every_layout_reaches_gold_on_its_county(warehouse) -> None:
             FROM gold_cms_marketplace.measure_definition
             """,
         )
-    } == {(m.metric_key, m.measure_id, m.age, m.label, m.unit) for m in MEASURES}
+    } == {(m.metric_key, m.measure_id, m.age, m.label, m.unit) for m in ALL_MEASURES}
 
 
 def test_a_repeated_read_stores_nothing_and_a_corrected_file_replaces_it(
@@ -201,3 +205,55 @@ def test_the_glossary_receives_one_metric_per_measure(warehouse) -> None:
     )
     assert {row[0] for row in published} == {m.metric_key for m in MEASURES}
     assert {(tuple(row[1]), row[2]) for row in published} == {(("COUNTY",), "2026")}
+
+
+def test_enrollment_files_reach_gold_by_county_state_and_nation(warehouse) -> None:
+    """Covers: ETL-144 — each file's own figures land on their place, a withheld
+    one has its reason and no number, and a repeated read stores nothing."""
+    for key in market.ENROLLMENT_FIXTURES:
+        market.run_file(warehouse, key)
+    assert _latest(warehouse, "plan_selections", market.DANE) == {
+        2015: Decimal(14504),
+        2017: Decimal(17733),
+        2019: Decimal(15972),
+        2026: Decimal(24437),
+    }
+    after = "average_premium_after_tax_credit"
+    assert _latest(warehouse, after, market.DANE) == {
+        2019: Decimal("209.89"),
+        2026: Decimal(286),
+    }
+    assert _latest(warehouse, after, market.WISCONSIN) == {
+        2017: Decimal("189.21"),
+        2026: Decimal(250),
+    }
+    assert _latest(warehouse, after, market.NATION) == {2017: None, 2026: Decimal(178)}
+    assert rows(
+        warehouse,
+        """
+        SELECT value, value_source, value_status, missing_reason
+        FROM gold_cms_marketplace.observation_latest
+        WHERE metric_key = 'consumers_with_tax_credit' AND year = 2015 AND geo_id = %s
+        """,
+        (market.MENOMINEE,),
+    ) == [(None, "*", "missing", "suppressed")]
+    assert _outcome(warehouse, cms_marketplace_file_reconciliation).result == "pass"
+    # Two states of 51 are seeded, in two state files.
+    unplaced = _outcome(warehouse, cms_marketplace_unplaced_counties)
+    assert (unplaced.result, unplaced.observed_count) == ("warn", 98)
+    # An enrollment file says nothing about which states' plans CMS lists.
+    assert rows(warehouse, "SELECT * FROM gold_cms_marketplace.state_coverage") == []
+    _run, figures, published = market.run_file(warehouse, "2026:enrollment_state")
+    assert (figures, published) == (0, 0)
+    assert dict(
+        rows(
+            warehouse,
+            """
+            SELECT source_object_key, valid_geo_grains
+            FROM gold_cms_marketplace.metric_publisher
+            """,
+        )
+    ) == {
+        measure.metric_key: ["COUNTY", "NATIONAL", "STATE"]
+        for measure in ENROLLMENT_MEASURES
+    }

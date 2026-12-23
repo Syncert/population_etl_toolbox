@@ -76,3 +76,41 @@ def test_county_premiums_reach_the_neutral_api_with_the_plan_they_are_read_from(
             "2019": "581.53",
             "2026": "563.70",
         }
+
+
+def test_what_buyers_paid_reaches_the_neutral_api_for_county_state_and_nation(
+    warehouse,
+) -> None:
+    """Covers: ETL-144 — the 2026 premium before and after tax credits is served
+    apart from the listed premium, and a withheld count says why."""
+    for key in ("2015:enrollment_county", *market.ENROLLMENT_FIXTURES[-2:]):
+        market.run_file(warehouse, key)
+    assert harvest_publisher(warehouse, Publisher("gold_cms_marketplace")) > 0
+
+    with real_api_client() as client:
+
+        def one(metric: str, geo_id: str) -> dict:
+            response = client.get(
+                "/api/v1/observations",
+                params={"metric_code": f"{SOURCE_CODE}:{metric}", "geo_id": geo_id},
+            )
+            assert response.status_code == 200, response.text
+            return response.json()["items"][-1]
+
+        assert [
+            (one("average_premium", place)["value"], one(after, place)["value"])
+            for after in ("average_premium_after_tax_credit",)
+            for place in (market.DANE, market.WISCONSIN, market.NATION)
+        ] == [("649", "286"), ("784", "250"), ("741", "178")]
+        assert one("average_premium", market.NATION)["geo_level"] == "NATIONAL"
+        withheld = client.get(
+            "/api/v1/observations",
+            params={
+                "metric_code": f"{SOURCE_CODE}:consumers_with_tax_credit",
+                "geo_id": market.MENOMINEE,
+                "year_to": 2015,
+            },
+        ).json()["items"]
+        assert [
+            (item["value"], item["dimensions"]["missing_reason"]) for item in withheld
+        ] == [(None, "suppressed")]

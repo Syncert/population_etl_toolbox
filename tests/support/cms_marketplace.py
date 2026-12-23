@@ -7,6 +7,7 @@ adapter's own capture path by a scripted HTTP client.
 
 from __future__ import annotations
 
+import csv
 import io
 import zipfile
 from collections.abc import Callable
@@ -23,7 +24,14 @@ from data_ingestion_toolbox.cms_marketplace.config import (
     SOURCE_CODE,
     CmsMarketplaceConfig,
 )
-from data_ingestion_toolbox.cms_marketplace.registry import LANDSCAPE_FILES, get_file
+from data_ingestion_toolbox.cms_marketplace.registry import (
+    ENROLLMENT_COUNTY,
+    ENROLLMENT_FILES,
+    LANDSCAPE_FILES,
+    REGISTERED_FILES,
+    EnrollmentFile,
+    get_file,
+)
 from data_ingestion_toolbox.cms_marketplace.silver_cms_marketplace.load import (
     publish_run,
     replay_run,
@@ -42,17 +50,24 @@ FIXTURE_DIR = REPOSITORY_ROOT / "tests/fixtures/cms_marketplace"
 
 DANE = "state:55|county:025"
 MENOMINEE = "state:55|county:078"
+NATION = "us:1"
+WISCONSIN = "state:55"
 SHANNON = "state:46|county:113"
 OGLALA_LAKOTA = "state:46|county:102"
 
-#: Every registered file with a fixture, by registry key.
+#: Every registered landscape file with a fixture, by registry key.
 FIXTURE_FILES: tuple[str, ...] = tuple(
     item.key for item in LANDSCAPE_FILES if (FIXTURE_DIR / item.path).is_file()
+)
+
+ENROLLMENT_FIXTURES: tuple[str, ...] = tuple(
+    item.key for item in ENROLLMENT_FILES if (FIXTURE_DIR / item.path).is_file()
 )
 
 #: New Mexico's county is not seeded, so its 2014 file publishes with its one
 #: county unplaced.
 _SEED_ARGUMENTS: tuple[dict[str, Any], ...] = (
+    {"geo_type": "nation", "vintage": 2023, "name": "United States"},
     {"geo_type": "state", "state_fips": "55", "vintage": 2023, "name": "Wisconsin"},
     {"geo_type": "state", "state_fips": "46", "vintage": 2023, "name": "South Dakota"},
     {
@@ -86,7 +101,8 @@ _SEED_ARGUMENTS: tuple[dict[str, Any], ...] = (
 )
 
 TRACKED_GEO_IDS: tuple[str, ...] = (
-    "state:55",
+    NATION,
+    WISCONSIN,
     "state:46",
     DANE,
     MENOMINEE,
@@ -97,6 +113,7 @@ TRACKED_GEO_IDS: tuple[str, ...] = (
 SILVER_TABLES: tuple[str, ...] = (
     "silver_cms_marketplace.fact_figure",
     "silver_cms_marketplace.county_listing",
+    "silver_cms_marketplace.enrollment_place",
     "silver_cms_marketplace.quarantine",
 )
 
@@ -167,6 +184,18 @@ def landscape_bytes(
     return buffer.getvalue()
 
 
+def enrollment_bytes(rows: list[dict[str, object]], *, name: str = "oep.csv") -> bytes:
+    """A made-up open enrollment file in the 2020-and-later layout."""
+    text = io.StringIO()
+    writer = csv.DictWriter(text, fieldnames=list(rows[0]))
+    writer.writeheader()
+    writer.writerows(rows)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(name, text.getvalue())
+    return buffer.getvalue()
+
+
 class FixtureClient:
     """Answers each file with an override or its fixture; 404 otherwise.
 
@@ -181,13 +210,24 @@ class FixtureClient:
         self.fill = fill
 
     def _content(self, url: str) -> bytes | None:
-        item = next(entry for entry in LANDSCAPE_FILES if entry.url == url)
+        item = next(entry for entry in REGISTERED_FILES if entry.url == url)
         if item.key in self.overrides:
             return self.overrides[item.key]
         if (FIXTURE_DIR / item.path).is_file():
             return fixture_bytes(item.key)
         if not self.fill:
             return None
+        if isinstance(item, EnrollmentFile):
+            layout = (
+                2026
+                if item.plan_year >= 2020
+                else 2017
+                if item.scope != ENROLLMENT_COUNTY
+                else 2019
+                if item.plan_year == 2018
+                else 2015
+            )
+            return fixture_bytes(f"{layout}:{item.scope}")
         if item.scope != "federal":
             return landscape_bytes(
                 [
@@ -234,6 +274,8 @@ def run_file(
 
 
 def _canonical(arguments: dict[str, Any]) -> str:
+    if arguments["geo_type"] == "nation":
+        return NATION
     if arguments["geo_type"] == "state":
         return f"state:{arguments['state_fips']}"
     return f"state:{arguments['state_fips']}|county:{arguments['county_fips']}"
