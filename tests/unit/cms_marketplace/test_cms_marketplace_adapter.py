@@ -338,6 +338,33 @@ def test_a_name_the_2014_file_misspells_is_placed_in_its_own_state_only() -> Non
     assert placed[michigan].status == "unmapped"
 
 
+def test_every_idaho_county_of_its_own_2014_file_is_placed() -> None:
+    """Covers: ETL-143 — Idaho's names against the Census county list, in code
+    order, which counts by twos from 001."""
+    names = (
+        "Ada|Adams|Bannock|Bear Lake|Benewah|Bingham|Blaine|Boise|Bonner|"
+        "Bonneville|Boundary|Butte|Camas|Canyon|Caribou|Cassia|Clark|Clearwater|"
+        "Custer|Elmore|Franklin|Fremont|Gem|Gooding|Idaho|Jefferson|Jerome|"
+        "Kootenai|Latah|Lemhi|Lewis|Lincoln|Madison|Minidoka|Nez Perce|Oneida|"
+        "Owyhee|Payette|Power|Shoshone|Teton|Twin Falls|Valley|Washington"
+    ).split("|")
+    assert len(names) == 44
+    census = {
+        name: f"state:16|county:{2 * position + 1:03d}"
+        for position, name in enumerate(names)
+    }
+    reference = [
+        (geo_id, position, "16", f"{name} County")
+        for position, (name, geo_id) in enumerate(census.items())
+    ]
+    placed = place_counties(
+        [CountyKey("ID", name.upper(), None) for name in names], reference
+    )
+    assert {
+        county.county_name: placement.geo_id for county, placement in placed.items()
+    } == {name.upper(): geo_id for name, geo_id in census.items()}
+
+
 def test_a_code_is_placed_only_on_its_own_county() -> None:
     """Covers: ETL-143 — a code the shared geography lacks stays unmapped."""
     known = CountyKey("SD", "Oglala Lakota", "46102")

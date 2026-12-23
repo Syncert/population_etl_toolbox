@@ -100,14 +100,13 @@ real files): 1.19 million figures take 515 MB with indexes; a workbook of
 134,912 rows, the 2023 size, parses in 101 seconds with a 0.39 GB peak. With
 the captured files the first load is about 1.4 GB on disk.
 
-**Read on OFFICE_LAB, 2026-12-23:** 18 of the 19 complete files, one at a time, in
-369 seconds. The largest took 46 seconds and 596 MB of memory. The 2017 file
-was refused for 200 repeated plan rows and ten 2014 county names were not
-placed; both are handled now. How the figures compare with CMS's own tables is
-in the operations guide.
-
-**Not checked yet:** the 2017 file with the corrected parser. It must be read
-before the load.
+**Read on OFFICE_LAB, 2026-12-23:** all 19 complete files, one at a time, in
+about six and a half minutes. The largest took 46 seconds and 596 MB of memory. The
+first read refused the 2017 file for 200 repeated plan rows and could not place
+ten misspelled 2014 county names; both are handled, and both files were read
+again. Every county name of 2014 to 2016 was then placed on the Census 2020
+county list, Idaho's 44 included. How the figures compare with CMS's own
+tables is in the operations guide.
 
 ## Checkpoints
 

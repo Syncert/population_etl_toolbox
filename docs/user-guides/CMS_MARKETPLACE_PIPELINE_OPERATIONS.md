@@ -36,26 +36,25 @@ health benefits. The files state that part from plan year 2016, and the loader
 ranks by it. The 2014 and 2015 files do not state it, so those two years rank
 by the listed premium and can name a different plan than CMS did.
 
-Checked on 2026-12-23: 18 of the 19 complete files were read on OFFICE_LAB, and
-the figures compared with the county tables CMS published in 2025 ("QHP
+Checked on 2026-12-23: all 19 complete files were read on OFFICE_LAB, and the
+figures compared with the county tables CMS published in 2025 ("QHP
 premiums and choice"). Those tables cover 63 counties. The numbers below are
-county-years that agree to the cent. Plan year 2017 is not in them: its file
-was refused in that run, for the repeated rows described further down.
+county-years that agree to the cent.
 
-| Figure | 2014 and 2015 | 2016, 2018 to 2025 |
+| Figure | 2014 and 2015 | 2016 to 2025 |
 | --- | --- | --- |
-| Lowest bronze premium at 40 | 117 of 119 | 548 of 549 |
-| Lowest silver premium at 40 | 116 of 119 | 548 of 549 |
-| Lowest gold premium at 40 | 116 of 119 | 548 of 549 |
-| Second-lowest silver at 40 | 73 of 119 | 509 of 549 |
-| Number of insurers | 80 of 119 | 541 of 549 |
+| Lowest bronze premium at 40 | 117 of 119 | 610 of 611 |
+| Lowest silver premium at 40 | 116 of 119 | 611 of 612 |
+| Lowest gold premium at 40 | 116 of 119 | 609 of 610 |
+| Second-lowest silver at 40 | 73 of 119 | 556 of 612 |
+| Number of insurers | 80 of 119 | 603 of 612 |
 
 - **Second-lowest silver in 2014 and 2015 is not CMS's benchmark.** It differs
   by up to $59 a month at age 40. From 2016 the differences are 40 cents or
   less, except Cumberland County, Maine, in 2016 ($3.48).
-- One county-year of the 549, Polk County, Iowa, in 2018, has no second-lowest
-  silver figure here because the file lists one silver plan. CMS's table gives
-  a figure for it.
+- Three county-years have no second-lowest silver figure here because the file
+  lists one silver plan: Pima County, Arizona, and Knox County, Tennessee, in
+  2017, and Polk County, Iowa, in 2018. CMS's table gives a figure for them.
 - The lowest-premium differences are Cumberland County, Maine, in 2016 and
   Davidson, Knox and Shelby counties, Tennessee, in 2015. The files are served
   as published; why the two CMS products differ is not known.
