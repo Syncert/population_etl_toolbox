@@ -998,31 +998,41 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
     ),
     WarehouseSource(
         code="CMS_MARKETPLACE",
-        name="HealthCare.gov plan premiums by county",
+        name="Marketplace health plan premiums and enrollment",
         publisher="Centers for Medicare & Medicaid Services",
         topic="Prices and the national economy",
         module="cms_marketplace",
         dag="cms_marketplace_ingest",
         cadence="Monthly, 11th 15:00 UTC",
-        release="A new plan year each autumn, corrected through the following summer",
-        grains={"county": "n"},
+        release=(
+            "Plans: a new plan year each autumn, corrected through the following "
+            "summer. Open enrollment: once a year, after it closes"
+        ),
+        grains={"nation": "n", "state": "n", "county": "n"},
         years=[(2014, 2027)],
         years_note=(
             "Plan years 2014-2027, for the states that sold plans through "
             "HealthCare.gov that year (36 in 2014, 29 in 2027); states with their "
-            "own exchange are not in the files"
+            "own exchange are not in the files. Open enrollment 2015-2026 by county "
+            "for HealthCare.gov states and 2017-2026 for every state and the nation"
         ),
-        datasets=["Individual market medical plan landscape files (19 workbooks)"],
+        datasets=[
+            "Individual market medical plan landscape files (19 workbooks)",
+            "Open Enrollment Period Public Use Files, county and state (22 files)",
+        ],
         measures=(
             "Listed monthly premium of the lowest-cost bronze, silver and gold plan "
             "and of the second-lowest-cost silver plan at ages 21, 27, 30, 40, 50 "
             "and 60, before any tax credit; that silver plan's deductible and "
             "out-of-pocket maximum; the numbers of insurers and plans; the "
-            "county's rating area."
+            "county's rating area. From open enrollment: people who selected a plan, "
+            "those with a premium tax credit, the average premium per person before "
+            "and after credits, and the average credit."
         ),
         raw=[],
         control=["control.cms_marketplace_file"],
         silver=[
+            "silver_cms_marketplace.enrollment_place",
             "silver_cms_marketplace.county_listing",
             "silver_cms_marketplace.fact_figure",
             "silver_cms_marketplace.quarantine",

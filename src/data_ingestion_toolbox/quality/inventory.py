@@ -3353,7 +3353,7 @@ _CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
         "control.cms_marketplace_file",
         "control",
         "CMS_MARKETPLACE",
-        grain="run_id (one captured landscape file)",
+        grain="run_id (one captured file)",
         lineage="raw_capture.response_capture",
         scope_method="every file in cms_marketplace/registry.py",
         cadence="per capture",
@@ -3366,6 +3366,16 @@ _CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
         grain="capture_id, state_code, source_county",
         lineage="raw_capture.response_capture",
         scope_method="each county a file lists plans for, placed on a geo_id or marked unmapped",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_cms_marketplace.enrollment_place",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="capture_id, source_code",
+        lineage="raw_capture.response_capture",
+        scope_method="each county, state and the nation an open enrollment file names",
         cadence="per replay",
         empty_behavior="empty only before the first replay",
     ),
@@ -3385,9 +3395,9 @@ _CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
         "CMS_MARKETPLACE",
         grain="metric_key, geo_id, plan_year, capture_id",
         lineage="raw_capture.response_capture",
-        scope_method="every figure of every placed county",
+        scope_method="every figure of every placed county, state and the nation",
         cadence="per replay",
-        empty_behavior="a county with no such plan is retained as missing with its reason",
+        empty_behavior="a county with no such plan and a withheld figure are retained as missing with the reason",
     ),
     _obj(
         "gold_cms_marketplace.measure_definition",
@@ -8212,11 +8222,12 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "DQ-MARKET-001",
         "BLOCK",
         "uniqueness",
-        "A HealthCare.gov figure has one row per measure, county, plan year "
+        "A Marketplace figure has one row per measure, place, plan year "
         "and captured file; a corrected file is a second row beside the first.",
         (
             "silver_cms_marketplace.fact_figure",
             "silver_cms_marketplace.county_listing",
+            "silver_cms_marketplace.enrollment_place",
             "gold_cms_marketplace.observation_revision",
             "gold_cms_marketplace.observation_latest",
             "gold_cms_marketplace.county_rating_area",
@@ -8243,7 +8254,8 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "BLOCK",
         "conformance",
         "A county with no plan of a metal level has a missing figure with its "
-        "reason and no number, never a zero or another county's figure.",
+        "reason and no number, never a zero or another county's figure; so has "
+        "a figure CMS withholds or a state did not report.",
         (
             "silver_cms_marketplace.fact_figure",
             "gold_cms_marketplace.measure_definition",
@@ -8273,8 +8285,8 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "DQ-MARKET-003",
         "QUARANTINE",
         "reconciliation",
-        "Each published landscape file stores every figure of every placed "
-        "county, agrees with the record count CMS states in it, and no newest "
+        "Each published file stores every figure of every placed county, state "
+        "and the nation, agrees with the record count CMS states in it, and no newest "
         "read of a file is left unreplayed or refused.",
         (
             "control.cms_marketplace_file",
@@ -8287,11 +8299,12 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "DQ-MARKET-004",
         "WARN",
         "completeness",
-        "Counties of a newest published landscape file that could not be "
-        "placed on one county of the shared geography are counted. Their "
+        "Counties and states of a newest published file that could not be "
+        "placed on one area of the shared geography are counted. Their "
         "figures are in the captured file and are not served.",
         (
             "silver_cms_marketplace.county_listing",
+            "silver_cms_marketplace.enrollment_place",
             "control.cms_marketplace_file",
         ),
     ),

@@ -1,4 +1,4 @@
-"""Transport for the HealthCare.gov plan landscape files.
+"""Transport for the Marketplace plan landscape and open enrollment files.
 
 Any client error fails without retrying (a refusal is never worked around);
 ``429`` and server errors retry with backoff. Error text names the file and
@@ -18,7 +18,7 @@ import httpx
 from data_ingestion_toolbox.capture import allowlisted_response_headers
 
 from .config import CmsMarketplaceConfig
-from .registry import LandscapeFile
+from .registry import MarketplaceFile
 
 ZIP_MAGIC = b"PK\x03\x04"
 
@@ -41,7 +41,7 @@ class CmsMarketplacePayloadError(CmsMarketplaceFetchError):
 
 
 @dataclass(frozen=True)
-class LandscapeResponse:
+class MarketplaceResponse:
     endpoint: str
     raw_bytes: bytes
     response_headers: Mapping[str, str]
@@ -49,14 +49,14 @@ class LandscapeResponse:
 
 
 def fetch_file(
-    item: LandscapeFile,
+    item: MarketplaceFile,
     *,
     config: CmsMarketplaceConfig | None = None,
     client: Any | None = None,
     on_retry: Callable[[BaseException], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
-) -> LandscapeResponse:
-    """Fetch one registered landscape file."""
+) -> MarketplaceResponse:
+    """Fetch one registered file."""
     config = config or CmsMarketplaceConfig()
     own_client = client is None
     active = client or httpx.Client(
@@ -84,7 +84,7 @@ def fetch_file(
                         raise CmsMarketplacePayloadError(
                             item.path, code="not_a_zip_container"
                         )
-                    return LandscapeResponse(
+                    return MarketplaceResponse(
                         item.url, raw_bytes, headers, response.status_code
                     )
                 if response.status_code != 429 and response.status_code < 500:

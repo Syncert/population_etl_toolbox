@@ -524,13 +524,13 @@ Columns: `plan_year` INTEGER · `geo_id` VARCHAR · `state_fips` VARCHAR · `cov
 
 Copies `gold_cms_marketplace.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
 
-Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `schema_version` VARCHAR
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `product` VARCHAR · `schema_version` VARCHAR
 
 ### `cms_marketplace.measure_definitions`
 
 Copies `gold_cms_marketplace.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
 
-Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `product` VARCHAR · `observation_basis` VARCHAR
 
 ### `cms_marketplace.observations_history`
 

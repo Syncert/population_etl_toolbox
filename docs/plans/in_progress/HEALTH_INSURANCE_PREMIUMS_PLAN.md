@@ -108,6 +108,13 @@ again. Every county name of 2014 to 2016 was then placed on the Census 2020
 county list, Idaho's 44 included. How the figures compare with CMS's own
 tables is in the operations guide.
 
+**Slice 2, read 2026-12-23:** all 22 complete open enrollment files parse, 154,797
+figures. They are published by the same source and DAG as slice 1, as separate
+measures. Loaded from the real files into a scratch database here: 26 seconds,
+91 MB of memory, 48 MB of figures, 17 MB of captured files. Eleven county-years
+under a retired county code (Shannon SD, Wade Hampton AK) stay unplaced unless
+the warehouse geography holds that code.
+
 ## Checkpoints
 
 0. **Read the real files.** `probe_health_premiums.py` on OFFICE_LAB: layout of

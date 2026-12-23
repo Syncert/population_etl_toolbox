@@ -1,4 +1,4 @@
--- Publication views over HealthCare.gov plan premiums by county
+-- Publication views over Marketplace plan premiums and open enrollment
 -- (health-insurance-premiums). Applied by the bootstrap manifest in the
 -- `gold` phase and re-applied by the DAG's `ensure_cms_marketplace_schema`
 -- task; this file is the only definition of these views.
@@ -53,17 +53,57 @@ measure AS (
         ('plans', 'Individual medical plans listed on HealthCare.gov', 'plans',
          'The number of plans listed in the county, of every metal level and catastrophic.')
     ) AS other(measure_id, label, unit, basis)
+),
+-- What the people who selected a plan in open enrollment paid. CMS states
+-- each figure; none is computed here.
+enrollment(measure_id, label, unit, basis) AS (
+    VALUES
+        ('plan_selections', 'People who selected a Marketplace plan in open enrollment', 'people',
+         'The number of people who selected a plan, or were re-enrolled in one, during the '
+         || 'open enrollment period for the plan year.'),
+        ('consumers_with_tax_credit',
+         'People who selected a Marketplace plan with a premium tax credit', 'people',
+         'The number of those people with an advance premium tax credit.'),
+        ('average_premium', 'Average premium per person before tax credits', 'dollars per month',
+         'The average monthly premium per person of the plans people selected, before any '
+         || 'premium tax credit.'),
+        ('average_premium_after_tax_credit', 'Average premium per person after tax credits',
+         'dollars per month',
+         'The average monthly premium per person after the advance premium tax credit, over '
+         || 'everyone who selected a plan, with or without a credit.'),
+        ('average_tax_credit', 'Average premium tax credit of people receiving one',
+         'dollars per month',
+         'The average monthly advance premium tax credit, over the people who receive one.'),
+        ('average_premium_after_tax_credit_of_recipients',
+         'Average premium after tax credits of people receiving one', 'dollars per month',
+         'The average monthly premium per person after the advance premium tax credit, over '
+         || 'the people who receive one.')
 )
 SELECT measure.metric_key::TEXT AS metric_key,
        measure.measure_id::TEXT AS measure_id,
        measure.age::INTEGER AS age,
        measure.measure_label::TEXT AS measure_label,
        measure.unit::TEXT AS unit,
+       'plan_landscape'::TEXT AS product,
        (measure.basis || ' A plan is listed in a county when it is sold in any part of it. '
            || 'States that run their own exchange are not in these files. Source: Centers for '
            || 'Medicare & Medicaid Services, HealthCare.gov plan landscape files.')::TEXT
            AS observation_basis
-FROM measure;
+FROM measure
+UNION ALL
+SELECT enrollment.measure_id,
+       enrollment.measure_id,
+       NULL::INTEGER,
+       enrollment.label,
+       enrollment.unit,
+       'open_enrollment',
+       enrollment.basis || ' County figures cover states that use HealthCare.gov. State figures '
+           || 'start in 2017 and include states with their own exchange, which report their own '
+           || 'and may define them differently. CMS withholds a figure that would reveal ten '
+           || 'people or fewer, and rounds dollars to whole dollars from 2020. Source: Centers '
+           || 'for Medicare & Medicaid Services, Marketplace Open Enrollment Period Public Use '
+           || 'Files.'
+FROM enrollment;
 
 -- Every published capture of every figure: a corrected file is a second row
 -- with its own capture and retrieval time, never an overwrite. The predicate
@@ -105,7 +145,7 @@ JOIN gold_cms_marketplace.measure_definition AS measure ON measure.metric_key = 
 WHERE file.status = 'published'
   AND fact.geography_status NOT IN ('unmapped', 'unsupported', 'ambiguous');
 
--- One figure per measure, county and plan year: the newest published capture.
+-- One figure per measure, place and plan year: the newest published capture.
 CREATE OR REPLACE VIEW gold_cms_marketplace.observation_latest AS
 SELECT DISTINCT ON (revision.metric_key, revision.geo_id, revision.year)
        revision.*
@@ -139,11 +179,12 @@ JOIN gold_cms_marketplace.file_latest AS file ON file.run_id = listing.run_id
 CROSS JOIN LATERAL UNNEST(listing.rating_areas) AS area(rating_area)
 WHERE listing.geography_status NOT IN ('unmapped', 'unsupported', 'ambiguous');
 
--- Which states a plan year's files cover. A state absent from every file of a
+-- Which states a plan year's plan landscape files cover. A state absent from every file of a
 -- published year ran its own exchange, whose plans CMS does not list here.
 CREATE OR REPLACE VIEW gold_cms_marketplace.state_coverage AS
 WITH years AS (
     SELECT DISTINCT plan_year FROM gold_cms_marketplace.file_latest
+    WHERE file_scope NOT IN ('enrollment_county', 'enrollment_state')
 ),
 states AS (
     SELECT entity.geo_id, entity.state_fips
@@ -172,11 +213,15 @@ LEFT JOIN listed ON listed.plan_year = years.plan_year AND listed.geo_id = state
 CREATE OR REPLACE VIEW gold_cms_marketplace.measure_export AS
 SELECT metric_key AS source_object_key, metric_key, measure_id, age,
        measure_label, unit, observation_basis,
-       'cms_marketplace_landscape:v1'::TEXT AS schema_version
+       product,
+       CASE product
+           WHEN 'open_enrollment' THEN 'cms_marketplace_enrollment:v1'
+           ELSE 'cms_marketplace_landscape:v1'
+       END::TEXT AS schema_version
 FROM gold_cms_marketplace.measure_definition;
 
 COMMENT ON SCHEMA gold_cms_marketplace IS
-    'Policy-free publication views for HealthCare.gov plan premiums by county.';
+    'Policy-free publication views for Marketplace plan premiums and open enrollment.';
 
 COMMENT ON VIEW gold_cms_marketplace.observation_latest IS
-    'One HealthCare.gov figure per measure, county and plan year: the newest published capture.';
+    'One Marketplace figure per measure, place and plan year: the newest published capture.';

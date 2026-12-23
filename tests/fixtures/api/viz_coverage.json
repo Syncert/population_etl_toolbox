@@ -85,7 +85,9 @@
       "STATE"
     ],
     "CMS_MARKETPLACE": [
-      "COUNTY"
+      "COUNTY",
+      "NATIONAL",
+      "STATE"
     ],
     "DOL_CHILDCARE": [
       "COUNTY"
@@ -2172,7 +2174,7 @@
     },
     {
       "datasets": [],
-      "display_name": "HealthCare.gov plan premiums by county (CMS)",
+      "display_name": "Marketplace health plan premiums and enrollment (CMS)",
       "observation_dimensions": [
         "age",
         "footnote",

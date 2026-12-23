@@ -1697,7 +1697,8 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             lineage_schema="gold_cms_marketplace",
             lineage_relation="observation_revision",
             # One metric per figure and age (`lowest_silver_premium:age_40`),
-            # published for counties only (health-insurance-premiums).
+            # listed premiums for counties only; what open enrollment buyers
+            # paid also for states and the nation (health-insurance-premiums).
             lineage_key_column="metric_key",
             # CMS names no release for a corrected file; the read orders them.
             release_expression="release_key",
@@ -1716,8 +1717,9 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
                 ("plan_name", "plan_name"),
                 ("issuer_name", "issuer_name"),
                 ("metal_level", "metal_level"),
-                # Why a county has no figure (`no_plan_listed`), and what the
-                # figure leaves out (a separate prescription deductible).
+                # Why there is no figure (`no_plan_listed`, `suppressed`), and a
+                # note on it (a separate prescription deductible, a state's own
+                # exchange).
                 ("missing_reason", "missing_reason"),
                 ("footnote", "footnote"),
                 ("value_source", "value_source"),
@@ -2838,7 +2840,7 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         ),
         SourceDiscovery(
             source_code="CMS_MARKETPLACE",
-            display_name="HealthCare.gov plan premiums by county (CMS)",
+            display_name="Marketplace health plan premiums and enrollment (CMS)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

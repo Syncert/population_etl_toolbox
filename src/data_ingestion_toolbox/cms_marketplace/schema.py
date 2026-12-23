@@ -1,4 +1,4 @@
-"""Apply the Marketplace premium relations the source owns, before the DAG writes to them."""
+"""Apply the Marketplace premium and enrollment relations the source owns, before the DAG writes to them."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ DDL_FILES = [
 REQUIRED_RELATIONS = (
     "control.cms_marketplace_file",
     "silver_cms_marketplace.county_listing",
+    "silver_cms_marketplace.enrollment_place",
     "silver_cms_marketplace.quarantine",
     "silver_cms_marketplace.fact_figure",
     "gold_cms_marketplace.measure_definition",

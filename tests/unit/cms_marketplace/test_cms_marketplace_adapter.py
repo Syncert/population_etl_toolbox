@@ -12,17 +12,24 @@ from pathlib import Path
 import httpx
 import pytest
 
-from data_ingestion_toolbox.cms_marketplace.capture import PARSER_CONTRACT_VERSION
 from data_ingestion_toolbox.cms_marketplace.client import (
     CmsMarketplaceFetchError,
     CmsMarketplacePayloadError,
     fetch_file,
 )
-from data_ingestion_toolbox.cms_marketplace.config import CmsMarketplaceConfig
-from data_ingestion_toolbox.cms_marketplace.measures import MEASURES, measures_for_year
+from data_ingestion_toolbox.cms_marketplace.config import (
+    ENROLLMENT_CONTRACT_VERSION,
+    LANDSCAPE_CONTRACT_VERSION,
+    CmsMarketplaceConfig,
+)
+from data_ingestion_toolbox.cms_marketplace.measures import (
+    ALL_MEASURES,
+    measures_for_year,
+)
 from data_ingestion_toolbox.cms_marketplace.plan import files_to_capture
 from data_ingestion_toolbox.cms_marketplace.registry import (
     LANDSCAPE_FILES,
+    REGISTERED_FILES,
     files_for_year,
     get_file,
     registered_years,
@@ -382,27 +389,34 @@ def test_a_code_is_placed_only_on_its_own_county() -> None:
 def test_the_registry_and_the_plan_cover_every_year_and_resume() -> None:
     """Covers: ETL-143 — a stopped first load goes on with the years it lacks."""
     assert registered_years() == list(range(2014, 2028))
-    assert len({item.url for item in LANDSCAPE_FILES}) == len(LANDSCAPE_FILES) == 19
-    assert files_to_capture(None) == list(LANDSCAPE_FILES)
+    assert len(LANDSCAPE_FILES) == 19
+    assert len({item.url for item in REGISTERED_FILES}) == len(REGISTERED_FILES) == 41
+    assert len({item.key for item in REGISTERED_FILES}) == 41
+    first = files_to_capture(None)
+    assert set(first) == set(REGISTERED_FILES) and len(first) == 41
+    assert [item.plan_year for item in first] == sorted(
+        item.plan_year for item in first
+    )
     answered = set(registered_years()) - {2015}
     assert files_to_capture(None, answered) == [
         *files_for_year(2015),
         *files_for_year(2026),
         *files_for_year(2027),
     ]
-    assert len(files_to_capture({"history": True}, answered)) == 19
+    assert len(files_to_capture({"history": True}, answered)) == 41
 
 
 def test_gold_defines_the_measures_the_loader_writes() -> None:
     """Covers: ETL-143 — labels, units and parser contract agree in both places."""
     sql = (GOLD_SQL / "gold_cms_marketplace.sql").read_text(encoding="utf-8")
     joined = re.sub(r"'\s*\n\s*\|\| '", "", sql)
-    for measure in MEASURES:
+    for measure in ALL_MEASURES:
         label = measure.label.removesuffix(f", age {measure.age}")
         assert f"'{measure.measure_id}'" in joined
         assert f"'{label}'" in joined, label
         assert f"'{measure.unit}'" in joined
-    assert f"'{PARSER_CONTRACT_VERSION}'::TEXT AS schema_version" in sql
+    assert f"ELSE '{LANDSCAPE_CONTRACT_VERSION}'" in sql
+    assert f"THEN '{ENROLLMENT_CONTRACT_VERSION}'" in sql
 
 
 def test_the_client_names_itself_and_does_not_retry_a_refusal() -> None:

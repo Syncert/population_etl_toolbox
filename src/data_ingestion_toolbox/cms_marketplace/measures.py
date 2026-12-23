@@ -3,7 +3,8 @@
 A landscape file lists every plan sold in a county. The served figures are
 the premiums of a few of those plans, as CMS lists them, plus the two counts
 CMS itself publishes for selected counties (issuers) or that follow from the
-list (plans). Kept equal to ``gold_cms_marketplace.measure_definition`` by a
+list (plans). An open enrollment file states what the people who selected a
+plan paid, before and after the premium tax credit. Kept equal to ``gold_cms_marketplace.measure_definition`` by a
 unit test.
 """
 
@@ -116,3 +117,79 @@ MEASURES: tuple[Measure, ...] = (
 def measures_for_year(plan_year: int) -> tuple[Measure, ...]:
     """The measures a plan year's file can state."""
     return tuple(item for item in MEASURES if plan_year >= item.first_year)
+
+
+@dataclass(frozen=True)
+class EnrollmentMeasure:
+    """A figure CMS states for a place in an open enrollment file."""
+
+    metric_key: str
+    label: str
+    unit: str
+    first_county_year: int
+    first_state_year: int = 2017
+    age: None = None
+
+    @property
+    def measure_id(self) -> str:
+        return self.metric_key
+
+
+PLAN_SELECTIONS = "plan_selections"
+CONSUMERS_WITH_TAX_CREDIT = "consumers_with_tax_credit"
+
+ENROLLMENT_MEASURES: tuple[EnrollmentMeasure, ...] = (
+    EnrollmentMeasure(
+        PLAN_SELECTIONS,
+        "People who selected a Marketplace plan in open enrollment",
+        "people",
+        2015,
+    ),
+    EnrollmentMeasure(
+        CONSUMERS_WITH_TAX_CREDIT,
+        "People who selected a Marketplace plan with a premium tax credit",
+        "people",
+        2015,
+    ),
+    EnrollmentMeasure(
+        "average_premium",
+        "Average premium per person before tax credits",
+        DOLLARS_PER_MONTH,
+        2018,
+    ),
+    EnrollmentMeasure(
+        "average_premium_after_tax_credit",
+        "Average premium per person after tax credits",
+        DOLLARS_PER_MONTH,
+        2018,
+    ),
+    EnrollmentMeasure(
+        "average_tax_credit",
+        "Average premium tax credit of people receiving one",
+        DOLLARS_PER_MONTH,
+        2017,
+    ),
+    EnrollmentMeasure(
+        "average_premium_after_tax_credit_of_recipients",
+        "Average premium after tax credits of people receiving one",
+        DOLLARS_PER_MONTH,
+        2018,
+    ),
+)
+
+#: Every measure the source publishes.
+ALL_MEASURES: tuple[Measure | EnrollmentMeasure, ...] = (
+    *MEASURES,
+    *ENROLLMENT_MEASURES,
+)
+
+
+def enrollment_measures_for(
+    plan_year: int, *, by_county: bool
+) -> tuple[EnrollmentMeasure, ...]:
+    """The measures a year's county or state enrollment file states."""
+    return tuple(
+        item
+        for item in ENROLLMENT_MEASURES
+        if plan_year >= (item.first_county_year if by_county else item.first_state_year)
+    )

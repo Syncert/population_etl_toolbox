@@ -1,4 +1,4 @@
-"""Capture-first orchestration for HealthCare.gov plan landscape files.
+"""Capture-first orchestration for the registered Marketplace files.
 
 One ingestion run per registered file: one request
 and one committed capture. The bytes are committed before anything parses
@@ -25,9 +25,7 @@ from data_ingestion_toolbox.utility.unchanged import repeats_last_publication
 
 from .client import fetch_file
 from .config import SOURCE_CODE, CmsMarketplaceConfig
-from .registry import LandscapeFile
-
-PARSER_CONTRACT_VERSION = "cms_marketplace_landscape:v1"
+from .registry import EnrollmentFile, MarketplaceFile
 
 #: The file's newest published capture.
 LATEST_PUBLISHED_SQL = """
@@ -40,13 +38,14 @@ LATEST_PUBLISHED_SQL = """
     LIMIT 1
 """
 
-#: The listing rows name the geographies a replay would resolve (utility.unchanged).
-REVISION_TABLE = "silver_cms_marketplace.county_listing"
+#: The rows that name the geographies a replay would resolve (utility.unchanged).
+LANDSCAPE_REVISION_TABLE = "silver_cms_marketplace.county_listing"
+ENROLLMENT_REVISION_TABLE = "silver_cms_marketplace.enrollment_place"
 
 
 def capture_file(
     connection_factory: Callable[[], Any],
-    item: LandscapeFile,
+    item: MarketplaceFile,
     *,
     config: CmsMarketplaceConfig | None = None,
     client: Any | None = None,
@@ -92,7 +91,7 @@ def capture_file(
                 response_headers=dict(response.response_headers),
                 media_type="application/zip",
                 payload=response.raw_bytes,
-                payload_schema_version=PARSER_CONTRACT_VERSION,
+                payload_schema_version=item.parser_contract,
                 source_revision=item.key,
             ),
         )
@@ -104,8 +103,12 @@ def capture_file(
                 LATEST_PUBLISHED_SQL,
                 (item.scope, item.plan_year),
                 payload_checksum=receipt.payload_checksum,
-                parser_contract=PARSER_CONTRACT_VERSION,
-                revision_table=REVISION_TABLE,
+                parser_contract=item.parser_contract,
+                revision_table=(
+                    ENROLLMENT_REVISION_TABLE
+                    if isinstance(item, EnrollmentFile)
+                    else LANDSCAPE_REVISION_TABLE
+                ),
             )
             else "captured"
         )

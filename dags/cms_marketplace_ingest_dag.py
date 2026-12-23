@@ -1,4 +1,7 @@
-"""Capture-first HealthCare.gov plan premium pipeline (health-insurance-premiums).
+"""Capture-first Marketplace premium and enrollment pipeline (health-insurance-premiums).
+
+Two CMS products: the plans HealthCare.gov lists with their premiums, and what
+the people who selected a plan in open enrollment paid.
 
 Each run captures the files of the newest two registered plan years -- CMS
 replaces a year's file when an issuer leaves or a premium is corrected --
@@ -52,7 +55,7 @@ def _get_postgres_hook():  # noqa: ANN202
 
 @dag(
     dag_id="cms_marketplace_ingest",
-    description="Capture, replay, reconcile, and publish HealthCare.gov plan premiums by county",
+    description="Capture, replay, reconcile, and publish Marketplace plan premiums and enrollment",
     default_args=DEFAULT_ARGS,
     # Monthly: CMS posts a new plan year each autumn and corrects the
     # current one through the summer.

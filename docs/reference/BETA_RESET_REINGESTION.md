@@ -520,8 +520,8 @@ Unpause and trigger `religion_census_ingest` after the shared geography loads:
 it has no schedule, and one run reads all 26 study files
 ([operations](../user-guides/RELIGION_CENSUS_PIPELINE_OPERATIONS.md)).
 Unpause `cms_marketplace_ingest` after the shared geography loads: unpausing
-starts one run at once, which reads all 19 HealthCare.gov plan files, about
-1.0 GB, one at a time ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md)). Trigger
+starts one run at once, which reads all 19 HealthCare.gov plan files and 22
+open enrollment files, about 1.0 GB, one at a time ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md)). Trigger
 `census_govfin_ingest` once after BEA loads: a plain run captures every
 registered annual finance year, QTAX year and Census of Governments edition
 not yet answered, so there is no history run

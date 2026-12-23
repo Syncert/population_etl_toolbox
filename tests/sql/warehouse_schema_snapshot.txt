@@ -526,7 +526,7 @@ r control.cms_marketplace_file
     constraint cms_marketplace_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint cms_marketplace_file_captured_row_count_check CHECK ((captured_row_count >= 0))
     constraint cms_marketplace_file_county_count_check CHECK ((county_count >= 0))
-    constraint cms_marketplace_file_file_scope_check CHECK ((file_scope ~ '^(federal|[A-Z]{2})$'::text))
+    constraint cms_marketplace_file_file_scope_check CHECK ((file_scope ~ '^(federal|[A-Z]{2}|enrollment_county|enrollment_state)$'::text))
     constraint cms_marketplace_file_pkey PRIMARY KEY (run_id)
     constraint cms_marketplace_file_plan_year_check CHECK (((plan_year >= 2014) AND (plan_year <= 2100)))
     constraint cms_marketplace_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
@@ -6506,6 +6506,7 @@ v gold_cms_marketplace.measure_definition
     column age integer
     column measure_label text
     column unit text
+    column product text
     column observation_basis text
     body WITH premium(measure_id, label, basis) AS (
     body          VALUES ('lowest_bronze_premium'::text,'Lowest-cost bronze plan: listed monthly premium'::text,'The lowest premium of the bronze and expanded bronze plans listed in the county.'::text), ('lowest_silver_premium'::text,'Lowest-cost silver plan: listed monthly premium'::text,'The lowest premium of the silver plans listed in the county.'::text), ('second_lowest_silver_premium'::text,'Second-lowest-cost silver plan: listed monthly premium'::text,(('The listed premium of the silver plan ranked second-lowest. From plan year 2016 '::text || 'silver plans are ranked by the part of the premium that pays for essential health '::text) || 'benefits, as CMS ranks them; the 2014 and 2015 files do not state that part, so '::text) || 'those years are ranked by the listed premium.'::text), ('second_lowest_silver_ehb_premium'::text,'Second-lowest-cost silver plan: monthly premium for essential health benefits'::text,('The listed premium of the second-lowest-cost silver plan times the share of it the '::text || 'file says pays for essential health benefits. This is the amount federal premium '::text) || 'tax credits are figured from. Not in the files before plan year 2016.'::text), ('lowest_gold_premium'::text,'Lowest-cost gold plan: listed monthly premium'::text,'The lowest premium of the gold plans listed in the county.'::text)
@@ -6526,14 +6527,26 @@ v gold_cms_marketplace.measure_definition
     body             other.unit,
     body             other.basis
     body            FROM ( VALUES ('second_lowest_silver_medical_deductible'::text,'Second-lowest-cost silver plan: medical deductible, one person'::text,'dollars per year'::text,'The medical deductible of the silver plan ranked second-lowest at age 40, at '::text || 'standard cost sharing. A separate prescription deductible is noted beside it.'::text), ('second_lowest_silver_out_of_pocket_maximum'::text,'Second-lowest-cost silver plan: medical out-of-pocket maximum, one person'::text,'dollars per year'::text,'The medical out-of-pocket maximum of the silver plan ranked second-lowest at age 40, '::text || 'at standard cost sharing. A separate prescription maximum is noted beside it.'::text), ('issuers'::text,'Insurers selling individual medical plans on HealthCare.gov'::text,'insurers'::text,'The number of different issuer identifiers among the plans listed in the county.'::text), ('plans'::text,'Individual medical plans listed on HealthCare.gov'::text,'plans'::text,'The number of plans listed in the county, of every metal level and catastrophic.'::text)) other(measure_id, label, unit, basis)
+    body         ), enrollment(measure_id, label, unit, basis) AS (
+    body          VALUES ('plan_selections'::text,'People who selected a Marketplace plan in open enrollment'::text,'people'::text,'The number of people who selected a plan, or were re-enrolled in one, during the '::text || 'open enrollment period for the plan year.'::text), ('consumers_with_tax_credit'::text,'People who selected a Marketplace plan with a premium tax credit'::text,'people'::text,'The number of those people with an advance premium tax credit.'::text), ('average_premium'::text,'Average premium per person before tax credits'::text,'dollars per month'::text,'The average monthly premium per person of the plans people selected, before any '::text || 'premium tax credit.'::text), ('average_premium_after_tax_credit'::text,'Average premium per person after tax credits'::text,'dollars per month'::text,'The average monthly premium per person after the advance premium tax credit, over '::text || 'everyone who selected a plan, with or without a credit.'::text), ('average_tax_credit'::text,'Average premium tax credit of people receiving one'::text,'dollars per month'::text,'The average monthly advance premium tax credit, over the people who receive one.'::text), ('average_premium_after_tax_credit_of_recipients'::text,'Average premium after tax credits of people receiving one'::text,'dollars per month'::text,'The average monthly premium per person after the advance premium tax credit, over '::text || 'the people who receive one.'::text)
     body         )
-    body  SELECT metric_key,
-    body     measure_id,
-    body     age,
-    body     measure_label,
-    body     unit,
-    body     ((basis || ' A plan is listed in a county when it is sold in any part of it. '::text) || 'States that run their own exchange are not in these files. Source: Centers for '::text) || 'Medicare & Medicaid Services, HealthCare.gov plan landscape files.'::text AS observation_basis
-    body    FROM measure;
+    body  SELECT measure.metric_key,
+    body     measure.measure_id,
+    body     measure.age,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     'plan_landscape'::text AS product,
+    body     ((measure.basis || ' A plan is listed in a county when it is sold in any part of it. '::text) || 'States that run their own exchange are not in these files. Source: Centers for '::text) || 'Medicare & Medicaid Services, HealthCare.gov plan landscape files.'::text AS observation_basis
+    body    FROM measure
+    body UNION ALL
+    body  SELECT enrollment.measure_id AS metric_key,
+    body     enrollment.measure_id,
+    body     NULL::integer AS age,
+    body     enrollment.label AS measure_label,
+    body     enrollment.unit,
+    body     'open_enrollment'::text AS product,
+    body     (((((enrollment.basis || ' County figures cover states that use HealthCare.gov. State figures '::text) || 'start in 2017 and include states with their own exchange, which report their own '::text) || 'and may define them differently. CMS withholds a figure that would reveal ten '::text) || 'people or fewer, and rounds dollars to whole dollars from 2020. Source: Centers '::text) || 'for Medicare & Medicaid Services, Marketplace Open Enrollment Period Public Use '::text) || 'Files.'::text AS observation_basis
+    body    FROM enrollment;
 
 v gold_cms_marketplace.measure_export
     column source_object_key text
@@ -6543,6 +6556,7 @@ v gold_cms_marketplace.measure_export
     column measure_label text
     column unit text
     column observation_basis text
+    column product text
     column schema_version text
     body SELECT metric_key AS source_object_key,
     body     metric_key,
@@ -6551,7 +6565,11 @@ v gold_cms_marketplace.measure_export
     body     measure_label,
     body     unit,
     body     observation_basis,
-    body     'cms_marketplace_landscape:v1'::text AS schema_version
+    body     product,
+    body         CASE product
+    body             WHEN 'open_enrollment'::text THEN 'cms_marketplace_enrollment:v1'::text
+    body             ELSE 'cms_marketplace_landscape:v1'::text
+    body         END AS schema_version
     body    FROM gold_cms_marketplace.measure_definition;
 
 v gold_cms_marketplace.metric_publisher
@@ -6576,7 +6594,11 @@ v gold_cms_marketplace.metric_publisher
     body     '1.0'::text AS publisher_contract_version,
     body     served.metric_key AS source_object_key,
     body     'measure'::text AS source_object_type,
-    body     export.measure_label || ' (HealthCare.gov)'::text AS metric_display_name,
+    body     export.measure_label ||
+    body         CASE export.product
+    body             WHEN 'open_enrollment'::text THEN ' (Marketplace)'::text
+    body             ELSE ' (HealthCare.gov)'::text
+    body         END AS metric_display_name,
     body     export.unit AS units,
     body     'source_fact'::text AS measure_kind,
     body     served.valid_geo_grains,
@@ -6586,9 +6608,15 @@ v gold_cms_marketplace.metric_publisher
     body     served.source_watermark,
     body     served.source_run_id,
     body     served.publication_time,
-    body     'Centers for Medicare & Medicaid Services HealthCare.gov plan landscape files'::text AS source_name,
+    body         CASE export.product
+    body             WHEN 'open_enrollment'::text THEN 'Centers for Medicare & Medicaid Services Marketplace Open Enrollment Period Public Use Files'::text
+    body             ELSE 'Centers for Medicare & Medicaid Services HealthCare.gov plan landscape files'::text
+    body         END AS source_name,
     body     'government-administrative-records'::text AS source_type,
-    body     'https://www.healthcare.gov/health-plan-information/'::text AS reference_url
+    body         CASE export.product
+    body             WHEN 'open_enrollment'::text THEN 'https://www.cms.gov/data-research/statistics-trends-reports/marketplace-products/2026-marketplace-open-enrollment-period-public-use-files'::text
+    body             ELSE 'https://www.healthcare.gov/health-plan-information/'::text
+    body         END AS reference_url
     body    FROM ( SELECT grouped.metric_key,
     body             max(grouped.max_year)::text AS source_watermark,
     body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
@@ -6745,6 +6773,7 @@ v gold_cms_marketplace.state_coverage
     body WITH years AS (
     body          SELECT DISTINCT file_latest.plan_year
     body            FROM gold_cms_marketplace.file_latest
+    body           WHERE file_latest.file_scope <> ALL (ARRAY['enrollment_county'::text, 'enrollment_state'::text])
     body         ), states AS (
     body          SELECT entity.geo_id,
     body             entity.state_fips
@@ -17987,6 +18016,29 @@ r silver_cms_marketplace.county_listing
     index cms_marketplace_listing_run_idx CREATE INDEX cms_marketplace_listing_run_idx ON silver_cms_marketplace.county_listing USING btree (run_id)
     index county_listing_pkey CREATE UNIQUE INDEX county_listing_pkey ON silver_cms_marketplace.county_listing USING btree (capture_id, state_code, source_county)
 
+r silver_cms_marketplace.enrollment_place
+    column capture_id uuid NOT NULL
+    column source_code text NOT NULL
+    column run_id uuid NOT NULL
+    column plan_year integer NOT NULL
+    column place_name text
+    column platform text
+    column geo_type text NOT NULL
+    column geo_id text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cms_marketplace_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    constraint enrollment_place_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint enrollment_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint enrollment_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint enrollment_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint enrollment_place_pkey PRIMARY KEY (capture_id, source_code)
+    constraint enrollment_place_platform_check CHECK ((platform = ANY (ARRAY['HC.gov'::text, 'SBM'::text, 'SBE'::text])))
+    constraint enrollment_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index cms_marketplace_place_run_idx CREATE INDEX cms_marketplace_place_run_idx ON silver_cms_marketplace.enrollment_place USING btree (run_id)
+    index enrollment_place_pkey CREATE UNIQUE INDEX enrollment_place_pkey ON silver_cms_marketplace.enrollment_place USING btree (capture_id, source_code)
+
 r silver_cms_marketplace.fact_figure
     column metric_key text NOT NULL
     column geo_id text NOT NULL
@@ -18011,9 +18063,9 @@ r silver_cms_marketplace.fact_figure
     constraint cms_marketplace_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
     constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
-    constraint fact_figure_geo_type_check CHECK ((geo_type = 'county'::text))
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
     constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
-    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['no_plan_listed'::text, 'one_silver_plan_listed'::text, 'not_a_dollar_amount'::text])))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['no_plan_listed'::text, 'one_silver_plan_listed'::text, 'not_a_dollar_amount'::text, 'suppressed'::text, 'not_reported'::text])))
     constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, plan_year, capture_id)
     constraint fact_figure_plan_id_check CHECK ((plan_id ~ '^[0-9]{5}[A-Z]{2}[0-9]{7}$'::text))
     constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
