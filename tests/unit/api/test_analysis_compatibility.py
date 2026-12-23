@@ -219,6 +219,7 @@ def test_registry_declares_readiness_and_restrictions_coherently() -> None:
         "CDC_COVID_CASES",
         "CDC_ILINET",
         "RELIGION_CENSUS",
+        "CMS_MARKETPLACE",
         "VEHICLE_REGISTRATIONS",
         "IRS_MIGRATION",
         "IRS_SOI",

@@ -510,6 +510,35 @@ r control.cms_ltc_file
     index cms_ltc_file_pkey CREATE UNIQUE INDEX cms_ltc_file_pkey ON control.cms_ltc_file USING btree (run_id)
     index cms_ltc_file_release_idx CREATE INDEX cms_ltc_file_release_idx ON control.cms_ltc_file USING btree (series_id, period_start, status)
 
+r control.cms_marketplace_file
+    column run_id uuid NOT NULL
+    column file_scope text NOT NULL
+    column plan_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column captured_row_count integer NOT NULL DEFAULT 0
+    column stated_row_count integer
+    column county_count integer NOT NULL DEFAULT 0
+    column unplaced_county_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cms_marketplace_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint cms_marketplace_file_captured_row_count_check CHECK ((captured_row_count >= 0))
+    constraint cms_marketplace_file_county_count_check CHECK ((county_count >= 0))
+    constraint cms_marketplace_file_file_scope_check CHECK ((file_scope ~ '^(federal|[A-Z]{2})$'::text))
+    constraint cms_marketplace_file_pkey PRIMARY KEY (run_id)
+    constraint cms_marketplace_file_plan_year_check CHECK (((plan_year >= 2014) AND (plan_year <= 2100)))
+    constraint cms_marketplace_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint cms_marketplace_file_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint cms_marketplace_file_stated_row_count_check CHECK ((stated_row_count >= 0))
+    constraint cms_marketplace_file_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint cms_marketplace_file_unplaced_county_count_check CHECK ((unplaced_county_count >= 0))
+    constraint cms_marketplace_file_unplaced_within_counties CHECK ((unplaced_county_count <= county_count))
+    index cms_marketplace_file_capture_idx CREATE INDEX cms_marketplace_file_capture_idx ON control.cms_marketplace_file USING btree (capture_id)
+    index cms_marketplace_file_period_idx CREATE INDEX cms_marketplace_file_period_idx ON control.cms_marketplace_file USING btree (file_scope, plan_year, status)
+    index cms_marketplace_file_pkey CREATE UNIQUE INDEX cms_marketplace_file_pkey ON control.cms_marketplace_file USING btree (run_id)
+
 v control.data_quality_latest_result
     column rule_id text
     column severity text
@@ -6427,6 +6456,320 @@ v gold_cms_ltc.metric_publisher
     body            FROM gold_cms_ltc.area_latest latest
     body              JOIN control.cms_ltc_file file ON file.run_id = latest.run_id
     body           WHERE latest.series_id = measure.series_id AND latest.measure_id = measure.measure_id) served ON served.publication_time IS NOT NULL;
+
+v gold_cms_marketplace.county_rating_area
+    column plan_year integer
+    column geo_id text
+    column state_code text
+    column county_name text
+    column rating_area integer
+    column rating_area_label text
+    column rating_areas_in_county integer
+    column capture_id uuid
+    body SELECT listing.plan_year,
+    body     listing.geo_id,
+    body     listing.state_code,
+    body     listing.county_name,
+    body     area.rating_area,
+    body     (listing.state_code || ' Rating Area '::text) || area.rating_area AS rating_area_label,
+    body     cardinality(listing.rating_areas) AS rating_areas_in_county,
+    body     listing.capture_id
+    body    FROM silver_cms_marketplace.county_listing listing
+    body      JOIN gold_cms_marketplace.file_latest file ON file.run_id = listing.run_id
+    body      CROSS JOIN LATERAL unnest(listing.rating_areas) area(rating_area)
+    body   WHERE listing.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]);
+
+v gold_cms_marketplace.file_latest
+    column plan_year integer
+    column file_scope text
+    column capture_id uuid
+    column run_id uuid
+    column captured_row_count integer
+    column county_count integer
+    column unplaced_county_count integer
+    column published_at timestamp with time zone
+    body SELECT DISTINCT ON (plan_year, file_scope) plan_year,
+    body     file_scope,
+    body     capture_id,
+    body     run_id,
+    body     captured_row_count,
+    body     county_count,
+    body     unplaced_county_count,
+    body     published_at
+    body    FROM control.cms_marketplace_file file
+    body   WHERE status = 'published'::text
+    body   ORDER BY plan_year, file_scope, published_at DESC, run_id DESC;
+
+v gold_cms_marketplace.measure_definition
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    body WITH premium(measure_id, label, basis) AS (
+    body          VALUES ('lowest_bronze_premium'::text,'Lowest-cost bronze plan: listed monthly premium'::text,'The lowest premium of the bronze and expanded bronze plans listed in the county.'::text), ('lowest_silver_premium'::text,'Lowest-cost silver plan: listed monthly premium'::text,'The lowest premium of the silver plans listed in the county.'::text), ('second_lowest_silver_premium'::text,'Second-lowest-cost silver plan: listed monthly premium'::text,(('The listed premium of the silver plan ranked second-lowest. From plan year 2016 '::text || 'silver plans are ranked by the part of the premium that pays for essential health '::text) || 'benefits, as CMS ranks them; the 2014 and 2015 files do not state that part, so '::text) || 'those years are ranked by the listed premium.'::text), ('second_lowest_silver_ehb_premium'::text,'Second-lowest-cost silver plan: monthly premium for essential health benefits'::text,('The listed premium of the second-lowest-cost silver plan times the share of it the '::text || 'file says pays for essential health benefits. This is the amount federal premium '::text) || 'tax credits are figured from. Not in the files before plan year 2016.'::text), ('lowest_gold_premium'::text,'Lowest-cost gold plan: listed monthly premium'::text,'The lowest premium of the gold plans listed in the county.'::text)
+    body         ), measure AS (
+    body          SELECT (premium.measure_id || ':age_'::text) || age.age AS metric_key,
+    body             premium.measure_id,
+    body             age.age,
+    body             (premium.label || ', age '::text) || age.age AS measure_label,
+    body             'dollars per month'::text AS unit,
+    body             (premium.basis || ' For one adult of that age who does not use tobacco, before '::text) || 'any tax credit.'::text AS basis
+    body            FROM premium
+    body              CROSS JOIN ( VALUES (21), (27), (30), (40), (50), (60)) age(age)
+    body         UNION ALL
+    body          SELECT other.measure_id,
+    body             other.measure_id,
+    body             NULL::integer,
+    body             other.label,
+    body             other.unit,
+    body             other.basis
+    body            FROM ( VALUES ('second_lowest_silver_medical_deductible'::text,'Second-lowest-cost silver plan: medical deductible, one person'::text,'dollars per year'::text,'The medical deductible of the silver plan ranked second-lowest at age 40, at '::text || 'standard cost sharing. A separate prescription deductible is noted beside it.'::text), ('second_lowest_silver_out_of_pocket_maximum'::text,'Second-lowest-cost silver plan: medical out-of-pocket maximum, one person'::text,'dollars per year'::text,'The medical out-of-pocket maximum of the silver plan ranked second-lowest at age 40, '::text || 'at standard cost sharing. A separate prescription maximum is noted beside it.'::text), ('issuers'::text,'Insurers selling individual medical plans on HealthCare.gov'::text,'insurers'::text,'The number of different issuer identifiers among the plans listed in the county.'::text), ('plans'::text,'Individual medical plans listed on HealthCare.gov'::text,'plans'::text,'The number of plans listed in the county, of every metal level and catastrophic.'::text)) other(measure_id, label, unit, basis)
+    body         )
+    body  SELECT metric_key,
+    body     measure_id,
+    body     age,
+    body     measure_label,
+    body     unit,
+    body     ((basis || ' A plan is listed in a county when it is sold in any part of it. '::text) || 'States that run their own exchange are not in these files. Source: Centers for '::text) || 'Medicare & Medicaid Services, HealthCare.gov plan landscape files.'::text AS observation_basis
+    body    FROM measure;
+
+v gold_cms_marketplace.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     age,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     'cms_marketplace_landscape:v1'::text AS schema_version
+    body    FROM gold_cms_marketplace.measure_definition;
+
+v gold_cms_marketplace.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'CMS_MARKETPLACE'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label || ' (HealthCare.gov)'::text AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_cms_marketplace', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Centers for Medicare & Medicaid Services HealthCare.gov plan landscape files'::text AS source_name,
+    body     'government-administrative-records'::text AS source_type,
+    body     'https://www.healthcare.gov/health-plan-information/'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_cms_marketplace.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_cms_marketplace.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_cms_marketplace.observation_latest
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column plan_year integer
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column plan_id text
+    column plan_name text
+    column issuer_name text
+    column metal_level text
+    column source_row_index integer
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, year) metric_key,
+    body     measure_id,
+    body     age,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     plan_year,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     plan_id,
+    body     plan_name,
+    body     issuer_name,
+    body     metal_level,
+    body     source_row_index,
+    body     footnote,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_cms_marketplace.observation_revision revision
+    body   ORDER BY metric_key, geo_id, year, retrieved_at DESC, capture_id DESC;
+
+v gold_cms_marketplace.observation_revision
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column plan_year integer
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column plan_id text
+    column plan_name text
+    column issuer_name text
+    column metal_level text
+    column source_row_index integer
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.age,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.observation_basis,
+    body     fact.plan_year,
+    body     fact.plan_year AS year,
+    body     make_date(fact.plan_year, 1, 1) AS period_start,
+    body     make_date(fact.plan_year, 12, 31) AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.plan_id,
+    body     fact.plan_name,
+    body     fact.issuer_name,
+    body     fact.metal_level,
+    body     fact.source_row_index,
+    body     fact.footnote,
+    body     file.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((fact.plan_year || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_cms_marketplace.fact_figure fact
+    body      JOIN control.cms_marketplace_file file ON file.run_id = fact.run_id
+    body      JOIN gold_cms_marketplace.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE file.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
+v gold_cms_marketplace.state_coverage
+    column plan_year integer
+    column geo_id text
+    column state_fips text
+    column coverage_status text
+    column counties_listed integer
+    body WITH years AS (
+    body          SELECT DISTINCT file_latest.plan_year
+    body            FROM gold_cms_marketplace.file_latest
+    body         ), states AS (
+    body          SELECT entity.geo_id,
+    body             entity.state_fips
+    body            FROM silver_ref.dim_geo_entity entity
+    body           WHERE entity.geo_type = 'state'::text AND entity.state_fips <= '56'::text
+    body         ), listed AS (
+    body          SELECT listing.plan_year,
+    body             'state:'::text || split_part(split_part(listing.geo_id, '|'::text, 1), ':'::text, 2) AS geo_id,
+    body             count(*)::integer AS counties_listed
+    body            FROM silver_cms_marketplace.county_listing listing
+    body              JOIN gold_cms_marketplace.file_latest file ON file.run_id = listing.run_id
+    body           WHERE listing.geo_id IS NOT NULL
+    body           GROUP BY listing.plan_year, ('state:'::text || split_part(split_part(listing.geo_id, '|'::text, 1), ':'::text, 2))
+    body         )
+    body  SELECT years.plan_year,
+    body     states.geo_id,
+    body     states.state_fips,
+    body         CASE
+    body             WHEN listed.geo_id IS NULL THEN 'not_in_files'::text
+    body             ELSE 'listed'::text
+    body         END AS coverage_status,
+    body     COALESCE(listed.counties_listed, 0) AS counties_listed
+    body    FROM years
+    body      CROSS JOIN states
+    body      LEFT JOIN listed ON listed.plan_year = years.plan_year AND listed.geo_id = states.geo_id;
 
 v gold_dol_childcare.measure_definition
     column metric_key text
@@ -17617,6 +17960,81 @@ r silver_cms_ltc.quarantine
     constraint quarantine_source_row_index_check CHECK ((source_row_index >= 0))
     index quarantine_capture_id_source_row_index_error_code_key CREATE UNIQUE INDEX quarantine_capture_id_source_row_index_error_code_key ON silver_cms_ltc.quarantine USING btree (capture_id, source_row_index, error_code)
     index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_cms_ltc.quarantine USING btree (quarantine_sk)
+
+r silver_cms_marketplace.county_listing
+    column capture_id uuid NOT NULL
+    column state_code text NOT NULL
+    column source_county text NOT NULL
+    column run_id uuid NOT NULL
+    column plan_year integer NOT NULL
+    column county_name text NOT NULL
+    column geo_id text
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column county_match text
+    column rating_areas integer[] NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cms_marketplace_listing_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR ((geo_id IS NOT NULL) AND (geo_sk IS NOT NULL) AND (county_match IS NOT NULL))))
+    constraint county_listing_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint county_listing_county_match_check CHECK ((county_match = ANY (ARRAY['code'::text, 'name'::text, 'independent_city'::text, 'source_spelling'::text])))
+    constraint county_listing_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint county_listing_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'ambiguous'::text, 'unmapped'::text])))
+    constraint county_listing_pkey PRIMARY KEY (capture_id, state_code, source_county)
+    constraint county_listing_rating_areas_check CHECK ((cardinality(rating_areas) > 0))
+    constraint county_listing_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint county_listing_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    index cms_marketplace_listing_geo_idx CREATE INDEX cms_marketplace_listing_geo_idx ON silver_cms_marketplace.county_listing USING btree (geo_id, plan_year)
+    index cms_marketplace_listing_run_idx CREATE INDEX cms_marketplace_listing_run_idx ON silver_cms_marketplace.county_listing USING btree (run_id)
+    index county_listing_pkey CREATE UNIQUE INDEX county_listing_pkey ON silver_cms_marketplace.county_listing USING btree (capture_id, state_code, source_county)
+
+r silver_cms_marketplace.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column plan_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column plan_id text
+    column plan_name text
+    column issuer_name text
+    column metal_level text
+    column source_row_index integer
+    column footnote text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint cms_marketplace_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint cms_marketplace_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = 'county'::text))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['no_plan_listed'::text, 'one_silver_plan_listed'::text, 'not_a_dollar_amount'::text])))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, plan_year, capture_id)
+    constraint fact_figure_plan_id_check CHECK ((plan_id ~ '^[0-9]{5}[A-Z]{2}[0-9]{7}$'::text))
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_source_row_index_check CHECK ((source_row_index >= 1))
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    index cms_marketplace_fact_capture_idx CREATE INDEX cms_marketplace_fact_capture_idx ON silver_cms_marketplace.fact_figure USING btree (capture_id)
+    index cms_marketplace_fact_run_idx CREATE INDEX cms_marketplace_fact_run_idx ON silver_cms_marketplace.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_cms_marketplace.fact_figure USING btree (metric_key, geo_id, plan_year, capture_id)
+
+r silver_cms_marketplace.quarantine
+    column run_id uuid NOT NULL
+    column capture_id uuid NOT NULL
+    column source_row_index integer NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, source_row_index, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint quarantine_source_row_index_check CHECK ((source_row_index >= 0))
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_cms_marketplace.quarantine USING btree (capture_id, source_row_index, error_code)
 
 r silver_dol_childcare.fact_price
     column metric_key text NOT NULL

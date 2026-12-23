@@ -43,6 +43,7 @@ from data_ingestion_toolbox.cdc_covid_cases import schema as covid_schema
 from data_ingestion_toolbox.cdc_ilinet import schema as ilinet_schema
 from data_ingestion_toolbox.vehicle_registrations import schema as vehicle_schema
 from data_ingestion_toolbox.religion_census import schema as religion_schema
+from data_ingestion_toolbox.cms_marketplace import schema as marketplace_schema
 from data_ingestion_toolbox.census_saipe_sahie import schema as sae_schema
 from data_ingestion_toolbox.census_govfin import schema as govfin_schema
 from data_ingestion_toolbox.bea import schema as bea_schema
@@ -166,6 +167,13 @@ SOURCES = [
         "ingest_batch_",
         irs_soi_schema,
         "IRS_SOI",
+    ),
+    (
+        "cms_marketplace_ingest",
+        "ensure_cms_marketplace_schema",
+        "ingest_batch_",
+        marketplace_schema,
+        "CMS_MARKETPLACE",
     ),
     (
         "dol_childcare_ingest",

@@ -59,6 +59,7 @@ PROVIDER_POOLS: tuple[str, ...] = (
     "census_cbp_files",
     "irs_soi_files",
     "dol_childcare_files",
+    "cms_marketplace_files",
     "census_bps_files",
     "bls_qcew_api",
     "bea_files",
@@ -1349,6 +1350,24 @@ def stub_irs_soi(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(soi_capture, "fetch_file", fetch)
 
 
+def stub_cms_marketplace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the cut landscape files; a year without one answers with its
+    layout's nearest fixture, so every registered file captures and publishes."""
+    from data_ingestion_toolbox.cms_marketplace import capture as marketplace_capture
+    from data_ingestion_toolbox.cms_marketplace.client import fetch_file
+    from data_ingestion_toolbox.cms_marketplace.config import CmsMarketplaceConfig
+    from tests.support.cms_marketplace import FixtureClient
+
+    def one_file(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_file(
+            item,
+            config=CmsMarketplaceConfig(min_spacing_seconds=0, max_attempts=1),
+            client=FixtureClient(fill=True),
+        )
+
+    monkeypatch.setattr(marketplace_capture, "fetch_file", one_file)
+
+
 def stub_dol_childcare(monkeypatch: pytest.MonkeyPatch) -> None:
     """Answer DOL's API from the reviewed NDCP fixture records, as the API pages them."""
     from data_ingestion_toolbox.dol_childcare import capture as ndcp_capture
@@ -2192,6 +2211,7 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("irs_migration", stub_irs_migration),
         ("irs_soi", stub_irs_soi),
         ("dol_childcare", stub_dol_childcare),
+        ("cms_marketplace", stub_cms_marketplace),
         ("census_saipe_sahie", stub_census_saipe_sahie),
         ("census_decennial", stub_census_decennial),
         ("cms_ltc", stub_cms_ltc),

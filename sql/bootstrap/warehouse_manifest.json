@@ -207,6 +207,11 @@
       "path": "src/data_ingestion_toolbox/eia/DDL/silver_eia.sql"
     },
     {
+      "id": "silver-cms-marketplace",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql"
+    },
+    {
       "id": "silver-dol-childcare",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/dol_childcare/DDL/silver_dol_childcare.sql"
@@ -447,6 +452,11 @@
       "path": "src/data_ingestion_toolbox/eia/gold_eia/DDL/gold_eia.sql"
     },
     {
+      "id": "gold-cms-marketplace",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql"
+    },
+    {
       "id": "gold-dol-childcare",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/dol_childcare/gold_dol_childcare/DDL/gold_dol_childcare.sql"
@@ -655,6 +665,11 @@
       "id": "publisher-eia",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/eia/gold_eia/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-cms-marketplace",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/publisher.sql"
     },
     {
       "id": "publisher-dol-childcare",
