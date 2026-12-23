@@ -59,6 +59,7 @@ PROVIDER_POOLS: tuple[str, ...] = (
     "census_cbp_files",
     "irs_soi_files",
     "dol_childcare_files",
+    "ahrq_meps_ic_files",
     "cms_marketplace_files",
     "census_bps_files",
     "bls_qcew_api",
@@ -1350,6 +1351,26 @@ def stub_irs_soi(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(soi_capture, "fetch_file", fetch)
 
 
+def stub_ahrq_meps_ic(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the kept MEPS tables; any other registered file answers with its
+    layout's fixture under its own year and place, so every file publishes."""
+    from data_ingestion_toolbox.ahrq_meps_ic import capture as meps_capture
+    from data_ingestion_toolbox.ahrq_meps_ic.client import fetch_file
+    from data_ingestion_toolbox.ahrq_meps_ic.config import AhrqMepsIcConfig
+    from data_ingestion_toolbox.ahrq_meps_ic.silver_ahrq_meps_ic import load
+    from tests.support.ahrq_meps_ic import FixtureClient
+
+    def one_file(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_file(
+            item,
+            config=AhrqMepsIcConfig(min_spacing_seconds=0, max_attempts=1),
+            client=FixtureClient(fill=True),
+        )
+
+    monkeypatch.setattr(meps_capture, "fetch_file", one_file)
+    monkeypatch.setattr(load, "_pause", lambda _seconds: None)
+
+
 def stub_cms_marketplace(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve the cut landscape files; a year without one answers with its
     layout's nearest fixture, so every registered file captures and publishes."""
@@ -2211,6 +2232,7 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("irs_migration", stub_irs_migration),
         ("irs_soi", stub_irs_soi),
         ("dol_childcare", stub_dol_childcare),
+        ("ahrq_meps_ic", stub_ahrq_meps_ic),
         ("cms_marketplace", stub_cms_marketplace),
         ("census_saipe_sahie", stub_census_saipe_sahie),
         ("census_decennial", stub_census_decennial),

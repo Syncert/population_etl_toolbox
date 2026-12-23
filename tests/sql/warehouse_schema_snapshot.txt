@@ -35,6 +35,30 @@ r control.acs_ingestion_slices
     index acs_ingestion_slices_uniq_nostate CREATE UNIQUE INDEX acs_ingestion_slices_uniq_nostate ON control.acs_ingestion_slices USING btree (dataset, year, geo_level) WHERE (state_fips IS NULL)
     index acs_ingestion_slices_uniq_state_county CREATE UNIQUE INDEX acs_ingestion_slices_uniq_state_county ON control.acs_ingestion_slices USING btree (dataset, year, geo_level, state_fips, COALESCE(county_fips, ''::text)) WHERE (state_fips IS NOT NULL)
 
+r control.ahrq_meps_ic_file
+    column run_id uuid NOT NULL
+    column file_scope text NOT NULL
+    column survey_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column place_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint ahrq_meps_ic_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint ahrq_meps_ic_file_figure_count_check CHECK ((figure_count >= 0))
+    constraint ahrq_meps_ic_file_file_scope_check CHECK ((file_scope ~ '^(tii[a-z][0-9]+|[A-Z]{2})$'::text))
+    constraint ahrq_meps_ic_file_pkey PRIMARY KEY (run_id)
+    constraint ahrq_meps_ic_file_place_count_check CHECK ((place_count >= 0))
+    constraint ahrq_meps_ic_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint ahrq_meps_ic_file_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint ahrq_meps_ic_file_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint ahrq_meps_ic_file_survey_year_check CHECK ((((survey_year >= 1996) AND (survey_year <= 2100)) AND (survey_year <> 2007)))
+    index ahrq_meps_ic_file_capture_idx CREATE INDEX ahrq_meps_ic_file_capture_idx ON control.ahrq_meps_ic_file USING btree (capture_id)
+    index ahrq_meps_ic_file_period_idx CREATE INDEX ahrq_meps_ic_file_period_idx ON control.ahrq_meps_ic_file USING btree (file_scope, survey_year, status)
+    index ahrq_meps_ic_file_pkey CREATE UNIQUE INDEX ahrq_meps_ic_file_pkey ON control.ahrq_meps_ic_file USING btree (run_id)
+
 r control.bea_table_capture
     column run_id uuid NOT NULL
     column table_code text NOT NULL
@@ -2353,6 +2377,202 @@ v gold.v_metric_timeseries_by_geo
     body     v_metric_timeseries_by_geo.margin_of_error,
     body     v_metric_timeseries_by_geo.margin_of_error_pct
     body    FROM gold_fred.v_metric_timeseries_by_geo;
+
+v gold_ahrq_meps_ic.measure_definition
+    column metric_key text
+    column measure_id text
+    column table_number text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    body SELECT metric_key,
+    body     metric_key AS measure_id,
+    body     table_number,
+    body     label AS measure_label,
+    body     unit,
+    body     ((((((basis || ' Private-sector employers of every size; government employers are '::text) || 'not in this table. An estimate from a yearly survey of employers, with the '::text) || 'standard error the agency states. Nothing was surveyed for 2007, and before 2003 '::text) || 'some states are not shown separately. Source: Agency for Healthcare Research and '::text) || 'Quality, Medical Expenditure Panel Survey, Insurance Component, table '::text) || table_number) || '.'::text AS observation_basis
+    body    FROM ( VALUES ('single_premium'::text,'II.C.1'::text,'Average total premium for single coverage'::text,'dollars per year'::text,'The average yearly premium for a plan covering one employee: the employer''s part and the '::text || 'employee''s part together, per enrolled employee.'::text), ('single_employee_contribution'::text,'II.C.2'::text,'Average employee contribution for single coverage'::text,'dollars per year'::text,'The part of the yearly premium the employee pays for a plan covering one employee, '::text || 'averaged over enrolled employees.'::text), ('single_employee_share'::text,'II.C.3'::text,'Share of premiums paid by employees with single coverage'::text,'percent'::text,'The part of all single-coverage premiums that employees pay, as the agency states it.'::text), ('family_premium'::text,'II.D.1'::text,'Average total premium for family coverage'::text,'dollars per year'::text,'The average yearly premium for a family plan: the employer''s part and the employee''s part '::text || 'together, per enrolled employee.'::text), ('family_employee_contribution'::text,'II.D.2'::text,'Average employee contribution for family coverage'::text,'dollars per year'::text,'The part of the yearly premium the employee pays for a family plan, averaged over enrolled '::text || 'employees.'::text), ('family_employee_share'::text,'II.D.3'::text,'Share of premiums paid by employees with family coverage'::text,'percent'::text,'The part of all family-coverage premiums that employees pay, as the agency states it.'::text), ('individual_deductible'::text,'II.F.2'::text,'Average individual deductible for single coverage'::text,'dollars per year'::text,'The average yearly deductible of employees with single coverage in a plan that has a '::text || 'deductible. Employees in plans without one are left out. Published from 2002.'::text), ('family_deductible'::text,'II.F.3'::text,'Average family deductible for family coverage'::text,'dollars per year'::text,'The average yearly family deductible of employees with family coverage in a plan that has a '::text || 'deductible. Employees in plans without one are left out. Published from 2002.'::text)) measure(metric_key, table_number, label, unit, basis);
+
+v gold_ahrq_meps_ic.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column table_number text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     table_number,
+    body     'ahrq_meps_ic:v1'::text AS schema_version
+    body    FROM gold_ahrq_meps_ic.measure_definition;
+
+v gold_ahrq_meps_ic.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'AHRQ_MEPS_IC'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label || ' (private-sector employers)'::text AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_ahrq_meps_ic', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey, Insurance Component'::text AS source_name,
+    body     'government-survey'::text AS source_type,
+    body     'https://meps.ahrq.gov/data_stats/quick_tables_search.jsp?component=2&subcomponent=2'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_ahrq_meps_ic.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_ahrq_meps_ic.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_ahrq_meps_ic.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column standard_error numeric
+    column standard_error_source text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, year) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     standard_error,
+    body     standard_error_source,
+    body     footnote,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_ahrq_meps_ic.observation_revision revision
+    body   ORDER BY metric_key, geo_id, year, retrieved_at DESC, capture_id DESC;
+
+v gold_ahrq_meps_ic.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column standard_error numeric
+    column standard_error_source text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.observation_basis,
+    body     fact.survey_year AS year,
+    body     make_date(fact.survey_year, 1, 1) AS period_start,
+    body     make_date(fact.survey_year, 12, 31) AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.standard_error,
+    body     fact.standard_error_source,
+    body     fact.footnote,
+    body     file.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((fact.survey_year || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_ahrq_meps_ic.fact_figure fact
+    body      JOIN control.ahrq_meps_ic_file file ON file.run_id = fact.run_id
+    body      JOIN gold_ahrq_meps_ic.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE file.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
 
 v gold_bea.disposable_income_real
     column geo_id text
@@ -16521,6 +16741,69 @@ r raw_fred.fred_series
     column last_checked_at timestamp with time zone NOT NULL DEFAULT now()
     constraint fred_series_pkey PRIMARY KEY (series_id)
     index fred_series_pkey CREATE UNIQUE INDEX fred_series_pkey ON raw_fred.fred_series USING btree (series_id)
+
+r silver_ahrq_meps_ic.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column survey_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column standard_error numeric
+    column standard_error_source text
+    column footnote text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint ahrq_meps_ic_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint ahrq_meps_ic_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['suppressed'::text, 'not_shown_separately'::text])))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, survey_year, capture_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_standard_error_check CHECK ((standard_error >= (0)::numeric))
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    index ahrq_meps_ic_fact_capture_idx CREATE INDEX ahrq_meps_ic_fact_capture_idx ON silver_ahrq_meps_ic.fact_figure USING btree (capture_id)
+    index ahrq_meps_ic_fact_run_idx CREATE INDEX ahrq_meps_ic_fact_run_idx ON silver_ahrq_meps_ic.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_ahrq_meps_ic.fact_figure USING btree (metric_key, geo_id, survey_year, capture_id)
+
+r silver_ahrq_meps_ic.figure_place
+    column capture_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column run_id uuid NOT NULL
+    column survey_year integer NOT NULL
+    column place_name text NOT NULL
+    column geo_type text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint ahrq_meps_ic_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    constraint figure_place_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint figure_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint figure_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint figure_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint figure_place_pkey PRIMARY KEY (capture_id, geo_id)
+    constraint figure_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index ahrq_meps_ic_place_run_idx CREATE INDEX ahrq_meps_ic_place_run_idx ON silver_ahrq_meps_ic.figure_place USING btree (run_id)
+    index figure_place_pkey CREATE UNIQUE INDEX figure_place_pkey ON silver_ahrq_meps_ic.figure_place USING btree (capture_id, geo_id)
+
+r silver_ahrq_meps_ic.quarantine
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_ahrq_meps_ic.quarantine USING btree (capture_id, error_code)
 
 r silver_bea.dim_line
     column table_code text NOT NULL

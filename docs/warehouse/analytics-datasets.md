@@ -4,7 +4,7 @@
 
 Every dataset the Parquet export writes, for querying with DuckDB or any Parquet reader. How to open them, and the rules the figures follow: [ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md](../user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md).
 
-**201 datasets from 41 sources:** 188 published, 13 derived; 44 of them `_history` datasets that keep every release.
+**205 datasets from 42 sources:** 192 published, 13 derived; 45 of them `_history` datasets that keep every release.
 
 - **In DuckDB** a dataset is the view `<source>.<dataset>` in `catalog/warehouse.duckdb`. **In other readers** its files are under `data/<source>/<dataset>/`.
 - **Files cut by** names the partition columns: folders are named after them, and they are in the files too. A filter on them reads only the matching files.
@@ -32,6 +32,7 @@ Every dataset the Parquet export writes, for querying with DuckDB or any Parquet
 | [`census_lodes`](#census_lodes) | `observations`, `coverage_gaps`, `measures`, `measure_definitions`, `observations_history` |
 | [`census_sae`](#census_sae) | `estimates`, `measures`, `estimates_history` |
 | [`cms_ltc`](#cms_ltc) | `observations`, `facilities`, `measures`, `observations_history`, `facilities_history` |
+| [`ahrq_meps_ic`](#ahrq_meps_ic) | `observations`, `measures`, `measure_definitions`, `observations_history` |
 | [`cms_marketplace`](#cms_marketplace) | `observations`, `county_rating_areas`, `state_coverage`, `measures`, `measure_definitions`, `observations_history` |
 | [`dol_childcare`](#dol_childcare) | `observations`, `measures`, `measure_definitions`, `observations_history` |
 | [`eia`](#eia) | `observations`, `measures`, `observations_history` |
@@ -499,6 +500,33 @@ Copies `gold_cms_ltc.facility_history`. Kind: published. Files cut by: one file.
 Note: Every release's figures, beside the newest in cms_ltc.facilities.
 
 Columns: `ccn` VARCHAR · `facility_name` VARCHAR · `street_address` VARCHAR · `city` VARCHAR · `state_code` VARCHAR · `state_fips` VARCHAR · `zip_code` VARCHAR · `cost_report_county_name` VARCHAR · `county_geo_id` VARCHAR · `county_status` VARCHAR · `ownership_type` VARCHAR · `hospital_based` VARCHAR · `certification_date` VARCHAR · `residents_quarter_start` DATE · `residents_quarter_end` DATE · `total_residents` BIGINT · `cost_report_year` INTEGER · `fiscal_year_begin` DATE · `fiscal_year_end` DATE · `number_of_beds` BIGINT · `in_newest_quarter` BOOLEAN
+
+## ahrq_meps_ic
+
+### `ahrq_meps_ic.observations`
+
+Copies `gold_ahrq_meps_ic.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `standard_error` DECIMAL · `standard_error_source` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `ahrq_meps_ic.measures`
+
+Copies `gold_ahrq_meps_ic.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `table_number` VARCHAR · `schema_version` VARCHAR
+
+### `ahrq_meps_ic.measure_definitions`
+
+Copies `gold_ahrq_meps_ic.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `table_number` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR
+
+### `ahrq_meps_ic.observations_history`
+
+Copies `gold_ahrq_meps_ic.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in ahrq_meps_ic.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `standard_error` DECIMAL · `standard_error_source` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
 
 ## cms_marketplace
 

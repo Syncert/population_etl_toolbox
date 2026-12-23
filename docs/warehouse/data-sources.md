@@ -52,6 +52,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [House Price Index (annual, all transactions)](#fhfa_hpi) | Federal Housing Finance Agency |  |  | ● |  |  |  |  | 1975–2025 | Monthly | Loaded |
 | [Fair Market Rents and income limits](#hud_fmr_il) | HUD |  |  | ● |  |  |  |  | 2026–2027 | Monthly | Loaded |
 | [Gasoline, diesel and home energy prices](#eia) | Energy Information Administration | ● | ◌ |  |  |  |  | ● | 1973–2026 | Weekly | Partly loaded |
+| [Employer health premiums and deductibles](#ahrq_meps_ic) | Agency for Healthcare Research and Quality | ● | ● |  |  |  |  |  | 1996–2025 (no 2007) | Monthly | Not loaded yet |
 | [Marketplace health plan premiums and enrollment](#cms_marketplace) | Centers for Medicare & Medicaid Services | ● | ● | ● |  |  |  |  | 2014–2027 | Monthly | Not loaded yet |
 | [County childcare prices](#dol_childcare) | DOL Women's Bureau |  |  | ● |  |  |  |  | 2008–2022 | Monthly | Not yet loaded |
 | [FRED national indicators](#fred) | Federal Reserve Bank of St. Louis | ● |  |  |  |  |  |  | 1990–2026 | Monthly | Loaded |
@@ -445,6 +446,20 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Areas:** gasoline and diesel for the nation, 9 states and 19 cities and EIA regions (PADDs); electricity and natural gas by state; heating oil and propane by state where EIA surveys it, else its petroleum region.
 - **Status (operator checks 2026-11-06):** Partly loaded. Gasoline loaded every week 2015-01-05 to 2026-11-02 for the nation, 9 states and 19 areas. The diesel and home-energy routes (#314) load on their first weekly run after deploy; check with `LIVE_CHECKS_314.sql`.
 - **Shown on:** place pages, Cost of living section: gasoline and diesel per gallon, home heating (natural gas, heating oil, propane) and electricity, each from the smallest area EIA publishes that contains the place, named beside the price.
+
+<a id="ahrq_meps_ic"></a>
+### Employer health premiums and deductibles (`AHRQ_MEPS_IC`)
+
+- **Publisher:** Agency for Healthcare Research and Quality (AHRQ), Medical Expenditure Panel Survey, Insurance Component
+- **Code:** `src/data_ingestion_toolbox/ahrq_meps_ic` · DAG `ahrq_meps_ic_ingest` · Monthly, 13th 16:00 UTC ([operations](../user-guides/AHRQ_MEPS_IC_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** once a year, in summer, for the survey year before
+- **Credential:** none
+- **Years:** 1996–2006 and 2008–2025; no survey was held for 2007. Every state from 2003; 40 to 43 states a year before that. Deductibles from 2002.
+- **Measures:** Private-sector employers of every size, for the nation, each state and the District of Columbia: the average yearly premium for single and for family coverage; what the employee pays of it, in dollars and in percent; the average deductible of plans that have one. Each with its standard error.
+- **Capture and control:** `control.ahrq_meps_ic_file` (one row per read of a file)
+- **Silver:** `silver_ahrq_meps_ic.fact_figure`, `silver_ahrq_meps_ic.figure_place`, `silver_ahrq_meps_ic.quarantine`
+- **Gold:** `gold_ahrq_meps_ic.observation_revision`, `gold_ahrq_meps_ic.observation_latest`
+- **Status:** Not loaded yet (added 2026-12-23, plan `HEALTH_INSURANCE_PREMIUMS_PLAN`).
 
 <a id="cms_marketplace"></a>
 ### Marketplace health plan premiums and enrollment (`CMS_MARKETPLACE`)

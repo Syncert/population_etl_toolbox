@@ -207,6 +207,11 @@
       "path": "src/data_ingestion_toolbox/eia/DDL/silver_eia.sql"
     },
     {
+      "id": "silver-ahrq-meps-ic",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql"
+    },
+    {
       "id": "silver-cms-marketplace",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql"
@@ -452,6 +457,11 @@
       "path": "src/data_ingestion_toolbox/eia/gold_eia/DDL/gold_eia.sql"
     },
     {
+      "id": "gold-ahrq-meps-ic",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/gold_ahrq_meps_ic.sql"
+    },
+    {
       "id": "gold-cms-marketplace",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql"
@@ -665,6 +675,11 @@
       "id": "publisher-eia",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/eia/gold_eia/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-ahrq-meps-ic",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/publisher.sql"
     },
     {
       "id": "publisher-cms-marketplace",

@@ -2895,6 +2895,95 @@ def religion_census_set_aside(
     ]
 
 
+def ahrq_meps_ic_file_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MEPS-003 — every file's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.ahrq_meps_ic_file")
+    if total == 0:
+        return [RuleOutcome("control.ahrq_meps_ic_file", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT file.*
+              FROM control.ahrq_meps_ic_file AS file
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.ahrq_meps_ic_file AS later
+                    WHERE later.survey_year = file.survey_year
+                      AND later.file_scope = file.file_scope
+                      AND (later.created_at, later.run_id)
+                          > (file.created_at, file.run_id)
+             )
+        )
+        SELECT newest.survey_year, newest.file_scope, newest.status, newest.run_id
+          FROM newest
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND newest.figure_count <> (
+                    SELECT COUNT(*) FROM silver_ahrq_meps_ic.fact_figure AS fact
+                     WHERE fact.run_id = newest.run_id
+                ))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.ahrq_meps_ic_file",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def ahrq_meps_ic_share_agreement(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MEPS-004 — the stated share is the contribution over the premium."""
+    del scope
+    shares = _count(
+        cursor,
+        "SELECT COUNT(*) FROM gold_ahrq_meps_ic.observation_latest "
+        "WHERE metric_key IN ('single_employee_share', 'family_employee_share') "
+        "AND value IS NOT NULL",
+    )
+    if shares == 0:
+        return [RuleOutcome("gold_ahrq_meps_ic.observation_latest", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT figure.year, figure.geo_id, figure.coverage, figure.share,
+               ROUND(100 * figure.contribution / figure.premium, 2) AS from_dollars
+          FROM (
+                SELECT latest.year, latest.geo_id,
+                       SPLIT_PART(latest.metric_key, '_', 1) AS coverage,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key LIKE '%%share') AS share,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key LIKE '%%contribution')
+                           AS contribution,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key LIKE '%%premium')
+                           AS premium
+                  FROM gold_ahrq_meps_ic.observation_latest AS latest
+                 GROUP BY 1, 2, 3
+          ) AS figure
+         WHERE figure.premium > 0
+           AND ABS(figure.share - 100 * figure.contribution / figure.premium) > 0.1
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "gold_ahrq_meps_ic.observation_latest",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
 def cms_marketplace_file_reconciliation(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
@@ -6050,6 +6139,8 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-ILINET-003": cdc_ilinet_set_aside_rows,
     "DQ-VEH-003": vehicle_registrations_set_aside,
     "DQ-RELIGION-003": religion_census_set_aside,
+    "DQ-MEPS-003": ahrq_meps_ic_file_reconciliation,
+    "DQ-MEPS-004": ahrq_meps_ic_share_agreement,
     "DQ-MARKET-003": cms_marketplace_file_reconciliation,
     "DQ-MARKET-004": cms_marketplace_unplaced_counties,
     "DQ-DECENNIAL-003": decennial_part_sums,

@@ -1691,6 +1691,46 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="AHRQ_MEPS_IC",
+            latest_relation="gold_ahrq_meps_ic.observation_latest",
+            released_relation="gold_ahrq_meps_ic.observation_revision",
+            lineage_schema="gold_ahrq_meps_ic",
+            lineage_relation="observation_revision",
+            # What private-sector employers' health plans cost, by state and
+            # for the nation (health-insurance-premiums).
+            lineage_key_column="metric_key",
+            # AHRQ names no release for a replaced file; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                # The standard error AHRQ states for the estimate.
+                ("standard_error", "standard_error::TEXT"),
+                # Why there is no figure (`suppressed`, `not_shown_separately`),
+                # and AHRQ's mark on one below its reliability standard.
+                ("missing_reason", "missing_reason"),
+                ("footnote", "footnote"),
+                ("value_source", "value_source"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year"),
+            released_order=("year", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="CMS_MARKETPLACE",
             latest_relation="gold_cms_marketplace.observation_latest",
             released_relation="gold_cms_marketplace.observation_revision",
@@ -2835,6 +2875,12 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         SourceDiscovery(
             source_code="NCES_CCD",
             display_name="NCES Common Core of Data (public schools)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="AHRQ_MEPS_IC",
+            display_name="Employer health premiums (AHRQ, MEPS Insurance Component)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

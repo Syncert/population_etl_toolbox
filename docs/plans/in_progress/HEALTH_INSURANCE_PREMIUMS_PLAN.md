@@ -115,6 +115,14 @@ measures. Loaded from the real files into a scratch database here: 26 seconds,
 under a retired county code (Shannon SD, Wade Hampton AK) stay unplaced unless
 the warehouse geography holds that code.
 
+**Slice 3, read 2026-12-23:** all 440 files parse, 11,440 figures: 180 pages for
+1996-2020 and 260 workbooks for 2021-2025. Its own source, `AHRQ_MEPS_IC`,
+because the publisher and the layout differ. AHRQ states a share, a
+contribution and a premium separately; the share agrees with the other two to
+0.1 point in all 2,872 cases, which checks that the right tables and rows were
+read. Two 2024 workbooks (Georgia, North Carolina) carry a wrong title over
+Table II; another table in each names the state and states the same totals.
+
 ## Checkpoints
 
 0. **Read the real files.** `probe_health_premiums.py` on OFFICE_LAB: layout of

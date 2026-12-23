@@ -997,6 +997,45 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         catalog_source_code="EIA",
     ),
     WarehouseSource(
+        code="AHRQ_MEPS_IC",
+        name="Employer health premiums and deductibles",
+        publisher="Agency for Healthcare Research and Quality",
+        topic="Prices and the national economy",
+        module="ahrq_meps_ic",
+        dag="ahrq_meps_ic_ingest",
+        cadence="Monthly, 13th 16:00 UTC",
+        release="Once a year, in summer, for the survey year before; replaced now and then",
+        grains={"nation": "n", "state": "n"},
+        years=[(1996, 2006), (2008, 2025)],
+        years_note=(
+            "1996-2006 and 2008-2025; no survey was held for 2007. Every state from "
+            "2003; before that 40 to 43 states each year. Deductibles from 2002"
+        ),
+        datasets=[
+            "Medical Expenditure Panel Survey, Insurance Component, state tables "
+            "II.C.1-3, II.D.1-3 and II.F.2-3 (180 pages and 260 workbooks)",
+        ],
+        measures=(
+            "Private-sector employers of every size: the average yearly premium for "
+            "single and family coverage, what the employee pays of it in dollars and "
+            "in percent, and the average deductible of plans that have one, each "
+            "with its standard error."
+        ),
+        raw=[],
+        control=["control.ahrq_meps_ic_file"],
+        silver=[
+            "silver_ahrq_meps_ic.fact_figure",
+            "silver_ahrq_meps_ic.figure_place",
+            "silver_ahrq_meps_ic.quarantine",
+        ],
+        gold=[
+            "gold_ahrq_meps_ic.observation_revision",
+            "gold_ahrq_meps_ic.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="AHRQ_MEPS_IC",
+    ),
+    WarehouseSource(
         code="CMS_MARKETPLACE",
         name="Marketplace health plan premiums and enrollment",
         publisher="Centers for Medicare & Medicaid Services",

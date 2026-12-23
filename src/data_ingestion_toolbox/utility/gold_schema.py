@@ -187,6 +187,7 @@ SOURCE_SCHEMA_COMPONENTS: dict[str, str] = {
     "VEHICLE_REGISTRATIONS": "gold_ddl_vehicle_registrations",
     "RELIGION_CENSUS": "gold_ddl_religion_census",
     "CMS_MARKETPLACE": "gold_ddl_cms_marketplace",
+    "AHRQ_MEPS_IC": "gold_ddl_ahrq_meps_ic",
     "CENSUS_GOVFIN": "gold_ddl_census_govfin",
     "FBI_UCR": "gold_ddl_fbi",
     "FRED": "gold_ddl_fred",
