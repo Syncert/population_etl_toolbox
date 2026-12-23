@@ -176,6 +176,13 @@ FACTS = [
         "silver_bea.fact_observation",
         "valid",
     ),
+    # A withheld figure is `missing` with its reason.
+    FactContract(
+        "AHRQ_MEPS_IC",
+        SRC / "ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql",
+        "silver_ahrq_meps_ic.fact_figure",
+        "valid",
+    ),
     # A county with no plan of a metal level is `missing` with its reason.
     FactContract(
         "CMS_MARKETPLACE",

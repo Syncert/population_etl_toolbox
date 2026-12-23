@@ -239,7 +239,8 @@ def test_every_block_rule_is_automated_or_states_the_gap() -> None:
     enforced = sorted(
         rule.rule_id for rule in blocking if rule.automation == "enforced"
     )
-    assert len(enforced) == 77, enforced
+    # Employer premiums (DQ-MEPS-001 and -002) make seventy-nine.
+    assert len(enforced) == 79, enforced
 
 
 def test_every_rule_the_operations_guide_names_can_be_selected() -> None:
@@ -475,6 +476,7 @@ def test_the_component_each_source_records_is_declared_once() -> None:
         "CDC_ILINET",
         "VEHICLE_REGISTRATIONS",
         "RELIGION_CENSUS",
+        "AHRQ_MEPS_IC",
         "CMS_MARKETPLACE",
         "EIA",
         "FBI_UCR",

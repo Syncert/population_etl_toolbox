@@ -825,6 +825,37 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="ahrq_meps_ic.employer_premiums",
+        source="AHRQ_MEPS_IC",
+        publisher_schema="gold_ahrq_meps_ic",
+        datasets=("2002:tiif2", "2020:tiid1", "2025:US", "2025:WI"),
+        fixtures=(
+            "tests/fixtures/ahrq_meps_ic/2002/tiif2.htm",
+            "tests/fixtures/ahrq_meps_ic/2020/tiid1.htm",
+            "tests/fixtures/ahrq_meps_ic/2025/UnitedStates2025.xlsx",
+            "tests/fixtures/ahrq_meps_ic/2025/Wisconsin2025.xlsx",
+        ),
+        serving_relations=(
+            "gold_ahrq_meps_ic.observation_revision",
+            "gold_ahrq_meps_ic.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_ahrq_meps_ic_pipeline.py::"
+            "test_employer_premiums_reach_the_neutral_api_across_both_layouts"
+        ),
+        api_absence_reason=(
+            "Employer premiums publish no source-specific HTTP route: each figure "
+            "is the neutral observation shape with its standard error as a "
+            "dimension, so `/api/v1/observations` serves them through the "
+            "dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="cms_marketplace.premiums",
         source="CMS_MARKETPLACE",
         publisher_schema="gold_cms_marketplace",

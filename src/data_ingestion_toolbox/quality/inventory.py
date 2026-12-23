@@ -93,6 +93,7 @@ SOURCES: tuple[str, ...] = (
     "VEHICLE_REGISTRATIONS",
     "RELIGION_CENSUS",
     "CMS_MARKETPLACE",
+    "AHRQ_MEPS_IC",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
     "BLS_QCEW",
@@ -3347,6 +3348,102 @@ _RELIGION_CENSUS_OBJECTS: tuple[WarehouseObject, ...] = (
 # ---------------------------------------------------------------------------
 # HealthCare.gov plan premiums by county (CMS landscape files).
 # ---------------------------------------------------------------------------
+# Employer health premiums (AHRQ, MEPS Insurance Component).
+# ---------------------------------------------------------------------------
+
+_AHRQ_MEPS_IC_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.ahrq_meps_ic_file",
+        "control",
+        "AHRQ_MEPS_IC",
+        grain="run_id (one captured file)",
+        lineage="raw_capture.response_capture",
+        scope_method="every file in ahrq_meps_ic/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_ahrq_meps_ic.figure_place",
+        "silver",
+        "AHRQ_MEPS_IC",
+        grain="capture_id, geo_id",
+        lineage="raw_capture.response_capture",
+        scope_method="each state and the nation a file covers",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_ahrq_meps_ic.quarantine",
+        "silver",
+        "AHRQ_MEPS_IC",
+        grain="capture_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="files refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every file was read",
+    ),
+    _obj(
+        "silver_ahrq_meps_ic.fact_figure",
+        "silver",
+        "AHRQ_MEPS_IC",
+        grain="metric_key, geo_id, survey_year, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every figure of every state and the nation",
+        cadence="per replay",
+        empty_behavior="a withheld figure and a state not shown are retained as missing with the reason",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.measure_definition",
+        "gold",
+        "AHRQ_MEPS_IC",
+        grain="metric_key",
+        scope_method="the measures of ahrq_meps_ic/measures.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.observation_revision",
+        "gold",
+        "AHRQ_MEPS_IC",
+        grain="metric_key, geo_id, year, capture_id (published files only)",
+        lineage="silver_ahrq_meps_ic.fact_figure, control.ahrq_meps_ic_file",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.observation_latest",
+        "gold",
+        "AHRQ_MEPS_IC",
+        grain="metric_key, geo_id, year (newest published)",
+        lineage="gold_ahrq_meps_ic.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.measure_export",
+        "publisher",
+        "AHRQ_MEPS_IC",
+        grain="source_object_key",
+        lineage="gold_ahrq_meps_ic.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.metric_publisher",
+        "publisher",
+        "AHRQ_MEPS_IC",
+        grain="source_object_key (metric_key)",
+        lineage="gold_ahrq_meps_ic.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published file",
+    ),
+)
+
+# ---------------------------------------------------------------------------
 
 _CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
     _obj(
@@ -6407,6 +6504,7 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _VEHICLE_REGISTRATIONS_OBJECTS
     + _RELIGION_CENSUS_OBJECTS
     + _CMS_MARKETPLACE_OBJECTS
+    + _AHRQ_MEPS_IC_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
     + _BEA_OBJECTS
@@ -6804,6 +6902,7 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_vehicle_registrations.metric_publisher",
             "gold_religion_census.metric_publisher",
             "gold_cms_marketplace.metric_publisher",
+            "gold_ahrq_meps_ic.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
             "gold_census_bps.metric_publisher",
@@ -8307,6 +8406,86 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "silver_cms_marketplace.enrollment_place",
             "control.cms_marketplace_file",
         ),
+    ),
+    # -- Employer health premiums (health-insurance-premiums) ---------------
+    _rule(
+        "DQ-MEPS-001",
+        "BLOCK",
+        "uniqueness",
+        "An employer premium figure has one row per measure, place, survey year "
+        "and captured file; a replaced file is a second row beside the first.",
+        (
+            "silver_ahrq_meps_ic.fact_figure",
+            "silver_ahrq_meps_ic.figure_place",
+            "gold_ahrq_meps_ic.observation_revision",
+            "gold_ahrq_meps_ic.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.fact_figure",
+                ("metric_key", "geo_id", "survey_year", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.figure_place",
+                ("capture_id", "geo_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MEPS-002",
+        "BLOCK",
+        "conformance",
+        "A figure AHRQ withholds, or of a state it does not show separately, is "
+        "missing with its reason and has no number, never a zero.",
+        (
+            "silver_ahrq_meps_ic.fact_figure",
+            "gold_ahrq_meps_ic.measure_definition",
+            "gold_ahrq_meps_ic.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="ahrq_meps_ic_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="ahrq_meps_ic_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MEPS-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published file stores every figure read from it, and no newest "
+        "read of a file is left unreplayed or refused.",
+        (
+            "control.ahrq_meps_ic_file",
+            "silver_ahrq_meps_ic.fact_figure",
+            "silver_ahrq_meps_ic.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-MEPS-004",
+        "WARN",
+        "reconciliation",
+        "The share of premiums AHRQ says employees pay agrees with the employee "
+        "contribution and the premium it states, to the rounding of the three.",
+        ("gold_ahrq_meps_ic.observation_latest",),
     ),
     # -- DOL Women's Bureau childcare prices (county-childcare-prices) -------
     _rule(
