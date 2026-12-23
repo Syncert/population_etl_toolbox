@@ -100,7 +100,7 @@ real files): 1.19 million figures take 515 MB with indexes; a workbook of
 134,912 rows, the 2023 size, parses in 101 seconds with a 0.39 GB peak. With
 the captured files the first load is about 1.4 GB on disk.
 
-**Not checked yet:** the parser has read CMS's rows for ten counties, not a whole
+**Not checked yet:** the parser has read CMS's rows for eleven counties, not a whole
 file. Before the load it must read all 19 kept downloads on OFFICE_LAB, and
 list any refused file and any county name it could not place.
 
