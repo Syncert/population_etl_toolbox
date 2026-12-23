@@ -61,11 +61,11 @@ independent check on it.
   21 state-run exchanges, California, New York and Pennsylvania among them.
   They have slice 2 state figures and slice 3 figures, and no slice 1 county
   figures.
-- **Fits an 8 GB stack** (Nick, 2026-12-23). The whole stack is capped at 8 GB
-  while a load runs. Plan files are streamed row by row, never held whole;
-  each plan year is its own transaction and a rerun resumes at the first year
-  not published. The peak memory of the largest file is measured and recorded
-  here before the load is asked for.
+- **Resumable, with a measured memory peak.** Each plan year is its own
+  transaction and a rerun resumes at the first year not published. Peak memory
+  on the largest file is recorded here, so Nick can choose the load window.
+- **Code now, load later** (Nick, 2026-12-23 21:06Z). Everything is built and
+  tested in CI; nothing is deployed or loaded until he picks a window.
 - **No averages of ours.** No state or national average is made from county
   or plan rows.
 
@@ -81,8 +81,7 @@ independent check on it.
    counts, coverage table, quality rules, glossary, API, Parquet export. One PR.
 2. **Slice 2, what buyers paid.** County and state. One PR.
 3. **Slice 3, employer premiums.** State and nation, standard errors kept. One PR.
-4. **Deploy and load** in a window Nick's coordinator arranges (the stack is off
-   by default), then check named figures against the publisher's own pages.
+4. **Deploy and load** in a window Nick chooses (the stack is off by default), then check named figures against the publisher's own pages.
 
 The website card is not part of this plan until Nick asks for it.
 
