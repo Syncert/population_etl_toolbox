@@ -49,7 +49,9 @@ CREATE TABLE IF NOT EXISTS silver_cms_marketplace.county_listing (
     geo_id TEXT,
     geo_sk BIGINT REFERENCES silver_ref.dim_geo_entity(geo_sk),
     geography_status TEXT NOT NULL CHECK (geography_status IN ('resolved', 'ambiguous', 'unmapped')),
-    county_match TEXT CHECK (county_match IN ('code', 'name', 'independent_city')),
+    county_match TEXT CHECK (
+        county_match IN ('code', 'name', 'independent_city', 'source_spelling')
+    ),
     -- The numbers of the rating areas the county's listed plans are priced for.
     rating_areas INTEGER[] NOT NULL CHECK (CARDINALITY(rating_areas) > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

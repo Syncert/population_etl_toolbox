@@ -16,6 +16,11 @@ A row that cannot be read refuses the whole file: the lowest premium of a
 list with a plan missing from it may be the wrong plan's. The unreadable rows
 are recorded, so the operator sees what the parser has to learn.
 
+The one repeat that is accepted is the 2017 file's: 200 plan rows there are
+listed twice in the same county, and nothing the loader reads differs between
+the two. Such a plan is counted once. Two rows of one plan that differ in
+anything read here still refuse the file.
+
 Nothing is estimated. A county with no bronze plan has a missing bronze
 figure that says so; it never borrows a neighbour's or another year's.
 """
@@ -26,7 +31,7 @@ import io
 import re
 import zipfile
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from data_ingestion_toolbox.cms_ltc.registry import USPS_TO_FIPS
@@ -149,6 +154,8 @@ class ParsedFile:
     #: The record count the file states about itself, where it has one.
     stated_row_count: int | None = None
     rejected: bool = False
+    #: Rows that repeat a plan of the same county in everything read here.
+    repeated_row_count: int = 0
 
 
 def _normalise(header: str) -> str:
@@ -520,11 +527,16 @@ def _refused(code: str, summary: str, row_count: int = 0) -> ParsedFile:
     )
 
 
+def _same_listing(first: Plan, second: Plan) -> bool:
+    """Whether two rows of one plan and county agree in everything read."""
+    return replace(second, source_row_index=first.source_row_index) == first
+
+
 def parse_file(item: LandscapeFile, payload: bytes) -> ParsedFile:
     """Every county figure of one file, or why the file was refused."""
     counties: dict[CountyKey, dict[str, Plan]] = {}
     quarantined: list[Quarantined] = []
-    row_count = 0
+    row_count = repeated = 0
     try:
         workbook = _workbook(payload)
         rows = read_sheet(workbook, _plan_sheet(workbook))
@@ -536,11 +548,15 @@ def parse_file(item: LandscapeFile, payload: bytes) -> ParsedFile:
             try:
                 county, plan = _read_row(index, cells, columns, item)
                 plans = counties.setdefault(county, {})
-                if plan.plan_id in plans:
+                listed = plans.get(plan.plan_id)
+                if listed is not None:
+                    if _same_listing(listed, plan):
+                        repeated += 1
+                        continue
                     raise LandscapeRowError(
                         "plan_repeated",
-                        f"{plan.plan_id} is listed twice in {county.county_name}, "
-                        f"{county.state_code}",
+                        f"{plan.plan_id} is listed twice, differently, in "
+                        f"{county.county_name}, {county.state_code}",
                     )
                 plans[plan.plan_id] = plan
             except LandscapeRowError as exc:
@@ -584,4 +600,5 @@ def parse_file(item: LandscapeFile, payload: bytes) -> ParsedFile:
         quarantined=(),
         row_count=row_count,
         stated_row_count=stated,
+        repeated_row_count=repeated,
     )

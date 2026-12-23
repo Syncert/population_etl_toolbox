@@ -223,6 +223,7 @@ def test_a_separate_prescription_deductible_is_noted_and_text_is_no_amount() -> 
         ({"EHB Percent of Total Premium": None}, "ehb_share_missing"),
         ({"EHB Percent of Total Premium": "140%"}, "ehb_share_out_of_range"),
         ({"Premium Adult Individual Age 40 ": "n/a"}, "premium_unreadable"),
+        # The same plan again at another price: neither row can be chosen.
         ({"Plan ID (Standard Component)": "11111WI0010001"}, "plan_repeated"),
     ],
 )
@@ -242,6 +243,19 @@ def test_one_unreadable_plan_refuses_the_file(change: dict, code: str) -> None:
         "rows_unreadable",
         code,
     ]
+
+
+def test_a_plan_row_repeated_word_for_word_counts_once() -> None:
+    """Covers: ETL-143 — 200 rows of the 2017 file repeat another row."""
+    rows = [
+        plan_row("11111WI0010001", "Silver", 400),
+        plan_row("11111WI0010002", "Silver", 410),
+    ]
+    parsed = parse_file(FEDERAL_2026, landscape_bytes([*rows, rows[0]]))
+    assert not parsed.rejected, parsed.quarantined
+    assert (parsed.row_count, parsed.repeated_row_count) == (3, 1)
+    once = parse_file(FEDERAL_2026, landscape_bytes(rows))
+    assert parsed.figures == once.figures
 
 
 def test_a_file_that_disagrees_with_its_own_count_or_layout_is_refused() -> None:
@@ -302,6 +316,26 @@ def test_a_name_is_placed_by_exact_match_and_a_bare_name_is_the_county() -> None
         reference,
     )
     assert {placement.status for placement in twice.values()} == {"ambiguous"}
+
+
+def test_a_name_the_2014_file_misspells_is_placed_in_its_own_state_only() -> None:
+    """Covers: ETL-143"""
+    reference = [
+        ("state:55|county:078", 1, "55", "Menominee County"),
+        ("state:26|county:109", 2, "26", "Menominee County"),
+        ("state:51|county:683", 3, "51", "Manassas city"),
+        ("state:22|county:095", 4, "22", "St. John the Baptist Parish"),
+    ]
+    wisconsin = CountyKey("WI", "MENOMONEE", None)
+    michigan = CountyKey("MI", "MENOMONEE", None)
+    manassas = CountyKey("VA", "MANASSUS CITY", None)
+    baptist = CountyKey("LA", "ST. JOHN BAPTIST", None)
+    placed = place_counties([wisconsin, michigan, manassas, baptist], reference)
+    assert placed[wisconsin].geo_id == "state:55|county:078"
+    assert placed[manassas].geo_id == "state:51|county:683"
+    assert placed[baptist].geo_id == "state:22|county:095"
+    assert placed[wisconsin].match == "source_spelling"
+    assert placed[michigan].status == "unmapped"
 
 
 def test_a_code_is_placed_only_on_its_own_county() -> None:

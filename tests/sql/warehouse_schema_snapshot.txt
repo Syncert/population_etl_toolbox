@@ -17976,7 +17976,7 @@ r silver_cms_marketplace.county_listing
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     constraint cms_marketplace_listing_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR ((geo_id IS NOT NULL) AND (geo_sk IS NOT NULL) AND (county_match IS NOT NULL))))
     constraint county_listing_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
-    constraint county_listing_county_match_check CHECK ((county_match = ANY (ARRAY['code'::text, 'name'::text, 'independent_city'::text])))
+    constraint county_listing_county_match_check CHECK ((county_match = ANY (ARRAY['code'::text, 'name'::text, 'independent_city'::text, 'source_spelling'::text])))
     constraint county_listing_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
     constraint county_listing_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'ambiguous'::text, 'unmapped'::text])))
     constraint county_listing_pkey PRIMARY KEY (capture_id, state_code, source_county)

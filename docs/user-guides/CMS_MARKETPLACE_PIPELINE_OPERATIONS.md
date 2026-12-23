@@ -36,18 +36,29 @@ health benefits. The files state that part from plan year 2016, and the loader
 ranks by it. The 2014 and 2015 files do not state it, so those two years rank
 by the listed premium and can name a different plan than CMS did.
 
-Checked on 2026-12-23 against the county tables CMS published in 2025
-("QHP premiums and choice"), on 55 county-years:
+Checked on 2026-12-23: 18 of the 19 complete files were read on OFFICE_LAB, and
+the figures compared with the county tables CMS published in 2025 ("QHP
+premiums and choice"). Those tables cover 63 counties. The numbers below are
+county-years that agree to the cent. Plan year 2017 is not in them: its file
+was refused in that run, for the repeated rows described further down.
 
-| Figure | Agrees with CMS |
-| --- | --- |
-| Lowest bronze, silver and gold premium at 40 | 55 of 55 each |
-| Second-lowest silver at 21 and at 40 | 48 of 55 |
-| Number of insurers | 52 of 55 |
+| Figure | 2014 and 2015 | 2016, 2018 to 2025 |
+| --- | --- | --- |
+| Lowest bronze premium at 40 | 117 of 119 | 548 of 549 |
+| Lowest silver premium at 40 | 116 of 119 | 548 of 549 |
+| Lowest gold premium at 40 | 116 of 119 | 548 of 549 |
+| Second-lowest silver at 40 | 73 of 119 | 509 of 549 |
+| Number of insurers | 80 of 119 | 541 of 549 |
 
-Four of the seven second-lowest differences are in 2014 and 2015. The other
-three, in 2017 and 2018, are 4 cents or less. The three insurer counts are one lower
-than CMS's.
+- **Second-lowest silver in 2014 and 2015 is not CMS's benchmark.** It differs
+  by up to $59 a month at age 40. From 2016 the differences are 40 cents or
+  less, except Cumberland County, Maine, in 2016 ($3.48).
+- One county-year of the 549, Polk County, Iowa, in 2018, has no second-lowest
+  silver figure here because the file lists one silver plan. CMS's table gives
+  a figure for it.
+- The lowest-premium differences are Cumberland County, Maine, in 2016 and
+  Davidson, Knox and Shelby counties, Tennessee, in 2015. The files are served
+  as published; why the two CMS products differ is not known.
 
 ## Other limits of the files
 
@@ -82,6 +93,11 @@ read, a column is missing, or its rows do not add up to the record count CMS
 prints in the first row (2019, and 2022 on). The lowest premium of a list with
 a plan missing may be the wrong plan's, so no part of such a file is used.
 
+The 2017 file lists 200 plans twice in the same county (168 rows in Montana, 32
+in Maine). The two rows agree in everything the loader reads and differ, if at
+all, in how drug copays are written. Such a plan is counted once. A plan
+listed twice with a different premium, deductible or insurer refuses the file.
+
 ```sql
 SELECT file.plan_year, file.file_scope, entry.source_row_index,
        entry.error_code, entry.error_summary
@@ -98,6 +114,8 @@ unfinished.
 
 Files before plan year 2017 name a county without a code. The loader matches
 the name within its state, exactly apart from case, spacing and punctuation.
+Ten names the 2014 file misspells or shortens, such as `MANASSUS CITY`, are
+listed in `places.py`; `county_match` is `source_spelling` for those.
 `DQ-MARKET-004` counts the ones it could not place; their figures stay in the
 captured file and are not served.
 

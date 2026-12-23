@@ -4,7 +4,10 @@ From plan year 2017 a file gives each county's five-digit code. Before that
 it gives a name without the word County or Parish, so the name is matched to
 the shared geography's names within the state. Matching is exact once case,
 spaces, periods, apostrophes, hyphens, accents and the spelling of Saint are
-set aside; nothing is guessed. A bare name such as ``Fairfax`` is the county,
+set aside; nothing is guessed. The ten names the 2014 file misspells or
+shortens are listed below one by one, each read against the 2015 file, which
+names every other county of those six states and spells these ten in full. A
+bare name such as ``Fairfax`` is the county,
 as CMS uses it (the 2017 files give it Fairfax County's code), and the city
 is ``Fairfax City``; a bare name with no such county, such as ``Norfolk``, is
 the independent city.
@@ -28,6 +31,20 @@ _COUNTY_WORD = re.compile(
     r"\s+(CITY AND BOROUGH|CENSUS AREA|MUNICIPALITY|BOROUGH|COUNTY|PARISH)$"
 )
 _CITY = "CITY"
+
+#: (state, name as the 2014 file has it) -> the county's name.
+_SOURCE_SPELLINGS = {
+    ("AK", "NORTHWEST ARTIC"): "NORTHWEST ARCTIC",
+    ("LA", "E. BATON ROUGE"): "EAST BATON ROUGE",
+    ("LA", "ST. JOHN BAPTIST"): "ST. JOHN THE BAPTIST",
+    ("LA", "W. BATON ROUGE"): "WEST BATON ROUGE",
+    ("NE", "SCOTT BLUFF"): "SCOTTS BLUFF",
+    ("PA", "NORTHUMBERLND"): "NORTHUMBERLAND",
+    ("VA", "MANASSUS CITY"): "MANASSAS CITY",
+    ("VA", "MANASSUS PARK CITY"): "MANASSAS PARK CITY",
+    ("VA", "NORTHUMBERLND"): "NORTHUMBERLAND",
+    ("WI", "MENOMONEE"): "MENOMINEE",
+}
 
 
 @dataclass(frozen=True)
@@ -67,8 +84,11 @@ def place_counties(
                 else Placement("unmapped", geo_id)
             )
             continue
-        key = name_key(county.county_name)
-        match = "name"
+        respelled = _SOURCE_SPELLINGS.get(
+            (county.state_code, county.county_name.upper())
+        )
+        key = name_key(respelled or county.county_name)
+        match = "source_spelling" if respelled else "name"
         found = by_name.get((state, key), set())
         if not found:
             match = "independent_city"

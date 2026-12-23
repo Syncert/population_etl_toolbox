@@ -100,9 +100,14 @@ real files): 1.19 million figures take 515 MB with indexes; a workbook of
 134,912 rows, the 2023 size, parses in 101 seconds with a 0.39 GB peak. With
 the captured files the first load is about 1.4 GB on disk.
 
-**Not checked yet:** the parser has read CMS's rows for eleven counties, not a whole
-file. Before the load it must read all 19 kept downloads on OFFICE_LAB, and
-list any refused file and any county name it could not place.
+**Read on OFFICE_LAB, 2026-12-23:** 18 of the 19 complete files, one at a time, in
+369 seconds. The largest took 46 seconds and 596 MB of memory. The 2017 file
+was refused for 200 repeated plan rows and ten 2014 county names were not
+placed; both are handled now. How the figures compare with CMS's own tables is
+in the operations guide.
+
+**Not checked yet:** the 2017 file with the corrected parser. It must be read
+before the load.
 
 ## Checkpoints
 
