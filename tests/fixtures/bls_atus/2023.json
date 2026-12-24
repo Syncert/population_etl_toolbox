@@ -1,0 +1,60 @@
+{
+ "status": "REQUEST_SUCCEEDED",
+ "responseTime": 12,
+ "message": [],
+ "Results": {
+  "series": [
+   {
+    "seriesID": "TUU10101AA01011987",
+    "catalog": {
+     "series_title": "Avg hrs per day - Working and work-related activities (includes travel)",
+     "series_id": "TUU10101AA01011987",
+     "seasonality": "Not Seasonally Adjusted",
+     "survey_name": "American Time Use",
+     "survey_abbreviation": "TU",
+     "measure_data_type": "Average hours per day",
+     "cps_labor_force_status": "All persons",
+     "demographic_age": "15 years and over",
+     "demographic_race": "All races",
+     "demographic_gender": "Both sexes",
+     "demographic_children": "All persons",
+     "demographic_education": "All education levels",
+     "cps_family_children": "All persons",
+     "cps_activity": "Working and work-related activities (includes travel)",
+     "day_of_week": "All days",
+     "earnings": "All persons"
+    },
+    "data": [
+     {
+      "year": "2025",
+      "period": "A01",
+      "periodName": "Annual",
+      "latest": "true",
+      "value": "3.32",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2024",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.43",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2023",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.56",
+      "footnotes": [
+       {}
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -84,6 +84,36 @@ r control.bea_table_capture
     index bea_table_capture_capture_idx CREATE INDEX bea_table_capture_capture_idx ON control.bea_table_capture USING btree (capture_id)
     index bea_table_capture_pkey CREATE UNIQUE INDEX bea_table_capture_pkey ON control.bea_table_capture USING btree (run_id)
 
+r control.bls_atus_request
+    column run_id uuid NOT NULL
+    column window_start integer NOT NULL
+    column window_end integer NOT NULL
+    column batch_no integer NOT NULL
+    column series_digest text NOT NULL
+    column series_ids text[] NOT NULL
+    column capture_id uuid NOT NULL
+    column series_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint bls_atus_request_batch_no_check CHECK ((batch_no >= 1))
+    constraint bls_atus_request_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint bls_atus_request_check CHECK ((window_end >= window_start))
+    constraint bls_atus_request_figure_count_check CHECK ((figure_count >= 0))
+    constraint bls_atus_request_pkey PRIMARY KEY (run_id)
+    constraint bls_atus_request_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint bls_atus_request_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint bls_atus_request_series_count_check CHECK ((series_count >= 0))
+    constraint bls_atus_request_series_digest_check CHECK ((series_digest ~ '^[0-9a-f]{16}$'::text))
+    constraint bls_atus_request_series_ids_check CHECK (((cardinality(series_ids) >= 1) AND (cardinality(series_ids) <= 50)))
+    constraint bls_atus_request_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint bls_atus_request_window_start_check CHECK (((window_start >= 2003) AND (window_start <= 2100)))
+    index bls_atus_request_capture_idx CREATE INDEX bls_atus_request_capture_idx ON control.bls_atus_request USING btree (capture_id)
+    index bls_atus_request_pkey CREATE UNIQUE INDEX bls_atus_request_pkey ON control.bls_atus_request USING btree (run_id)
+    index bls_atus_request_slice_idx CREATE INDEX bls_atus_request_slice_idx ON control.bls_atus_request USING btree (window_start, batch_no, series_digest, status)
+
 r control.bls_ingestion_slices
     column id bigint NOT NULL DEFAULT nextval('control.bls_ingestion_slices_id_seq'::regclass)
     column program text NOT NULL
@@ -3492,6 +3522,239 @@ v gold_bls.v_metric_timeseries_by_geo
     body     margin_of_error,
     body     margin_of_error_pct
     body    FROM gold_bls.fact_observation;
+
+v gold_bls_atus.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column measure_data_type text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     measure_data_type,
+    body     'bls_atus:v1'::text AS schema_version
+    body    FROM gold_bls_atus.series_definition;
+
+v gold_bls_atus.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'BLS_ATUS'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label || ' (American Time Use Survey)'::text AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_bls_atus', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'U.S. Bureau of Labor Statistics, American Time Use Survey'::text AS source_name,
+    body     'government-survey'::text AS source_type,
+    body     'https://www.bls.gov/tus/'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_bls_atus.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_bls_atus.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_bls_atus.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column activity text
+    column sex text
+    column age text
+    column labor_force_status text
+    column household_children text
+    column days text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, year) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     activity,
+    body     sex,
+    body     age,
+    body     labor_force_status,
+    body     household_children,
+    body     days,
+    body     observation_basis,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     footnote,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_bls_atus.observation_revision revision
+    body   ORDER BY metric_key, year, retrieved_at DESC, capture_id DESC;
+
+v gold_bls_atus.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column activity text
+    column sex text
+    column age text
+    column labor_force_status text
+    column household_children text
+    column days text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.series_id AS metric_key,
+    body     definition.measure_id,
+    body     definition.measure_label,
+    body     definition.unit,
+    body     definition.activity,
+    body     definition.sex,
+    body     definition.age,
+    body     definition.labor_force_status,
+    body     definition.household_children,
+    body     definition.days,
+    body     definition.observation_basis,
+    body     fact.year,
+    body     make_date(fact.year, 1, 1) AS period_start,
+    body     make_date(fact.year, 12, 31) AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.footnote,
+    body     request.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (fact.year || '|'::text) || fact.series_id AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_bls_atus.fact_figure fact
+    body      JOIN control.bls_atus_request request ON request.run_id = fact.run_id
+    body      JOIN gold_bls_atus.series_definition definition ON definition.metric_key = fact.series_id
+    body   WHERE request.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
+v gold_bls_atus.series_definition
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column measure_data_type text
+    column unit text
+    column activity text
+    column sex text
+    column age text
+    column labor_force_status text
+    column household_children text
+    column days text
+    column observation_basis text
+    body SELECT DISTINCT ON (catalog.series_id) catalog.series_id AS metric_key,
+    body     catalog.series_id AS measure_id,
+    body     catalog.series_title AS measure_label,
+    body     catalog.measure_data_type,
+    body         CASE
+    body             WHEN catalog.measure_data_type ~~* 'Average hours per day%'::text THEN 'hours per day'::text
+    body             WHEN catalog.measure_data_type ~~* 'Average minutes per day%'::text THEN 'minutes per day'::text
+    body             WHEN catalog.measure_data_type ~~* 'Percent%'::text THEN 'percent'::text
+    body             WHEN catalog.measure_data_type ~~* 'Number of persons%thousands%'::text THEN 'thousands of people'::text
+    body             ELSE COALESCE(catalog.measure_data_type, 'as stated'::text)
+    body         END AS unit,
+    body     catalog.catalog ->> 'cps_activity'::text AS activity,
+    body     catalog.catalog ->> 'demographic_gender'::text AS sex,
+    body     catalog.catalog ->> 'demographic_age'::text AS age,
+    body     catalog.catalog ->> 'cps_labor_force_status'::text AS labor_force_status,
+    body     catalog.catalog ->> 'demographic_children'::text AS household_children,
+    body     catalog.catalog ->> 'day_of_week'::text AS days,
+    body     ((((((('An annual national estimate from the American Time Use Survey, as the Bureau of '::text || 'Labor Statistics publishes it: '::text) || COALESCE(catalog.measure_data_type, 'as stated'::text)) || '. People aged 15 and over unless the series names another group; an average '::text) || 'over every day of the year unless it names the days. No figure is published '::text) || 'for 2020, when collection stopped for two months. Source: BLS, American Time '::text) || 'Use Survey, series '::text) || catalog.series_id) || '.'::text AS observation_basis
+    body    FROM silver_bls_atus.series_catalog catalog
+    body      JOIN control.bls_atus_request request ON request.run_id = catalog.run_id
+    body   WHERE request.status = 'published'::text
+    body   ORDER BY catalog.series_id, request.published_at DESC, catalog.capture_id DESC;
 
 v gold_bls_qcew.measure_export
     column source_object_key text
@@ -16966,6 +17229,63 @@ r silver_bls.observation_revision
     constraint observation_revision_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text, 'invalid'::text])))
     index bls_observation_revision_current_idx CREATE INDEX bls_observation_revision_current_idx ON silver_bls.observation_revision USING btree (program, series_id, year, period, is_latest DESC)
     index observation_revision_pkey CREATE UNIQUE INDEX observation_revision_pkey ON silver_bls.observation_revision USING btree (capture_id, observation_index)
+
+r silver_bls_atus.fact_figure
+    column series_id text NOT NULL
+    column year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column footnote text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint bls_atus_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint bls_atus_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_id_check CHECK ((geo_id = 'us:1'::text))
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = 'nation'::text))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = 'not_published'::text))
+    constraint fact_figure_pkey PRIMARY KEY (series_id, year, capture_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    constraint fact_figure_year_check CHECK (((year >= 2003) AND (year <= 2100)))
+    index bls_atus_fact_capture_idx CREATE INDEX bls_atus_fact_capture_idx ON silver_bls_atus.fact_figure USING btree (capture_id)
+    index bls_atus_fact_run_idx CREATE INDEX bls_atus_fact_run_idx ON silver_bls_atus.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_bls_atus.fact_figure USING btree (series_id, year, capture_id)
+
+r silver_bls_atus.quarantine
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_bls_atus.quarantine USING btree (capture_id, error_code)
+
+r silver_bls_atus.series_catalog
+    column capture_id uuid NOT NULL
+    column series_id text NOT NULL
+    column run_id uuid NOT NULL
+    column series_title text NOT NULL
+    column measure_data_type text
+    column catalog jsonb NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint series_catalog_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint series_catalog_pkey PRIMARY KEY (capture_id, series_id)
+    constraint series_catalog_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint series_catalog_series_id_check CHECK ((series_id ~ '^TU[A-Z0-9]+$'::text))
+    index bls_atus_catalog_run_idx CREATE INDEX bls_atus_catalog_run_idx ON silver_bls_atus.series_catalog USING btree (run_id)
+    index series_catalog_pkey CREATE UNIQUE INDEX series_catalog_pkey ON silver_bls_atus.series_catalog USING btree (capture_id, series_id)
 
 r silver_bls_qcew.dim_industry
     column industry_code text NOT NULL

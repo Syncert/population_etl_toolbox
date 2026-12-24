@@ -36,6 +36,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [SOI county-to-county migration](#irs_migration) | IRS Statistics of Income |  |  | ● |  |  |  |  | 1990–2023 | Monthly | Loaded |
 | [BLS labor and prices (LAUS, CPS, CES, CPI, JOLTS, average prices, Consumer Expenditure)](#bls) | Bureau of Labor Statistics | ● | ● | ● | ● | ◌ |  | ◌ | 1990–2026 | Monthly | Loaded |
 | [SOI individual income tax statistics by county and state](#irs_soi) | IRS Statistics of Income | ● | ● | ● |  |  |  |  | 1989–2023 | Monthly | Loaded |
+| [How people spend the day (American Time Use Survey)](#bls_atus) | Bureau of Labor Statistics | ● |  |  |  |  |  |  | 2003–2025 (no 2020) | Monthly | Not loaded yet |
 | [Quarterly Census of Employment and Wages](#bls_qcew) | Bureau of Labor Statistics | ● | ● | ● |  |  |  |  | 2014–2025 | Monthly | Partly loaded |
 | [County Business Patterns](#census_cbp) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 2016–2023 | Monthly | Loaded |
 | [Regional economic accounts](#bea) | Bureau of Economic Analysis | ● | ● | ● | ◐ |  |  | ● | 1969–2024 | Weekly | Loaded |
@@ -491,6 +492,20 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Gold:** `gold_dol_childcare.observation_revision`, `gold_dol_childcare.observation_latest`
 - **Status:** Not yet loaded. Loads whole on the first monthly run after deploy; see `docs/user-guides/DOL_CHILDCARE_PIPELINE_OPERATIONS.md`.
 - **Shown on:** county pages, Cost of living section: the eight prices for the newest study year, imputed prices marked; other pages say the prices are published for counties only.
+
+<a id="bls_atus"></a>
+### How people spend the day (`BLS_ATUS`)
+
+- **Publisher:** Bureau of Labor Statistics, American Time Use Survey (LABSTAT `tu` database)
+- **Code:** `src/data_ingestion_toolbox/bls_atus` · DAG `bls_atus_ingest` · Monthly, 15th 14:00 UTC ([operations](../user-guides/BLS_ATUS_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** once a year, in late June, for the year before
+- **Credential:** BLS_API_KEY (the BLS loader's key; requests count against its 500 a day)
+- **Years:** 2003–2025. BLS publishes no annual estimate for 2020, when collection stopped for two months; it is `missing`, `not_published`, with BLS's footnote.
+- **Measures:** People aged 15 and over, national annual estimates as BLS publishes them: average hours per day in each main activity, the share who did it, by sex, age, work status and children, and waking hours spent alone or with others. Nothing is computed from the survey's microdata.
+- **Capture and control:** `raw_capture.response_capture` (one keyed API answer per batch of 50 series and 20-year window), `control.bls_atus_request`
+- **Silver:** `silver_bls_atus.fact_figure`, `silver_bls_atus.series_catalog`, `silver_bls_atus.quarantine`
+- **Gold:** `gold_bls_atus.series_definition`, `gold_bls_atus.observation_revision`, `gold_bls_atus.observation_latest`
+- **Status:** Not loaded yet.
 
 <a id="fred"></a>
 ### FRED national indicators (`FRED`)
