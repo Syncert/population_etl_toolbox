@@ -184,6 +184,8 @@ SOURCES = [
         "ingest_batch_",
         atus_schema,
         "BLS_ATUS",
+    ),
+    (
         "nyfed_hhdc_ingest",
         "ensure_nyfed_hhdc_schema",
         "ingest_batch_",
