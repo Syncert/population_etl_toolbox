@@ -19,6 +19,9 @@
       "PROVIDER_AREA",
       "STATE"
     ],
+    "BLS_ATUS": [
+      "NATIONAL"
+    ],
     "BLS_QCEW": [
       "COUNTY",
       "NATIONAL",
@@ -600,6 +603,133 @@
         "native",
         "quarterly",
         "annual"
+      ]
+    },
+    {
+      "datasets": [],
+      "display_name": "How people spend the day (BLS, American Time Use Survey)",
+      "observation_dimensions": [
+        "activity",
+        "age",
+        "days",
+        "footnote",
+        "household_children",
+        "labor_force_status",
+        "measure_id",
+        "missing_reason",
+        "sex",
+        "value_source"
+      ],
+      "observation_filter_defaults": {},
+      "observation_filters": [
+        "geo_id",
+        "geo_level",
+        "year_from",
+        "year_to"
+      ],
+      "observation_routes": [
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_code_a",
+            "metric_code_b",
+            "offset",
+            "state_fips"
+          ],
+          "path": "/api/v1/comparison"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "metric_code_a",
+            "metric_code_b",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/correlation"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_codes",
+            "offset",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/matrix"
+        },
+        {
+          "parameters": [
+            "metric_code_a",
+            "metric_code_b"
+          ],
+          "path": "/api/v1/comparison/preflight"
+        },
+        {
+          "parameters": [
+            "bin_count",
+            "geo_level",
+            "metric_code",
+            "period_start",
+            "state_fips"
+          ],
+          "path": "/api/v1/distribution/bins"
+        },
+        {
+          "parameters": [
+            "adjustment_status",
+            "county_fips",
+            "domain_desc",
+            "domaincat_desc",
+            "geo_id",
+            "geo_level",
+            "limit",
+            "metric_code",
+            "newest_per_geography",
+            "newest_release_per_period",
+            "offset",
+            "period_start",
+            "reference_period_desc",
+            "release",
+            "scope",
+            "state_fips",
+            "stratum_id",
+            "subject_code",
+            "subject_type",
+            "time_grain",
+            "window",
+            "year_from",
+            "year_to"
+          ],
+          "path": "/api/v1/observations"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset",
+            "scope"
+          ],
+          "path": "/api/v1/observations/periods"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset"
+          ],
+          "path": "/api/v1/observations/releases"
+        }
+      ],
+      "publishes_aligned_reduction": true,
+      "publishes_value_status": true,
+      "route_segment": null,
+      "served_by_neutral_routes": true,
+      "source_code": "BLS_ATUS",
+      "time_grains": [
+        "native"
       ]
     },
     {
@@ -5261,6 +5391,7 @@
         ]
       ],
       "declined_sources": {
+        "BLS_ATUS": "source 'BLS_ATUS' publishes NATIONAL, and the tile boundary draws only COUNTY, STATE: it has no spatial presentation",
         "FRED": "source 'FRED' publishes NATIONAL, and the tile boundary draws only COUNTY, STATE: it has no spatial presentation",
         "TREASURY_MTS": "source 'TREASURY_MTS' publishes NATIONAL, and the tile boundary draws only COUNTY, STATE: it has no spatial presentation"
       },
@@ -5351,6 +5482,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
@@ -5421,6 +5553,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
@@ -5490,6 +5623,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
@@ -5554,6 +5688,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
@@ -5632,6 +5767,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -5700,6 +5836,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
@@ -5779,6 +5916,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -5854,6 +5992,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -5918,6 +6057,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
@@ -5998,6 +6138,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -6072,6 +6213,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -6148,6 +6290,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -6218,6 +6361,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
@@ -6285,6 +6429,7 @@
         "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",

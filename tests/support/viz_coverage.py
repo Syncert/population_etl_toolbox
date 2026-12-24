@@ -515,6 +515,7 @@ REVIEWED_DECLINES: dict[tuple[str, str], str] = {
     ("explorer.distribution", "USDA_ERS"): ANALYSIS_POLICY,
     ("explorer.distribution", "TREASURY_MTS"): ANALYSIS_POLICY,
     ("explorer.distribution", "USASPENDING"): ANALYSIS_POLICY,
+    ("explorer.map", "BLS_ATUS"): SPATIAL_POLICY,
     ("explorer.map", "FRED"): SPATIAL_POLICY,
     ("explorer.map", "TREASURY_MTS"): SPATIAL_POLICY,
     ("explorer.settled_history", "CDC"): REDUCTION_POLICY,

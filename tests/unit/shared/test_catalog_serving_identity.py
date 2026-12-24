@@ -144,6 +144,7 @@ def test_publisher_source_codes_are_discovered_for_every_published_schema() -> N
         "gold_vehicle_registrations": "VEHICLE_REGISTRATIONS",
         "gold_religion_census": "RELIGION_CENSUS",
         "gold_ahrq_meps_ic": "AHRQ_MEPS_IC",
+        "gold_bls_atus": "BLS_ATUS",
         "gold_cms_marketplace": "CMS_MARKETPLACE",
         "gold_cdc": "CDC",
         "gold_census": "CENSUS_ACS",

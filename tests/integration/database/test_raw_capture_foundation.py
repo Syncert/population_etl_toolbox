@@ -157,6 +157,7 @@ def test_capture_and_control_foundation_bootstraps(
         ("control", "religion_census_release"),
         ("control", "religion_census_file"),
         ("control", "ahrq_meps_ic_file"),
+        ("control", "bls_atus_request"),
         ("control", "cms_marketplace_file"),
         ("control", "census_bps_slice"),
         ("control", "bls_qcew_slice"),
