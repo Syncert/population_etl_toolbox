@@ -1463,6 +1463,34 @@ r control.noaa_storm_events_file
     index noaa_storm_events_file_pkey CREATE UNIQUE INDEX noaa_storm_events_file_pkey ON control.noaa_storm_events_file USING btree (run_id, file_name)
     index noaa_storm_events_file_year_idx CREATE INDEX noaa_storm_events_file_year_idx ON control.noaa_storm_events_file USING btree (data_year, status, published_at)
 
+r control.nyfed_hhdc_file
+    column run_id uuid NOT NULL
+    column file_scope text NOT NULL
+    column release_label text NOT NULL
+    column capture_id uuid NOT NULL
+    column edition text
+    column edition_year integer
+    column place_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint nyfed_hhdc_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint nyfed_hhdc_file_edition_year_check CHECK (((edition_year >= 2003) AND (edition_year <= 2100)))
+    constraint nyfed_hhdc_file_figure_count_check CHECK ((figure_count >= 0))
+    constraint nyfed_hhdc_file_file_scope_check CHECK ((file_scope = ANY (ARRAY['report'::text, 'state'::text])))
+    constraint nyfed_hhdc_file_pkey PRIMARY KEY (run_id)
+    constraint nyfed_hhdc_file_place_count_check CHECK ((place_count >= 0))
+    constraint nyfed_hhdc_file_published_has_edition CHECK (((status <> 'published'::text) OR ((edition IS NOT NULL) AND (edition_year IS NOT NULL))))
+    constraint nyfed_hhdc_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint nyfed_hhdc_file_release_check CHECK ((((file_scope = 'report'::text) AND (release_label ~ '^[0-9]{4}Q[1-4]$'::text)) OR ((file_scope = 'state'::text) AND (release_label = 'current'::text))))
+    constraint nyfed_hhdc_file_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint nyfed_hhdc_file_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    index nyfed_hhdc_file_capture_idx CREATE INDEX nyfed_hhdc_file_capture_idx ON control.nyfed_hhdc_file USING btree (capture_id)
+    index nyfed_hhdc_file_pkey CREATE UNIQUE INDEX nyfed_hhdc_file_pkey ON control.nyfed_hhdc_file USING btree (run_id)
+    index nyfed_hhdc_file_release_idx CREATE INDEX nyfed_hhdc_file_release_idx ON control.nyfed_hhdc_file USING btree (file_scope, release_label, status)
+
 r control.publisher_ready_event
     column event_id uuid NOT NULL
     column source_code text NOT NULL
@@ -15214,6 +15242,226 @@ v gold_noaa_storm_events.year_release
     body   WHERE file_kind = 'details'::text AND status = 'published'::text
     body   ORDER BY data_year, published_at DESC;
 
+v gold_nyfed_hhdc.measure_definition
+    column metric_key text
+    column measure_id text
+    column file_scope text
+    column measure_label text
+    column unit text
+    column source_table text
+    column source_column text
+    column observation_basis text
+    body SELECT metric_key,
+    body     metric_key AS measure_id,
+    body     file_scope,
+    body     label AS measure_label,
+    body     unit,
+    body     source_table,
+    body     source_column,
+    body     ((basis || ' '::text) ||
+    body         CASE file_scope
+    body             WHEN 'report'::text THEN 'From the workbook of the Quarterly Report on Household Debt '::text || 'and Credit, which restates every quarter from 2003 each time.'::text
+    body             ELSE ('From the State Level Household Debt Statistics workbook, which the '::text || 'New York Fed says need not match the quarterly report: it leaves out '::text) || 'the territories and other areas and has sampling variation of its own.'::text
+    body         END) || ' Source: New York Fed Consumer Credit Panel / Equifax.'::text AS observation_basis
+    body    FROM ( VALUES ('balance_mortgage'::text,'report'::text,'Household debt balance: mortgages'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Mortgage'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_heloc'::text,'report'::text,'Household debt balance: home equity lines of credit'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'HE Revolving'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_auto'::text,'report'::text,'Household debt balance: auto loans'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Auto Loan'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_credit_card'::text,'report'::text,'Household debt balance: credit cards'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Credit Card'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_student_loan'::text,'report'::text,'Household debt balance: student loans'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Student Loan'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_other'::text,'report'::text,'Household debt balance: other household debt'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Other'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_total'::text,'report'::text,'Household debt balance: all debt'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Total'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_share_current'::text,'report'::text,'Share of household debt that is current'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'Current'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_30_days_late'::text,'report'::text,'Share of household debt 30 days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'30 days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_60_days_late'::text,'report'::text,'Share of household debt 60 days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'60 days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_90_days_late'::text,'report'::text,'Share of household debt 90 days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'90 days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_120_plus_days_late'::text,'report'::text,'Share of household debt 120 or more days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'120+ days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_severely_derogatory'::text,'report'::text,'Share of household debt severely derogatory'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'Severely Derogatory'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('pct_balance_90plus_mortgage'::text,'report'::text,'Share of balance 90 or more days late: mortgages'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'MORTGAGE'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_heloc'::text,'report'::text,'Share of balance 90 or more days late: home equity lines of credit'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'HELOC'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_auto'::text,'report'::text,'Share of balance 90 or more days late: auto loans'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'AUTO'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_credit_card'::text,'report'::text,'Share of balance 90 or more days late: credit cards'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'CC'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_student_loan'::text,'report'::text,'Share of balance 90 or more days late: student loans'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'STUDENT LOAN'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_other'::text,'report'::text,'Share of balance 90 or more days late: other household debt'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'OTHER'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_all'::text,'report'::text,'Share of balance 90 or more days late: all debt'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'ALL'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_new_30plus_mortgage'::text,'report'::text,'Share of balance newly 30 or more days late: mortgages'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'MORTGAGE'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_heloc'::text,'report'::text,'Share of balance newly 30 or more days late: home equity lines of credit'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'HELOC'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_auto'::text,'report'::text,'Share of balance newly 30 or more days late: auto loans'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'AUTO'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_credit_card'::text,'report'::text,'Share of balance newly 30 or more days late: credit cards'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'CC'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_student_loan'::text,'report'::text,'Share of balance newly 30 or more days late: student loans'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'STUDENT LOAN'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_other'::text,'report'::text,'Share of balance newly 30 or more days late: other household debt'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'OTHER'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_all'::text,'report'::text,'Share of balance newly 30 or more days late: all debt'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'Total'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_mortgage'::text,'report'::text,'Share of balance newly 90 or more days late: mortgages'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'MORTGAGE'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_heloc'::text,'report'::text,'Share of balance newly 90 or more days late: home equity lines of credit'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'HELOC'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_auto'::text,'report'::text,'Share of balance newly 90 or more days late: auto loans'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'AUTO'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_credit_card'::text,'report'::text,'Share of balance newly 90 or more days late: credit cards'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'CC'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_student_loan'::text,'report'::text,'Share of balance newly 90 or more days late: student loans'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'STUDENT LOAN'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_other'::text,'report'::text,'Share of balance newly 90 or more days late: other household debt'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'OTHER'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_all'::text,'report'::text,'Share of balance newly 90 or more days late: all debt'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'ALL'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('consumers_with_credit_report'::text,'state'::text,'Consumers with a credit report'::text,'consumers'::text,'population'::text,''::text,'People aged 18 or older with an Equifax credit report at the end of the fourth quarter, estimated from the New York Fed''s 5 percent sample.'::text), ('per_capita_auto'::text,'state'::text,'Auto loan debt per consumer'::text,'dollars per consumer with a credit report'::text,'auto'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident.'::text), ('per_capita_credit_card'::text,'state'::text,'Credit card debt per consumer'::text,'dollars per consumer with a credit report'::text,'creditcard'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident.'::text), ('per_capita_mortgage'::text,'state'::text,'Mortgage debt per consumer'::text,'dollars per consumer with a credit report'::text,'mortgage'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident. Home equity lines of credit are not included.'::text), ('per_capita_student_loan'::text,'state'::text,'Student loan debt per consumer'::text,'dollars per consumer with a credit report'::text,'studentloan'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident. Drawn from a 1 percent sample.'::text), ('per_capita_total'::text,'state'::text,'All household debt per consumer'::text,'dollars per consumer with a credit report'::text,'total'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident.'::text), ('state_pct_balance_90plus_auto'::text,'state'::text,'Share of auto loan debt 90 or more days late'::text,'percent'::text,'auto_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter.'::text), ('state_pct_balance_90plus_credit_card'::text,'state'::text,'Share of credit card debt 90 or more days late'::text,'percent'::text,'creditcard_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter.'::text), ('state_pct_balance_90plus_mortgage'::text,'state'::text,'Share of mortgage debt 90 or more days late'::text,'percent'::text,'mortgage_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter.'::text), ('state_pct_balance_90plus_student_loan'::text,'state'::text,'Share of student loan debt 90 or more days late or in default'::text,'percent'::text,'studentloan_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter. Includes loans in default. Drawn from a 1 percent sample.'::text)) measure(metric_key, file_scope, label, unit, source_table, source_column, basis);
+
+v gold_nyfed_hhdc.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column file_scope text
+    column source_table text
+    column source_column text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     file_scope,
+    body     source_table,
+    body     source_column,
+    body     'nyfed_hhdc:v1'::text AS schema_version
+    body    FROM gold_nyfed_hhdc.measure_definition;
+
+v gold_nyfed_hhdc.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'NYFED_HHDC'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label ||
+    body         CASE export.file_scope
+    body             WHEN 'state'::text THEN ' (state tables)'::text
+    body             ELSE ''::text
+    body         END AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['QUARTERLY'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_nyfed_hhdc', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Federal Reserve Bank of New York, Household Debt and Credit (New York Fed Consumer Credit Panel / Equifax)'::text AS source_name,
+    body     'government-statistical-program'::text AS source_type,
+    body     'https://www.newyorkfed.org/microeconomics/hhdc'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             ((max(grouped.max_period) / 10) || 'Q'::text) || (max(grouped.max_period) % 10) AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year * 10 + revision.quarter) AS max_period,
+    body                     max(revision.value) AS value
+    body                    FROM gold_nyfed_hhdc.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_nyfed_hhdc.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_nyfed_hhdc.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column file_scope text
+    column observation_basis text
+    column year integer
+    column quarter smallint
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column release_label text
+    column edition text
+    column attribution text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, year, quarter) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     file_scope,
+    body     observation_basis,
+    body     year,
+    body     quarter,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     release_label,
+    body     edition,
+    body     attribution,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_nyfed_hhdc.observation_revision revision
+    body   ORDER BY metric_key, geo_id, year, quarter, retrieved_at DESC, capture_id DESC;
+
+v gold_nyfed_hhdc.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column file_scope text
+    column observation_basis text
+    column year integer
+    column quarter smallint
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column release_label text
+    column edition text
+    column attribution text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.file_scope,
+    body     measure.observation_basis,
+    body     fact.period_year AS year,
+    body     fact.period_quarter AS quarter,
+    body     make_date(fact.period_year, 3 * fact.period_quarter - 2, 1) AS period_start,
+    body     (make_date(fact.period_year, 3 * fact.period_quarter - 2, 1) + '3 mons'::interval - '1 day'::interval)::date AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     file.release_label,
+    body     file.edition,
+    body     (('Source: New York Fed Consumer Credit Panel / Equifax. © '::text || file.edition_year) || ' Federal Reserve Bank of New York. Content from the New York Fed subject to '::text) || 'the Terms of Use at newyorkfed.org.'::text AS attribution,
+    body     file.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((((fact.period_year || 'Q'::text) || fact.period_quarter) || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_nyfed_hhdc.fact_figure fact
+    body      JOIN control.nyfed_hhdc_file file ON file.run_id = fact.run_id
+    body      JOIN gold_nyfed_hhdc.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE file.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
 v gold_pep.measure_export
     column source_object_key text
     column metric_display_name text
@@ -21446,6 +21694,67 @@ r silver_noaa_storm_events.zone_county
     constraint zone_county_zone_check CHECK ((zone ~ '^[0-9]{3}$'::text))
     index noaa_storm_events_zone_match_idx CREATE INDEX noaa_storm_events_zone_match_idx ON silver_noaa_storm_events.zone_county USING btree (state, zone, zone_name_key)
     index zone_county_pkey CREATE UNIQUE INDEX zone_county_pkey ON silver_noaa_storm_events.zone_county USING btree (zone_file, state, zone, county_fips5)
+
+r silver_nyfed_hhdc.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column period_year integer NOT NULL
+    column period_quarter smallint NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = 'not_published'::text))
+    constraint fact_figure_period_quarter_check CHECK (((period_quarter >= 1) AND (period_quarter <= 4)))
+    constraint fact_figure_period_year_check CHECK (((period_year >= 2003) AND (period_year <= 2100)))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, period_year, period_quarter, capture_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    constraint nyfed_hhdc_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint nyfed_hhdc_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_nyfed_hhdc.fact_figure USING btree (metric_key, geo_id, period_year, period_quarter, capture_id)
+    index nyfed_hhdc_fact_capture_idx CREATE INDEX nyfed_hhdc_fact_capture_idx ON silver_nyfed_hhdc.fact_figure USING btree (capture_id)
+    index nyfed_hhdc_fact_run_idx CREATE INDEX nyfed_hhdc_fact_run_idx ON silver_nyfed_hhdc.fact_figure USING btree (run_id)
+
+r silver_nyfed_hhdc.figure_place
+    column capture_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column run_id uuid NOT NULL
+    column place_code text NOT NULL
+    column geo_type text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint figure_place_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint figure_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint figure_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint figure_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint figure_place_pkey PRIMARY KEY (capture_id, geo_id)
+    constraint figure_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint nyfed_hhdc_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    index figure_place_pkey CREATE UNIQUE INDEX figure_place_pkey ON silver_nyfed_hhdc.figure_place USING btree (capture_id, geo_id)
+    index nyfed_hhdc_place_run_idx CREATE INDEX nyfed_hhdc_place_run_idx ON silver_nyfed_hhdc.figure_place USING btree (run_id)
+
+r silver_nyfed_hhdc.quarantine
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_nyfed_hhdc.quarantine USING btree (capture_id, error_code)
 
 r silver_pep.dim_measure
     column metric_code text NOT NULL

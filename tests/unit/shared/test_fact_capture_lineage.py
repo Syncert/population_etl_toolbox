@@ -190,6 +190,13 @@ FACTS = [
         "silver_bls_atus.fact_figure",
         "valid",
     ),
+    # A blank cell is `missing` with its reason.
+    FactContract(
+        "NYFED_HHDC",
+        SRC / "nyfed_hhdc/DDL/silver_nyfed_hhdc.sql",
+        "silver_nyfed_hhdc.fact_figure",
+        "valid",
+    ),
     # A withheld count or a modeled rate is `missing` with its reason.
     FactContract(
         "CDC_INJURY_DEATHS",

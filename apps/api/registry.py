@@ -1815,6 +1815,46 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="NYFED_HHDC",
+            latest_relation="gold_nyfed_hhdc.observation_latest",
+            released_relation="gold_nyfed_hhdc.observation_revision",
+            lineage_schema="gold_nyfed_hhdc",
+            lineage_relation="observation_revision",
+            # What households owe and how much of it is late: the nation each
+            # quarter and every state's fourth quarter (household-debt).
+            lineage_key_column="metric_key",
+            # A newer report restates history; the read orders the captures.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                ("quarter", "quarter::TEXT"),
+                # `report` (the quarterly report) or `state` (the state tables).
+                ("file_scope", "file_scope"),
+                ("missing_reason", "missing_reason"),
+                ("value_source", "value_source"),
+                # The source line and notice the New York Fed's terms require.
+                ("attribution", "attribution"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year", "quarter"),
+            released_order=("year", "quarter", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="CMS_MARKETPLACE",
             latest_relation="gold_cms_marketplace.observation_latest",
             released_relation="gold_cms_marketplace.observation_revision",
@@ -2971,6 +3011,12 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         SourceDiscovery(
             source_code="BLS_ATUS",
             display_name="How people spend the day (BLS, American Time Use Survey)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="NYFED_HHDC",
+            display_name="Household debt and delinquency (New York Fed Consumer Credit Panel / Equifax)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

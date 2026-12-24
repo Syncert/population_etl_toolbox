@@ -217,6 +217,11 @@
       "path": "src/data_ingestion_toolbox/bls_atus/DDL/silver_bls_atus.sql"
     },
     {
+      "id": "silver-nyfed-hhdc",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/DDL/silver_nyfed_hhdc.sql"
+    },
+    {
       "id": "silver-cdc-injury-deaths",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql"
@@ -477,6 +482,11 @@
       "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/gold_bls_atus.sql"
     },
     {
+      "id": "gold-nyfed-hhdc",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/gold_nyfed_hhdc.sql"
+    },
+    {
       "id": "gold-cdc-injury-deaths",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/gold_cdc_injury_deaths.sql"
@@ -705,6 +715,11 @@
       "id": "publisher-bls-atus",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-nyfed-hhdc",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/publisher.sql"
     },
     {
       "id": "publisher-cdc-injury-deaths",

@@ -106,7 +106,7 @@ make test-compose-smoke    # the Compose stack
 make test-web-smoke        # the live-stack frontend smoke
 ```
 
-**22 plans.**
+**23 plans.**
 
 | Plan | Complexity | Verification beyond the base tiers | Depends on |
 | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ make test-web-smoke        # the live-stack frontend smoke
 | [`group-quarters-by-type`](to_do/GROUP_QUARTERS_BY_TYPE_PLAN.md) | medium | `postgres` | -- |
 | [`health-insurance-premiums`](in_progress/HEALTH_INSURANCE_PREMIUMS_PLAN.md) | high | `postgres` | -- |
 | [`home-heating-fuel-prices`](in_progress/HOME_HEATING_FUEL_PRICES_PLAN.md) | medium | `browser`, `postgres` | `cost-of-living-section` |
+| [`household-debt`](in_progress/HOUSEHOLD_DEBT_PLAN.md) | medium | `postgres` | -- |
 | [`lodes-block-grain-for-dane`](to_do/LODES_BLOCK_GRAIN_FOR_DANE_PLAN.md) | medium | `postgres` | `block-population-and-age-for-dane` |
 | [`outbreak-calibration-sets`](to_do/OUTBREAK_CALIBRATION_SETS_PLAN.md) | high | `postgres` | `nursing-home-locations` |
 | [`publishing-approval-path`](to_do/THE_PUBLISHING_APPROVAL_PATH_PLAN.md) | high | `browser`, `postgres` | `self-service-accounts` |

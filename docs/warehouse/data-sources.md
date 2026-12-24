@@ -54,6 +54,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [Fair Market Rents and income limits](#hud_fmr_il) | HUD |  |  | ● |  |  |  |  | 2026–2027 | Monthly | Loaded |
 | [Gasoline, diesel and home energy prices](#eia) | Energy Information Administration | ● | ◌ |  |  |  |  | ● | 1973–2026 | Weekly | Partly loaded |
 | [Employer health premiums and deductibles](#ahrq_meps_ic) | Agency for Healthcare Research and Quality | ● | ● |  |  |  |  |  | 1996–2025 (no 2007) | Monthly | Not loaded yet |
+| [Household debt and delinquency](#nyfed_hhdc) | Federal Reserve Bank of New York | ● | ● |  |  |  |  |  | 2003–2026 | Monthly | Not loaded yet |
 | [Suicide, homicide and firearm injury deaths](#cdc_injury_deaths) | Centers for Disease Control and Prevention | ● | ● | ● |  |  |  |  | 2019–2026 | Monthly | Not loaded yet |
 | [Marketplace health plan premiums and enrollment](#cms_marketplace) | Centers for Medicare & Medicaid Services | ● | ● | ● |  |  |  |  | 2014–2027 | Monthly | Not loaded yet |
 | [County childcare prices](#dol_childcare) | DOL Women's Bureau |  |  | ● |  |  |  |  | 2008–2022 | Monthly | Not yet loaded |
@@ -462,6 +463,21 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Silver:** `silver_ahrq_meps_ic.fact_figure`, `silver_ahrq_meps_ic.figure_place`, `silver_ahrq_meps_ic.quarantine`
 - **Gold:** `gold_ahrq_meps_ic.observation_revision`, `gold_ahrq_meps_ic.observation_latest`
 - **Status:** Not loaded yet (added 2026-12-23, plan `HEALTH_INSURANCE_PREMIUMS_PLAN`).
+
+<a id="nyfed_hhdc"></a>
+### Household debt and delinquency (`NYFED_HHDC`)
+
+- **Publisher:** Federal Reserve Bank of New York, Household Debt and Credit (source: New York Fed Consumer Credit Panel / Equifax)
+- **Code:** `src/data_ingestion_toolbox/nyfed_hhdc` · DAG `nyfed_hhdc_ingest` · Monthly, 15th 15:00 UTC ([operations](../user-guides/NYFED_HHDC_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** the quarterly report five to seven weeks after each quarter; the state workbook each February
+- **Credential:** none
+- **Reuse terms:** copying and redistribution allowed with the source line "New York Fed Consumer Credit Panel / Equifax" and the New York Fed copyright notice; changes must be marked; no endorsement ([terms](https://www.newyorkfed.org/privacy/termsofuse)). Every gold row carries an `attribution` column.
+- **Years:** the nation every quarter from 2003 Q1; every state, DC and Puerto Rico at the fourth quarter of each year from 2003.
+- **Measures:** Nation: balances by loan type and total, share of debt in each stage of delinquency, share 90+ days late by loan type, shares newly 30+ and 90+ days late. States: debt per consumer with a credit report by loan type, share 90+ days late, consumers counted.
+- **Capture and control:** `control.nyfed_hhdc_file` (one row per read of a workbook)
+- **Silver:** `silver_nyfed_hhdc.fact_figure`, `silver_nyfed_hhdc.figure_place`, `silver_nyfed_hhdc.quarantine`
+- **Gold:** `gold_nyfed_hhdc.observation_revision`, `gold_nyfed_hhdc.observation_latest`
+- **Status:** Not loaded yet (added 2026-12-24, plan `HOUSEHOLD_DEBT_PLAN`).
 
 <a id="cdc_injury_deaths"></a>
 ### Suicide, homicide and firearm injury deaths (`CDC_INJURY_DEATHS`)

@@ -45,6 +45,7 @@ from data_ingestion_toolbox.vehicle_registrations import schema as vehicle_schem
 from data_ingestion_toolbox.religion_census import schema as religion_schema
 from data_ingestion_toolbox.ahrq_meps_ic import schema as meps_schema
 from data_ingestion_toolbox.bls_atus import schema as atus_schema
+from data_ingestion_toolbox.nyfed_hhdc import schema as hhdc_schema
 from data_ingestion_toolbox.cdc_injury_deaths import schema as injury_schema
 from data_ingestion_toolbox.cms_marketplace import schema as marketplace_schema
 from data_ingestion_toolbox.census_saipe_sahie import schema as sae_schema
@@ -184,6 +185,13 @@ SOURCES = [
         "ingest_batch_",
         atus_schema,
         "BLS_ATUS",
+    ),
+    (
+        "nyfed_hhdc_ingest",
+        "ensure_nyfed_hhdc_schema",
+        "ingest_batch_",
+        hhdc_schema,
+        "NYFED_HHDC",
     ),
     (
         "cdc_injury_deaths_ingest",

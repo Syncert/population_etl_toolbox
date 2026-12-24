@@ -4,7 +4,7 @@
 
 Every dataset the Parquet export writes, for querying with DuckDB or any Parquet reader. How to open them, and the rules the figures follow: [ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md](../user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md).
 
-**213 datasets from 44 sources:** 200 published, 13 derived; 47 of them `_history` datasets that keep every release.
+**217 datasets from 45 sources:** 204 published, 13 derived; 48 of them `_history` datasets that keep every release.
 
 - **In DuckDB** a dataset is the view `<source>.<dataset>` in `catalog/warehouse.duckdb`. **In other readers** its files are under `data/<source>/<dataset>/`.
 - **Files cut by** names the partition columns: folders are named after them, and they are in the files too. A filter on them reads only the matching files.
@@ -34,6 +34,7 @@ Every dataset the Parquet export writes, for querying with DuckDB or any Parquet
 | [`cms_ltc`](#cms_ltc) | `observations`, `facilities`, `measures`, `observations_history`, `facilities_history` |
 | [`bls_atus`](#bls_atus) | `observations`, `measures`, `series_definitions`, `observations_history` |
 | [`ahrq_meps_ic`](#ahrq_meps_ic) | `observations`, `measures`, `measure_definitions`, `observations_history` |
+| [`nyfed_hhdc`](#nyfed_hhdc) | `observations`, `measures`, `measure_definitions`, `observations_history` |
 | [`cdc_injury_deaths`](#cdc_injury_deaths) | `observations`, `measures`, `measure_definitions`, `observations_history` |
 | [`cms_marketplace`](#cms_marketplace) | `observations`, `county_rating_areas`, `state_coverage`, `measures`, `measure_definitions`, `observations_history` |
 | [`dol_childcare`](#dol_childcare) | `observations`, `measures`, `measure_definitions`, `observations_history` |
@@ -556,6 +557,33 @@ Copies `gold_ahrq_meps_ic.observation_revision`. Kind: published. Files cut by: 
 Note: Every release's figures, beside the newest in ahrq_meps_ic.observations.
 
 Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `standard_error` DECIMAL · `standard_error_source` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+## nyfed_hhdc
+
+### `nyfed_hhdc.observations`
+
+Copies `gold_nyfed_hhdc.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `file_scope` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `quarter` SMALLINT · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `release_label` VARCHAR · `edition` VARCHAR · `attribution` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `nyfed_hhdc.measures`
+
+Copies `gold_nyfed_hhdc.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `file_scope` VARCHAR · `source_table` VARCHAR · `source_column` VARCHAR · `schema_version` VARCHAR
+
+### `nyfed_hhdc.measure_definitions`
+
+Copies `gold_nyfed_hhdc.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `file_scope` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `source_table` VARCHAR · `source_column` VARCHAR · `observation_basis` VARCHAR
+
+### `nyfed_hhdc.observations_history`
+
+Copies `gold_nyfed_hhdc.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in nyfed_hhdc.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `file_scope` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `quarter` SMALLINT · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `release_label` VARCHAR · `edition` VARCHAR · `attribution` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
 
 ## cdc_injury_deaths
 

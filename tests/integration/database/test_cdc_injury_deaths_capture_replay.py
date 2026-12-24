@@ -1,6 +1,6 @@
 """Real PostgreSQL CDC injury death capture-to-gold contract.
 
-Covers: ETL-147
+Covers: ETL-148
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _latest(factory, metric_key: str, geo_id: str) -> dict[tuple, tuple]:
 
 
 def test_counts_stay_withheld_and_modeled_rates_are_not_served(warehouse) -> None:
-    """Covers: ETL-147 — CDC's counts, its withheld counts and no model figures."""
+    """Covers: ETL-148 — CDC's counts, its withheld counts and no model figures."""
     assert _outcome(warehouse, cdc_injury_deaths_read_reconciliation).result == (
         "not_applicable"
     )
@@ -135,7 +135,7 @@ def test_counts_stay_withheld_and_modeled_rates_are_not_served(warehouse) -> Non
 def test_an_unchanged_dataset_is_not_read_and_a_change_stores_only_what_changed(
     warehouse,
 ) -> None:
-    """Covers: ETL-147 — rowsUpdatedAt gates the read; CHURN RULE on a full re-read."""
+    """Covers: ETL-148 — rowsUpdatedAt gates the read; CHURN RULE on a full re-read."""
     first = injury.run_dataset(warehouse, "state")
     stored = first["stored"]
     assert stored == first["figures"]
@@ -180,7 +180,7 @@ def test_an_unchanged_dataset_is_not_read_and_a_change_stores_only_what_changed(
 def test_a_dataset_changed_mid_read_or_unreadable_is_refused_and_serves_nothing(
     warehouse,
 ) -> None:
-    """Covers: ETL-147 — quarantined, asked for again, and failed by DQ-INJURY-003."""
+    """Covers: ETL-148 — quarantined, asked for again, and failed by DQ-INJURY-003."""
     moving = injury.FixtureClient(updated_after={"nation": 1900000001})
     result = injury.run_dataset(warehouse, "nation", client=moving)
     assert (result["status"], result["stored"]) == ("quarantined", 0)

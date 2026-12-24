@@ -2,7 +2,7 @@
 
 Each registered dataset's view document and first page. No credential.
 
-Covers: EXT-038
+Covers: EXT-039
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ CONFIG = CdcInjuryDeathsConfig(page_size=1000, max_attempts=2)
 
 @pytest.mark.parametrize("dataset", DATASETS, ids=[item.level for item in DATASETS])
 def test_each_dataset_answers_with_its_registered_columns_and_parses(dataset) -> None:
-    """Covers: EXT-038 — columns, intents and periods are as registered."""
+    """Covers: EXT-039 — columns, intents and periods are as registered."""
     view, _result = observe_external_call(
         f"cdc_injury_deaths:{dataset.dataset_id}:view",
         lambda: fetch_view(dataset, config=CONFIG),
@@ -80,5 +80,5 @@ def test_each_dataset_answers_with_its_registered_columns_and_parses(dataset) ->
 def test_outages_classify_apart_from_contract_changes(
     error: BaseException, expected: str
 ) -> None:
-    """Covers: EXT-038 — an outage is not reported as a contract regression."""
+    """Covers: EXT-039 — an outage is not reported as a contract regression."""
     assert classify_external_failure(error) == expected

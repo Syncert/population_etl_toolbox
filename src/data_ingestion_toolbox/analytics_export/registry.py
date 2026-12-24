@@ -484,6 +484,14 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     *_measures("ahrq_meps_ic", "gold_ahrq_meps_ic", definitions=True),
     _published(
+        "nyfed_hhdc",
+        "observations",
+        "gold_nyfed_hhdc.observation_latest",
+        sort_by=("metric_key", "geo_id", "year", "quarter"),
+        period_column="period_end",
+    ),
+    *_measures("nyfed_hhdc", "gold_nyfed_hhdc", definitions=True),
+    _published(
         "cdc_injury_deaths",
         "observations",
         "gold_cdc_injury_deaths.observation_latest",
@@ -983,6 +991,7 @@ _REVISIONS: dict[str, str] = {
     "gold_cms_ltc.facility_latest": "gold_cms_ltc.facility_history",
     "gold_ahrq_meps_ic.observation_latest": "gold_ahrq_meps_ic.observation_revision",
     "gold_bls_atus.observation_latest": "gold_bls_atus.observation_revision",
+    "gold_nyfed_hhdc.observation_latest": "gold_nyfed_hhdc.observation_revision",
     "gold_cdc_injury_deaths.observation_latest": (
         "gold_cdc_injury_deaths.observation_revision"
     ),

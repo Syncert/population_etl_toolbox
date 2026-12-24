@@ -2,7 +2,7 @@
 
 The rows are CDC's own (tests/fixtures/cdc_injury_deaths/SOURCE_NOTES.md).
 
-Covers: ETL-147
+Covers: ETL-148
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def _figure(parsed, metric_key: str, geo_id: str, kind: str, start: date):
 
 
 def test_the_registry_names_three_datasets_and_ten_measures() -> None:
-    """Covers: ETL-147 — county, state and nation; a count and a rate per intent."""
+    """Covers: ETL-148 — county, state and nation; a count and a rate per intent."""
     assert [(item.level, item.dataset_id) for item in DATASETS] == [
         ("county", "psx4-wq38"),
         ("state", "fpsi-y8tj"),
@@ -83,7 +83,7 @@ def test_the_registry_names_three_datasets_and_ten_measures() -> None:
 
 
 def test_the_measures_equal_the_gold_definition() -> None:
-    """Covers: ETL-147 — measure_definition lists exactly the registry's measures."""
+    """Covers: ETL-148 — measure_definition lists exactly the registry's measures."""
     text = GOLD_DDL.read_text(encoding="utf-8")
     listed = set(
         re.findall(r"\('([a-z_]+)',\s*'([A-Za-z_]+)',\s*'([^']+)',\s*'([^']+)',", text)
@@ -94,7 +94,7 @@ def test_the_measures_equal_the_gold_definition() -> None:
 
 
 def test_a_county_read_keeps_cdc_counts_and_never_a_modeled_rate() -> None:
-    """Covers: ETL-147 — published counts and observed rates only."""
+    """Covers: ETL-148 — published counts and observed rates only."""
     parsed = _parsed("county")
     assert parsed.quarantined is None
     assert (parsed.rows_read, parsed.rows_set_aside) == (210, 35)
@@ -158,7 +158,7 @@ def test_a_county_read_keeps_cdc_counts_and_never_a_modeled_rate() -> None:
 
 
 def test_state_and_national_reads() -> None:
-    """Covers: ETL-147 — a state's withheld count; the nation by month, year and window."""
+    """Covers: ETL-148 — a state's withheld count; the nation by month, year and window."""
     state = _parsed("state")
     vermont = _figure(
         state, "firearm_homicide_deaths", "state:50", "year", date(2019, 1, 1)
@@ -193,7 +193,7 @@ def test_state_and_national_reads() -> None:
 def test_a_read_not_as_registered_is_refused_whole(
     level: str, field: str, text: str, code: str
 ) -> None:
-    """Covers: ETL-147 — one bad row refuses the read; nothing is half-kept."""
+    """Covers: ETL-148 — one bad row refuses the read; nothing is half-kept."""
     rows = copy.deepcopy(fixture_rows(level))
     target = next(row for row in rows if row["intent"] != "Drug_OD")
     target[field] = text
@@ -203,7 +203,7 @@ def test_a_read_not_as_registered_is_refused_whole(
 
 
 def test_a_repeated_row_is_refused() -> None:
-    """Covers: ETL-147 — the same intent, place and period twice."""
+    """Covers: ETL-148 — the same intent, place and period twice."""
     rows = copy.deepcopy(fixture_rows("state"))
     twin = dict(next(row for row in rows if row["intent"] == "All_Suicide"))
     twin[":id"] = "row-twin"
@@ -213,7 +213,7 @@ def test_a_repeated_row_is_refused() -> None:
 
 
 def test_pages_are_asked_for_in_row_id_order() -> None:
-    """Covers: ETL-147 — the fixed order that keeps pages from overlapping."""
+    """Covers: ETL-148 — the fixed order that keeps pages from overlapping."""
     assert page_parameters(offset=100, limit=50) == {
         "$select": ":id, *",
         "$order": ":id",
@@ -248,7 +248,7 @@ def _response(status: int, body: bytes) -> httpx.Response:
 
 
 def test_a_refusal_is_not_retried_and_a_wrong_shape_is_not_kept() -> None:
-    """Covers: ETL-147 — a 4xx is never worked around; a non-list page is refused."""
+    """Covers: ETL-148 — a 4xx is never worked around; a non-list page is refused."""
     config = CdcInjuryDeathsConfig(max_attempts=3, min_spacing_seconds=0)
     refusing = _Answers(_response(403, b"no"))
     with pytest.raises(CdcInjuryFetchError) as refused:

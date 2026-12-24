@@ -56,6 +56,7 @@ EXPECTED_DAG_IDS = {
     "vehicle_registrations_ingest",
     "religion_census_ingest",
     "ahrq_meps_ic_ingest",
+    "nyfed_hhdc_ingest",
     "cdc_injury_deaths_ingest",
     "cms_marketplace_ingest",
     "census_govfin_ingest",
@@ -134,6 +135,7 @@ EXPECTED_SCHEDULES = {
     "ahrq_meps_ic_ingest": "0 16 13 * *",
     # Monthly, mid-month: away from bls_ingest on the 1st (one BLS key).
     "bls_atus_ingest": "0 14 15 * *",
+    "nyfed_hhdc_ingest": "0 15 15 * *",
     "cdc_injury_deaths_ingest": "0 16 22 * *",
     "cms_marketplace_ingest": "0 15 11 * *",
     # Monthly: annual finances publish each autumn, QTAX a quarter after the
@@ -238,6 +240,7 @@ EXPECTED_DEFAULT_RETRIES = {
     "religion_census_ingest": 2,
     "ahrq_meps_ic_ingest": 2,
     "bls_atus_ingest": 2,
+    "nyfed_hhdc_ingest": 2,
     "cdc_injury_deaths_ingest": 2,
     "cms_marketplace_ingest": 2,
     "census_govfin_ingest": 2,
@@ -283,6 +286,7 @@ EXPECTED_INGEST_POOLS = {
     "dol_childcare_ingest": "dol_childcare_files",
     "ahrq_meps_ic_ingest": "ahrq_meps_ic_files",
     "bls_atus_ingest": "bls_api",
+    "nyfed_hhdc_ingest": "nyfed_hhdc_files",
     "cdc_injury_deaths_ingest": "cdc_injury_deaths_files",
     "cms_marketplace_ingest": "cms_marketplace_files",
     "eia_retail_gasoline_ingest": "eia_api",

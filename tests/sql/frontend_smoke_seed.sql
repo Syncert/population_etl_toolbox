@@ -124,6 +124,7 @@ INSERT INTO control.ingestion_run (run_id, source_code, status) VALUES
     ('00000000-0000-4000-8000-000000000ca5', 'CMS_MARKETPLACE', 'success'),
     ('00000000-0000-4000-8000-000000000ca6', 'AHRQ_MEPS_IC', 'success'),
     ('00000000-0000-4000-8000-00000000a705', 'BLS_ATUS', 'success'),
+    ('00000000-0000-4000-8000-000000000dd1', 'NYFED_HHDC', 'success'),
     ('00000000-0000-4000-8000-000000000c1d', 'CDC_INJURY_DEATHS', 'success'),
     ('00000000-0000-4000-8000-000000000dc0', 'DOL_CHILDCARE', 'success'),
     ('00000000-0000-4000-8000-000000000dec', 'CENSUS_DECENNIAL', 'success'),
@@ -204,6 +205,8 @@ INSERT INTO control.ingestion_request (
      'AHRQ_MEPS_IC', 'smoke://seed', '{}'::JSONB, '782b52e15984f43dea2d07c18fb3ae20283ccbc76011becb4e2c3fd8a1e27a50', 'captured'),
     ('00000000-0000-4000-9000-00000000a705', '00000000-0000-4000-8000-00000000a705',
      'BLS_ATUS', 'smoke://seed', '{}'::JSONB, '27c88980ab8d11821e382365b8d169ca00b219666e6fc2d00f626eb445d33b30', 'captured'),
+    ('00000000-0000-4000-9000-000000000dd1', '00000000-0000-4000-8000-000000000dd1',
+     'NYFED_HHDC', 'smoke://seed', '{}'::JSONB, 'df05653b75a6dec6e5d3957c8ab4e8f52195d50a95cd15a813bd91626983e2f5', 'captured'),
     ('00000000-0000-4000-9000-000000000c1d', '00000000-0000-4000-8000-000000000c1d',
      'CDC_INJURY_DEATHS', 'smoke://seed', '{}'::JSONB, 'd95ef1b294086e11b49411558dda59bb36b46ca2046d1586900e784a70008f56', 'captured'),
     ('00000000-0000-4000-9000-000000000dc0', '00000000-0000-4000-8000-000000000dc0',
@@ -350,6 +353,10 @@ INSERT INTO raw_capture.response_capture (
     ('00000000-0000-4000-a000-00000000a705', '00000000-0000-4000-9000-00000000a705',
      '00000000-0000-4000-8000-00000000a705', 'BLS_ATUS', 'smoke://seed', '{}'::JSONB,
      '27c88980ab8d11821e382365b8d169ca00b219666e6fc2d00f626eb445d33b30', '2098-12-31 00:00:00+00', 200, '{}'::JSONB, 'application/json',
+     '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'),
+    ('00000000-0000-4000-a000-000000000dd1', '00000000-0000-4000-9000-000000000dd1',
+     '00000000-0000-4000-8000-000000000dd1', 'NYFED_HHDC', 'smoke://seed', '{}'::JSONB,
+     'df05653b75a6dec6e5d3957c8ab4e8f52195d50a95cd15a813bd91626983e2f5', '2098-12-31 00:00:00+00', 200, '{}'::JSONB, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
      '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'),
     ('00000000-0000-4000-a000-000000000c1d', '00000000-0000-4000-9000-000000000c1d',
      '00000000-0000-4000-8000-000000000c1d', 'CDC_INJURY_DEATHS', 'smoke://seed', '{}'::JSONB,
@@ -1581,6 +1588,31 @@ FROM silver_ref.dim_geo_entity WHERE geo_id = 'us:1'
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- Household debt -- one state's debt per consumer from a published state
+-- workbook. STATE only.
+-- ---------------------------------------------------------------------------
+
+INSERT INTO control.nyfed_hhdc_file (
+    run_id, file_scope, release_label, capture_id, edition, edition_year,
+    place_count, figure_count, status, published_at
+) VALUES (
+    '00000000-0000-4000-8000-000000000dd1', 'state', 'current', '00000000-0000-4000-a000-000000000dd1',
+    'State Level Household Debt Statistics 2003-2098, February 2099', 2099,
+    1, 1, 'published', '2098-12-31 00:00:00+00'
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_nyfed_hhdc.fact_figure (
+    metric_key, geo_id, period_year, period_quarter, capture_id, run_id, geo_sk,
+    geo_type, geography_status, value, value_source, value_status, retrieved_at
+)
+SELECT 'per_capita_total', geo_id, 2098, 4,
+       '00000000-0000-4000-a000-000000000dd1', '00000000-0000-4000-8000-000000000dd1',
+       geo_sk, geo_type, 'resolved', 49210, '49210', 'valid',
+       '2098-12-31 00:00:00+00'
+FROM silver_ref.dim_geo_entity WHERE geo_id = 'state:55'
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- Injury deaths -- one county's suicide deaths in a year from a published
 -- read. COUNTY only.
 -- ---------------------------------------------------------------------------
@@ -1998,6 +2030,7 @@ UNION ALL SELECT source_code, publisher_contract_version, source_object_key, sou
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_cms_marketplace.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_ahrq_meps_ic.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_bls_atus.metric_publisher
+UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_nyfed_hhdc.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_cdc_injury_deaths.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_dol_childcare.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_census_decennial.metric_publisher
