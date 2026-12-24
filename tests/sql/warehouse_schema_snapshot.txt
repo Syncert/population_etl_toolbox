@@ -338,6 +338,52 @@ r control.cdc_ilinet_release
     index cdc_ilinet_release_pkey CREATE UNIQUE INDEX cdc_ilinet_release_pkey ON control.cdc_ilinet_release USING btree (release_id)
     index cdc_ilinet_release_status_idx CREATE INDEX cdc_ilinet_release_status_idx ON control.cdc_ilinet_release USING btree (status, created_at)
 
+r control.cdc_injury_deaths_page
+    column run_id uuid NOT NULL
+    column page_number integer NOT NULL
+    column capture_id uuid NOT NULL
+    column row_count integer NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cdc_injury_deaths_page_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint cdc_injury_deaths_page_page_number_check CHECK ((page_number >= 0))
+    constraint cdc_injury_deaths_page_pkey PRIMARY KEY (run_id, page_number)
+    constraint cdc_injury_deaths_page_row_count_check CHECK ((row_count >= 0))
+    constraint cdc_injury_deaths_page_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.cdc_injury_deaths_snapshot(run_id)
+    index cdc_injury_deaths_page_capture_idx CREATE INDEX cdc_injury_deaths_page_capture_idx ON control.cdc_injury_deaths_page USING btree (capture_id)
+    index cdc_injury_deaths_page_pkey CREATE UNIQUE INDEX cdc_injury_deaths_page_pkey ON control.cdc_injury_deaths_page USING btree (run_id, page_number)
+
+r control.cdc_injury_deaths_snapshot
+    column run_id uuid NOT NULL
+    column dataset_level text NOT NULL
+    column dataset_id text NOT NULL
+    column view_capture_id uuid NOT NULL
+    column rows_updated_at bigint NOT NULL
+    column page_count integer NOT NULL DEFAULT 0
+    column row_count integer NOT NULL DEFAULT 0
+    column set_aside_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column stored_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column parser_contract text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cdc_injury_deaths_snapshot_dataset_id_check CHECK ((dataset_id ~ '^[a-z0-9]{4}-[a-z0-9]{4}$'::text))
+    constraint cdc_injury_deaths_snapshot_dataset_level_check CHECK ((dataset_level = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint cdc_injury_deaths_snapshot_figure_count_check CHECK ((figure_count >= 0))
+    constraint cdc_injury_deaths_snapshot_page_count_check CHECK ((page_count >= 0))
+    constraint cdc_injury_deaths_snapshot_pkey PRIMARY KEY (run_id)
+    constraint cdc_injury_deaths_snapshot_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint cdc_injury_deaths_snapshot_row_count_check CHECK ((row_count >= 0))
+    constraint cdc_injury_deaths_snapshot_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint cdc_injury_deaths_snapshot_set_aside_count_check CHECK ((set_aside_count >= 0))
+    constraint cdc_injury_deaths_snapshot_status_check CHECK ((status = ANY (ARRAY['capturing'::text, 'captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint cdc_injury_deaths_snapshot_stored_count_check CHECK ((stored_count >= 0))
+    constraint cdc_injury_deaths_snapshot_stored_within_read CHECK ((stored_count <= figure_count))
+    constraint cdc_injury_deaths_snapshot_view_capture_id_fkey FOREIGN KEY (view_capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    index cdc_injury_deaths_snapshot_level_idx CREATE INDEX cdc_injury_deaths_snapshot_level_idx ON control.cdc_injury_deaths_snapshot USING btree (dataset_level, status, created_at)
+    index cdc_injury_deaths_snapshot_pkey CREATE UNIQUE INDEX cdc_injury_deaths_snapshot_pkey ON control.cdc_injury_deaths_snapshot USING btree (run_id)
+
 r control.cdc_release_page
     column run_id uuid NOT NULL
     column asset_id text NOT NULL
@@ -4631,6 +4677,221 @@ v gold_cdc_ilinet.metric_publisher
     body             max(served_row.published_at) AS publication_time
     body            FROM gold_cdc_ilinet.area_revision served_row
     body           WHERE served_row.measure_id = measure.measure_id) served ON served.publication_time IS NOT NULL;
+
+v gold_cdc_injury_deaths.measure_definition
+    column metric_key text
+    column measure_id text
+    column intent_code text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    body SELECT metric_key,
+    body     metric_key AS measure_id,
+    body     intent_code,
+    body     label AS measure_label,
+    body     unit,
+    body     (((((((definition || ' '::text) ||
+    body         CASE
+    body             WHEN unit = 'deaths'::text THEN ('The number of deaths of residents of the place, as CDC counts them. '::text || 'CDC withholds counts from 1 to 9 ("1-9", served as suppressed, never '::text) || 'as zero) and for a few counties states only a range such as "10-50". '::text
+    body             ELSE (('Deaths per 100,000 residents, as CDC states it; national monthly rates are '::text || 'stated at a yearly pace. Where CDC''s Bayesian model made the rate '::text) || '(counties with 1 to 9 deaths), the rate is not shown here; CDC''s '::text) || 'unstable rates are not shown either. '::text
+    body         END) || 'Firearm deaths include firearm suicides and firearm homicides, so these measures '::text) || 'overlap and are not to be added together. Periods: calendar years from 2019 and '::text) || 'the latest trailing twelve months; the nation also by month. Recent periods are '::text) || 'provisional and CDC revises them. Source: Centers for Disease Control and '::text) || 'Prevention, Mapping Injury, Overdose, and Violence, from National Vital '::text) || 'Statistics System death certificates.'::text AS observation_basis
+    body    FROM ( VALUES ('suicide_deaths'::text,'All_Suicide'::text,'Suicide deaths'::text,'deaths'::text,'Deaths from suicide, by any method.'::text), ('suicide_death_rate'::text,'All_Suicide'::text,'Suicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from suicide, by any method.'::text), ('homicide_deaths'::text,'All_Homicide'::text,'Homicide deaths'::text,'deaths'::text,'Deaths from homicide, by any method.'::text), ('homicide_death_rate'::text,'All_Homicide'::text,'Homicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from homicide, by any method.'::text), ('firearm_deaths'::text,'FA_Deaths'::text,'Firearm injury deaths'::text,'deaths'::text,'Deaths from any firearm injury: suicide, homicide, unintentional, legal intervention '::text || 'and undetermined intent.'::text), ('firearm_death_rate'::text,'FA_Deaths'::text,'Firearm injury deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from any firearm injury: suicide, homicide, unintentional, legal intervention '::text || 'and undetermined intent.'::text), ('firearm_suicide_deaths'::text,'FA_Suicide'::text,'Firearm suicide deaths'::text,'deaths'::text,'Deaths from firearm suicide.'::text), ('firearm_suicide_death_rate'::text,'FA_Suicide'::text,'Firearm suicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from firearm suicide.'::text), ('firearm_homicide_deaths'::text,'FA_Homicide'::text,'Firearm homicide deaths'::text,'deaths'::text,'Deaths from firearm homicide.'::text), ('firearm_homicide_death_rate'::text,'FA_Homicide'::text,'Firearm homicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from firearm homicide.'::text)) measure(metric_key, intent_code, label, unit, definition);
+
+v gold_cdc_injury_deaths.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column intent_code text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     intent_code,
+    body     'cdc_injury_deaths:v1'::text AS schema_version
+    body    FROM gold_cdc_injury_deaths.measure_definition;
+
+v gold_cdc_injury_deaths.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'CDC_INJURY_DEATHS'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     served.valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_cdc_injury_deaths', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Centers for Disease Control and Prevention, Mapping Injury, Overdose, and Violence'::text AS source_name,
+    body     'government-public-health'::text AS source_type,
+    body     'https://www.cdc.gov/injury-violence-data/data-vis/index.html'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             COALESCE(array_agg(DISTINCT grouped.time_grain ORDER BY grouped.time_grain) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_time_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                         CASE revision.period_type
+    body                             WHEN 'year'::text THEN 'ANNUAL'::text
+    body                             WHEN 'month'::text THEN 'MONTHLY'::text
+    body                             ELSE 'TRAILING_12_MONTHS'::text
+    body                         END AS time_grain,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_cdc_injury_deaths.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, (
+    body                         CASE revision.period_type
+    body                             WHEN 'year'::text THEN 'ANNUAL'::text
+    body                             WHEN 'month'::text THEN 'MONTHLY'::text
+    body                             ELSE 'TRAILING_12_MONTHS'::text
+    body                         END), revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_cdc_injury_deaths.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_cdc_injury_deaths.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column period_type text
+    column year integer
+    column period_start date
+    column period_end date
+    column period_label text
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column data_as_of date
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column source_row_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, period_type, period_start, period_end) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     period_type,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     period_label,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     data_as_of,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     source_row_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_cdc_injury_deaths.observation_revision revision
+    body   ORDER BY metric_key, geo_id, period_type, period_start, period_end, published_at DESC, capture_id DESC;
+
+v gold_cdc_injury_deaths.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column period_type text
+    column year integer
+    column period_start date
+    column period_end date
+    column period_label text
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column data_as_of date
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column source_row_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.observation_basis,
+    body     fact.period_type,
+    body     EXTRACT(year FROM fact.period_end)::integer AS year,
+    body     fact.period_start,
+    body     fact.period_end,
+    body     fact.period_label,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.data_as_of,
+    body     snapshot.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((((((fact.period_type || '|'::text) || fact.period_start) || '|'::text) || fact.period_end) || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.source_row_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_cdc_injury_deaths.fact_figure fact
+    body      JOIN control.cdc_injury_deaths_snapshot snapshot ON snapshot.run_id = fact.run_id
+    body      JOIN gold_cdc_injury_deaths.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE snapshot.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
 
 v gold_census.acs_tract_comparable
     column geo_id text
@@ -17984,6 +18245,72 @@ r silver_cdc_ilinet.week_value
     index cdc_ilinet_week_value_capture_idx CREATE INDEX cdc_ilinet_week_value_capture_idx ON silver_cdc_ilinet.week_value USING btree (capture_id)
     index cdc_ilinet_week_value_region_idx CREATE INDEX cdc_ilinet_week_value_region_idx ON silver_cdc_ilinet.week_value USING btree (region, measure_id, week_start)
     index week_value_pkey CREATE UNIQUE INDEX week_value_pkey ON silver_cdc_ilinet.week_value USING btree (region_type, region, mmwr_year, mmwr_week, measure_id, release_id)
+
+r silver_cdc_injury_deaths.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column period_type text NOT NULL
+    column period_start date NOT NULL
+    column period_end date NOT NULL
+    column run_id uuid NOT NULL
+    column capture_id uuid NOT NULL
+    column source_row_id text NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text NOT NULL
+    column value_status text NOT NULL
+    column missing_reason text
+    column data_as_of date NOT NULL
+    column period_label text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint cdc_injury_deaths_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint cdc_injury_deaths_fact_modeled_not_carried CHECK (((missing_reason IS DISTINCT FROM 'modeled'::text) OR ((value IS NULL) AND (value_source = 'rate_m=1'::text))))
+    constraint cdc_injury_deaths_fact_period_order CHECK ((period_end >= period_start))
+    constraint cdc_injury_deaths_fact_valid_has_no_reason CHECK (((value_status <> 'valid'::text) OR (missing_reason IS NULL)))
+    constraint cdc_injury_deaths_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['suppressed'::text, 'range_only'::text, 'modeled'::text, 'unstable'::text])))
+    constraint fact_figure_period_type_check CHECK ((period_type = ANY (ARRAY['year'::text, 'month'::text, 'trailing_12_months'::text])))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, period_type, period_start, period_end, run_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_value_check CHECK ((value >= (0)::numeric))
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    index cdc_injury_deaths_fact_capture_idx CREATE INDEX cdc_injury_deaths_fact_capture_idx ON silver_cdc_injury_deaths.fact_figure USING btree (capture_id)
+    index cdc_injury_deaths_fact_geo_idx CREATE INDEX cdc_injury_deaths_fact_geo_idx ON silver_cdc_injury_deaths.fact_figure USING btree (geo_id)
+    index cdc_injury_deaths_fact_metric_geo_idx CREATE INDEX cdc_injury_deaths_fact_metric_geo_idx ON silver_cdc_injury_deaths.fact_figure USING btree (metric_key, geo_id)
+    index cdc_injury_deaths_fact_run_idx CREATE INDEX cdc_injury_deaths_fact_run_idx ON silver_cdc_injury_deaths.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_cdc_injury_deaths.fact_figure USING btree (metric_key, geo_id, period_type, period_start, period_end, run_id)
+
+r silver_cdc_injury_deaths.figure_place
+    column run_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column geo_type text NOT NULL
+    column source_geo_code text NOT NULL
+    column place_name text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cdc_injury_deaths_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    constraint figure_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint figure_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint figure_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint figure_place_pkey PRIMARY KEY (run_id, geo_id)
+    constraint figure_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index figure_place_pkey CREATE UNIQUE INDEX figure_place_pkey ON silver_cdc_injury_deaths.figure_place USING btree (run_id, geo_id)
+
+r silver_cdc_injury_deaths.quarantine
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_pkey PRIMARY KEY (run_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_cdc_injury_deaths.quarantine USING btree (run_id, error_code)
 
 r silver_census.fact_demographics
     column demographic_sk bigint NOT NULL DEFAULT nextval('silver_census.fact_demographics_demographic_sk_seq'::regclass)

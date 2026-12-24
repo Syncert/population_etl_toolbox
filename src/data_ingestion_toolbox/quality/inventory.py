@@ -96,6 +96,7 @@ SOURCES: tuple[str, ...] = (
     "AHRQ_MEPS_IC",
     "BLS_ATUS",
     "NYFED_HHDC",
+    "CDC_INJURY_DEATHS",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
     "BLS_QCEW",
@@ -3639,6 +3640,112 @@ _NYFED_HHDC_OBJECTS: tuple[WarehouseObject, ...] = (
 )
 
 # ---------------------------------------------------------------------------
+# Suicide, homicide and firearm injury deaths (CDC).
+# ---------------------------------------------------------------------------
+
+_CDC_INJURY_DEATHS_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.cdc_injury_deaths_snapshot",
+        "control",
+        "CDC_INJURY_DEATHS",
+        grain="run_id (one read of one dataset)",
+        lineage="raw_capture.response_capture",
+        scope_method="the county, state and national datasets of cdc_injury_deaths/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "control.cdc_injury_deaths_page",
+        "control",
+        "CDC_INJURY_DEATHS",
+        grain="run_id, page_number",
+        lineage="raw_capture.response_capture",
+        scope_method="every page of a read that was not unchanged",
+        cadence="per capture",
+        empty_behavior="empty only before the first full read",
+    ),
+    _obj(
+        "silver_cdc_injury_deaths.figure_place",
+        "silver",
+        "CDC_INJURY_DEATHS",
+        grain="run_id, geo_id",
+        lineage="raw_capture.response_capture",
+        scope_method="each county, state and the nation a read names",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_cdc_injury_deaths.quarantine",
+        "silver",
+        "CDC_INJURY_DEATHS",
+        grain="run_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="reads refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every read was accepted",
+    ),
+    _obj(
+        "silver_cdc_injury_deaths.fact_figure",
+        "silver",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key, geo_id, period_type, period_start, period_end, run_id",
+        lineage="raw_capture.response_capture",
+        scope_method="figures new or changed since the last published read",
+        cadence="per replay",
+        empty_behavior="a withheld count, a modeled or unstable rate is retained as missing with the reason",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.measure_definition",
+        "gold",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key",
+        scope_method="the measures of cdc_injury_deaths/registry.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.observation_revision",
+        "gold",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key, geo_id, period_type, period_start, period_end, run_id (published reads only)",
+        lineage="silver_cdc_injury_deaths.fact_figure, control.cdc_injury_deaths_snapshot",
+        scope_method="every stored figure of every published read",
+        cadence="per publication",
+        empty_behavior="empty only before the first published read",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.observation_latest",
+        "gold",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key, geo_id, period_type, period_start, period_end (newest published)",
+        lineage="gold_cdc_injury_deaths.observation_revision",
+        scope_method="newest-read projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published read",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.measure_export",
+        "publisher",
+        "CDC_INJURY_DEATHS",
+        grain="source_object_key",
+        lineage="gold_cdc_injury_deaths.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.metric_publisher",
+        "publisher",
+        "CDC_INJURY_DEATHS",
+        grain="source_object_key (metric_key)",
+        lineage="gold_cdc_injury_deaths.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published read",
+    ),
+)
+
+# ---------------------------------------------------------------------------
 
 _CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
     _obj(
@@ -6702,6 +6809,7 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _AHRQ_MEPS_IC_OBJECTS
     + _BLS_ATUS_OBJECTS
     + _NYFED_HHDC_OBJECTS
+    + _CDC_INJURY_DEATHS_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
     + _BEA_OBJECTS
@@ -7102,6 +7210,7 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_ahrq_meps_ic.metric_publisher",
             "gold_bls_atus.metric_publisher",
             "gold_nyfed_hhdc.metric_publisher",
+            "gold_cdc_injury_deaths.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
             "gold_census_bps.metric_publisher",
@@ -8843,6 +8952,113 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "equals its six loan types to the rounding of the parts, and the shares "
         "of debt in each delinquency stage add up to 100 percent.",
         ("gold_nyfed_hhdc.observation_latest",),
+    ),
+    # -- Suicide, homicide and firearm injury deaths (CDC) -------------------
+    _rule(
+        "DQ-INJURY-001",
+        "BLOCK",
+        "uniqueness",
+        "An injury death figure has one row per measure, place, period and read "
+        "that stored it; a figure CDC changed is a second row beside the first.",
+        (
+            "silver_cdc_injury_deaths.fact_figure",
+            "silver_cdc_injury_deaths.figure_place",
+            "gold_cdc_injury_deaths.observation_revision",
+            "gold_cdc_injury_deaths.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                (
+                    "metric_key",
+                    "geo_id",
+                    "period_type",
+                    "period_start",
+                    "period_end",
+                    "run_id",
+                ),
+            ),
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.figure_place",
+                ("run_id", "geo_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-002",
+        "BLOCK",
+        "conformance",
+        "A count CDC withholds (1-9) or states only as a range, and a rate CDC "
+        "modeled or calls unstable, is missing with its reason and has no "
+        "number, never a zero or the model's figure.",
+        (
+            "silver_cdc_injury_deaths.fact_figure",
+            "gold_cdc_injury_deaths.measure_definition",
+            "gold_cdc_injury_deaths.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="cdc_injury_deaths_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="cdc_injury_deaths_fact_missing_value_absent",
+            ),
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                ("missing_reason", "value", "value_source"),
+                kind="check",
+                constraint_name="cdc_injury_deaths_fact_modeled_not_carried",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-003",
+        "QUARANTINE",
+        "reconciliation",
+        "The newest read of each dataset is published or unchanged, and a "
+        "published read stored exactly the figures it says it stored.",
+        (
+            "control.cdc_injury_deaths_snapshot",
+            "control.cdc_injury_deaths_page",
+            "silver_cdc_injury_deaths.fact_figure",
+            "silver_cdc_injury_deaths.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-004",
+        "WARN",
+        "completeness",
+        "Every county, state and the nation the newest published read names is "
+        "in the shared geography; an unplaced one is counted and not served.",
+        (
+            "silver_cdc_injury_deaths.figure_place",
+            "control.cdc_injury_deaths_snapshot",
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-005",
+        "WARN",
+        "plausibility",
+        "Where CDC states all of them, firearm suicides are no more than "
+        "suicides, firearm homicides no more than homicides, and the two together "
+        "no more than firearm deaths, for the same place and period.",
+        ("gold_cdc_injury_deaths.observation_latest",),
     ),
     # -- DOL Women's Bureau childcare prices (county-childcare-prices) -------
     _rule(

@@ -1,0 +1,56 @@
+{
+ "id": "t6u2-f84c",
+ "name": "Mapping Injury, Overdose, and Violence - National",
+ "rowsUpdatedAt": 1796661310,
+ "description": "This file contains death counts and death rates for drug overdose, suicide, homicide and firearm injuries at the United States national level (additional datasets exist for other levels of geography). The data is grouped by 3 different time periods including monthly, yearly, and trailing twelve months. Please see data dictionary for intents and mechanisms included in each measure.",
+ "columns": [
+  {
+   "fieldName": "geoid",
+   "name": "GEOID",
+   "dataTypeName": "text",
+   "description": "Abbreviated name of Jurisdiction"
+  },
+  {
+   "fieldName": "intent",
+   "name": "Intent",
+   "dataTypeName": "text",
+   "description": "Indicator of interest (All_Homicide, All_Suicide, Drug_OD, FA_Deaths, FA_Homicide, FA_Suicide)"
+  },
+  {
+   "fieldName": "period",
+   "name": "Period",
+   "dataTypeName": "calendar_date",
+   "description": "Start date of data time period"
+  },
+  {
+   "fieldName": "count",
+   "name": "Count",
+   "dataTypeName": "text",
+   "description": "Count of deaths"
+  },
+  {
+   "fieldName": "rate",
+   "name": "Rate",
+   "dataTypeName": "number",
+   "description": "Rate of deaths per 100,000 people"
+  },
+  {
+   "fieldName": "type",
+   "name": "Type",
+   "dataTypeName": "text",
+   "description": "Time period of reporting (month, year, TTM)"
+  },
+  {
+   "fieldName": "data_as_of",
+   "name": "Data_As_Of",
+   "dataTypeName": "calendar_date",
+   "description": "Date of analysis"
+  },
+  {
+   "fieldName": "ttm_date_range",
+   "name": "TTM_Date_Range",
+   "dataTypeName": "text",
+   "description": "Date range of trailing twelve month (TTM) period"
+  }
+ ]
+}

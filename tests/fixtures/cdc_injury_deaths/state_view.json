@@ -1,0 +1,56 @@
+{
+ "id": "fpsi-y8tj",
+ "name": "Mapping Injury, Overdose, and Violence - State",
+ "rowsUpdatedAt": 1796661311,
+ "description": "This file contains death counts and death rates for drug overdose, suicide, homicide and firearm injuries by state of residence (additional datasets exist for other levels of geography). The data is grouped by 2 different time periods including yearly and trailing twelve months. Please see data dictionary for intents and mechanisms included in each measure.",
+ "columns": [
+  {
+   "fieldName": "geoid",
+   "name": "GEOID",
+   "dataTypeName": "text",
+   "description": "State FIPS code"
+  },
+  {
+   "fieldName": "name",
+   "name": "NAME",
+   "dataTypeName": "text",
+   "description": "Full name of state"
+  },
+  {
+   "fieldName": "intent",
+   "name": "Intent",
+   "dataTypeName": "text",
+   "description": "Indicator of interest (All_Homicide, All_Suicide, Drug_OD, FA_Deaths, FA_Homicide, FA_Suicide)"
+  },
+  {
+   "fieldName": "period",
+   "name": "Period",
+   "dataTypeName": "text",
+   "description": "Time period of analysis, year or TTM (trailing twelve months)"
+  },
+  {
+   "fieldName": "count_sup",
+   "name": "Count",
+   "dataTypeName": "text",
+   "description": "Count of deaths"
+  },
+  {
+   "fieldName": "rate",
+   "name": "Rate",
+   "dataTypeName": "number",
+   "description": "Rate of deaths per 100,000 people"
+  },
+  {
+   "fieldName": "data_as_of",
+   "name": "Data_As_Of",
+   "dataTypeName": "calendar_date",
+   "description": "Date of analysis"
+  },
+  {
+   "fieldName": "ttm_date_range",
+   "name": "TTM_Date_Range",
+   "dataTypeName": "text",
+   "description": "Date range of trailing twelve month (TTM) period"
+  }
+ ]
+}

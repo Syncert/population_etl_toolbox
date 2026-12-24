@@ -81,6 +81,7 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "ahrq_meps_ic_ingest",
     "bls_atus_ingest",
     "nyfed_hhdc_ingest",
+    "cdc_injury_deaths_ingest",
     "cms_marketplace_ingest",
     "census_govfin_ingest",
     # After every source it derives from: the election lean groups (ADR-0014)

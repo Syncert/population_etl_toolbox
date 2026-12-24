@@ -1118,6 +1118,48 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         catalog_source_code="NYFED_HHDC",
     ),
     WarehouseSource(
+        code="CDC_INJURY_DEATHS",
+        name="Suicide, homicide and firearm injury deaths",
+        publisher="Centers for Disease Control and Prevention",
+        topic="Health",
+        module="cdc_injury_deaths",
+        dag="cdc_injury_deaths_ingest",
+        cadence="Monthly, 22nd 16:00 UTC",
+        release="Monthly: the trailing twelve months each month, the years now and then",
+        grains={"nation": "n", "state": "n", "county": "n"},
+        years=[(2019, 2026)],
+        years_note=(
+            "Calendar years 2019-2024 for counties and states (2019-2025 for the "
+            "nation), the latest trailing twelve months, and national months from "
+            "January 2019. Recent periods are provisional"
+        ),
+        datasets=[
+            "Mapping Injury, Overdose, and Violence - County (psx4-wq38), State "
+            "(fpsi-y8tj) and National (t6u2-f84c)",
+        ],
+        measures=(
+            "Deaths and deaths per 100,000 people from suicide, homicide, any "
+            "firearm injury, firearm suicide and firearm homicide. Counts of 1 to 9 "
+            "are withheld by CDC; modeled county rates are not shown."
+        ),
+        raw=[],
+        control=[
+            "control.cdc_injury_deaths_snapshot",
+            "control.cdc_injury_deaths_page",
+        ],
+        silver=[
+            "silver_cdc_injury_deaths.fact_figure",
+            "silver_cdc_injury_deaths.figure_place",
+            "silver_cdc_injury_deaths.quarantine",
+        ],
+        gold=[
+            "gold_cdc_injury_deaths.observation_revision",
+            "gold_cdc_injury_deaths.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="CDC_INJURY_DEATHS",
+    ),
+    WarehouseSource(
         code="CMS_MARKETPLACE",
         name="Marketplace health plan premiums and enrollment",
         publisher="Centers for Medicare & Medicaid Services",

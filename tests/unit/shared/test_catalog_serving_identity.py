@@ -146,6 +146,7 @@ def test_publisher_source_codes_are_discovered_for_every_published_schema() -> N
         "gold_ahrq_meps_ic": "AHRQ_MEPS_IC",
         "gold_bls_atus": "BLS_ATUS",
         "gold_nyfed_hhdc": "NYFED_HHDC",
+        "gold_cdc_injury_deaths": "CDC_INJURY_DEATHS",
         "gold_cms_marketplace": "CMS_MARKETPLACE",
         "gold_cdc": "CDC",
         "gold_census": "CENSUS_ACS",

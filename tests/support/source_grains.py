@@ -130,6 +130,7 @@ ADVERTISED_GEO_GRAINS: dict[str, frozenset[str]] = {
     "AHRQ_MEPS_IC": frozenset({"NATIONAL", "STATE"}),
     "BLS_ATUS": frozenset({"NATIONAL"}),
     "NYFED_HHDC": frozenset({"NATIONAL", "STATE"}),
+    "CDC_INJURY_DEATHS": frozenset({"NATIONAL", "STATE", "COUNTY"}),
     "CMS_MARKETPLACE": frozenset({"NATIONAL", "STATE", "COUNTY"}),
     "DOL_CHILDCARE": frozenset({"COUNTY"}),
     "EIA": frozenset({"NATIONAL", "STATE", "PROVIDER_AREA"}),

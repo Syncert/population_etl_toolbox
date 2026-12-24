@@ -530,6 +530,9 @@ through api.bls.gov, two requests per 50 series, out of the BLS key's 500 a day
 ([operations](../user-guides/BLS_ATUS_PIPELINE_OPERATIONS.md)).
 Unpause `nyfed_hhdc_ingest` after the shared geography loads: its first run reads the New York
 Fed state workbook and the newest quarterly report, about 1.1 MB ([operations](../user-guides/NYFED_HHDC_PIPELINE_OPERATIONS.md)). Trigger
+Unpause `cdc_injury_deaths_ingest` and trigger it: one run reads CDC's county,
+state and national injury death datasets, about 52 MB of JSON in pages
+([operations](../user-guides/CDC_INJURY_DEATHS_PIPELINE_OPERATIONS.md)). Trigger
 `census_govfin_ingest` once after BEA loads: a plain run captures every
 registered annual finance year, QTAX year and Census of Governments edition
 not yet answered, so there is no history run

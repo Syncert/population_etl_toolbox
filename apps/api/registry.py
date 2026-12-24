@@ -1731,6 +1731,47 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="CDC_INJURY_DEATHS",
+            latest_relation="gold_cdc_injury_deaths.observation_latest",
+            released_relation="gold_cdc_injury_deaths.observation_revision",
+            lineage_schema="gold_cdc_injury_deaths",
+            lineage_relation="observation_revision",
+            # Suicide, homicide and firearm deaths by county, state and nation
+            # (CDC Mapping Injury, Overdose, and Violence).
+            lineage_key_column="metric_key",
+            # CDC names no release; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                # `year`, `month` (nation only) or `trailing_12_months`.
+                ("period_type", "period_type"),
+                ("period_label", "period_label"),
+                # Why there is no figure: `suppressed` (1-9), `range_only`,
+                # `modeled` (a model's rate, not shown) or `unstable`.
+                ("missing_reason", "missing_reason"),
+                ("value_source", "value_source"),
+                ("data_as_of", "data_as_of::TEXT"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "period_start", "period_end"),
+            released_order=("period_start", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="BLS_ATUS",
             latest_relation="gold_bls_atus.observation_latest",
             released_relation="gold_bls_atus.observation_revision",
@@ -2976,6 +3017,12 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         SourceDiscovery(
             source_code="NYFED_HHDC",
             display_name="Household debt and delinquency (New York Fed Consumer Credit Panel / Equifax)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="CDC_INJURY_DEATHS",
+            display_name="Suicide, homicide and firearm injury deaths (CDC)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

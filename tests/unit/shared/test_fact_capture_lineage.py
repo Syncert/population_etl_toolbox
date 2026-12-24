@@ -197,6 +197,13 @@ FACTS = [
         "silver_nyfed_hhdc.fact_figure",
         "valid",
     ),
+    # A withheld count or a modeled rate is `missing` with its reason.
+    FactContract(
+        "CDC_INJURY_DEATHS",
+        SRC / "cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql",
+        "silver_cdc_injury_deaths.fact_figure",
+        "valid",
+    ),
     # A county with no plan of a metal level is `missing` with its reason.
     FactContract(
         "CMS_MARKETPLACE",

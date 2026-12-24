@@ -222,6 +222,7 @@ def test_registry_declares_readiness_and_restrictions_coherently() -> None:
         "AHRQ_MEPS_IC",
         "BLS_ATUS",
         "NYFED_HHDC",
+        "CDC_INJURY_DEATHS",
         "CMS_MARKETPLACE",
         "VEHICLE_REGISTRATIONS",
         "IRS_MIGRATION",

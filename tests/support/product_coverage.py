@@ -913,6 +913,36 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="cdc_injury_deaths.deaths",
+        source="CDC_INJURY_DEATHS",
+        publisher_schema="gold_cdc_injury_deaths",
+        datasets=("county", "state", "nation"),
+        fixtures=(
+            "tests/fixtures/cdc_injury_deaths/county_rows.json",
+            "tests/fixtures/cdc_injury_deaths/state_rows.json",
+            "tests/fixtures/cdc_injury_deaths/nation_rows.json",
+        ),
+        serving_relations=(
+            "gold_cdc_injury_deaths.observation_revision",
+            "gold_cdc_injury_deaths.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_cdc_injury_deaths_pipeline.py::"
+            "test_injury_deaths_reach_the_neutral_api_with_withheld_counts"
+        ),
+        api_absence_reason=(
+            "Injury deaths publish no source-specific HTTP route: each count and "
+            "rate is the neutral observation shape with its period type and "
+            "missing reason as dimensions, so `/api/v1/observations` serves them "
+            "through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="cms_marketplace.premiums",
         source="CMS_MARKETPLACE",
         publisher_schema="gold_cms_marketplace",

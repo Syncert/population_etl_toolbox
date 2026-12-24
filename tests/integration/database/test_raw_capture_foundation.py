@@ -159,6 +159,8 @@ def test_capture_and_control_foundation_bootstraps(
         ("control", "ahrq_meps_ic_file"),
         ("control", "bls_atus_request"),
         ("control", "nyfed_hhdc_file"),
+        ("control", "cdc_injury_deaths_snapshot"),
+        ("control", "cdc_injury_deaths_page"),
         ("control", "cms_marketplace_file"),
         ("control", "census_bps_slice"),
         ("control", "bls_qcew_slice"),

@@ -64,6 +64,7 @@ GUARDED = {
     "ahrq_meps_ic_ingest": "require_shared_geography",
     "bls_atus_ingest": "require_shared_geography",
     "nyfed_hhdc_ingest": "require_shared_geography",
+    "cdc_injury_deaths_ingest": "require_shared_geography",
     "cms_marketplace_ingest": "require_shared_geography",
     "census_govfin_ingest": "require_shared_geography",
     "eia_retail_gasoline_ingest": "require_shared_geography",

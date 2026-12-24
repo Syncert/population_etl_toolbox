@@ -1,0 +1,1280 @@
+[
+{
+":id": "row-23ks-mm24.2p8z",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "2024",
+"count_sup": "735",
+"rate": "12.40000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-24yx-4r32_wr7i",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "2021",
+"count_sup": "74",
+"rate": "11.40000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2gkd~fqb5-kcaq",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "2021",
+"count_sup": "1667",
+"rate": "28.40000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2mhm_v5wz-k4ry",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "TTM",
+"count_sup": "81",
+"rate": "11.90000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-2vxa-58a2~ynun",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "2019",
+"count_sup": "427",
+"rate": "7.300000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3jxj.nzw5.zaci",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "2023",
+"count_sup": "920",
+"rate": "15.60000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3mbx~9yzc.kdmj",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "2020",
+"count_sup": "717",
+"rate": "12.20000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3veh_gn88_4fbz",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "2021",
+"count_sup": "223",
+"rate": "33.30000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3xrz.k67x~tdjn",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "2023",
+"count_sup": "502",
+"rate": "8.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-44d7_a5uy.aeh5",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "2022",
+"count_sup": "924",
+"rate": "15.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4aqw_s2jk_zhfr",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "2023",
+"count_sup": "225",
+"rate": "33.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4zfq_byzy.y2hk",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "2021",
+"count_sup": "169",
+"rate": "25.30000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-58qt_que5-6i5u",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "2020",
+"count_sup": "1-9",
+"rate": "-999.0000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5qft.vewk_peti",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "2019",
+"count_sup": "110",
+"rate": "17.60000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5wet.tsq9-wfnb",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "2024",
+"count_sup": "1070",
+"rate": "18.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-65up.wsh6-umec",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "2019",
+"count_sup": "1-9",
+"rate": "-999.0000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6995_c9sr.xnh6",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "2022",
+"count_sup": "327",
+"rate": "5.600000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6dca-ekcv~k7qn",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "2023",
+"count_sup": "10",
+"rate": "1.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6rhe-46e4~632q",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "2023",
+"count_sup": "236",
+"rate": "4.000000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6xsp-hanf.a8q2",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "2019",
+"count_sup": "604",
+"rate": "10.40000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6zvk_w6dd_pyi8",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "2019",
+"count_sup": "67",
+"rate": "10.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7c3j~c5cf~2rs9",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "2020",
+"count_sup": "117",
+"rate": "18.20000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7eer.g2x9~pig5",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "2022",
+"count_sup": "446",
+"rate": "66.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7w88.txwn-hzsd",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "TTM",
+"count_sup": "874",
+"rate": "14.80000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "June, 2025 to May, 2026"
+},
+{
+":id": "row-8h7f-xyka.htss",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "2021",
+"count_sup": "10",
+"rate": "1.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8ipr-hais-z898",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "TTM",
+"count_sup": "241",
+"rate": "35.50000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "June, 2025 to May, 2026"
+},
+{
+":id": "row-8prm.uvyv~nn48",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "2023",
+"count_sup": "211",
+"rate": "31.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8qec_7cd3_q744",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "2023",
+"count_sup": "247",
+"rate": "38.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8qwg.a58i.uwqb",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "2020",
+"count_sup": "76",
+"rate": "11.80000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-93hn.n6x6~7gif",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "2022",
+"count_sup": "154",
+"rate": "23.00000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-96xn_dqia-piyk",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "2019",
+"count_sup": "11",
+"rate": "1.800000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-97mt_3266~9vcv",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "2019",
+"count_sup": "122",
+"rate": "19.60000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9pc6_uz7g-hed2",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "2024",
+"count_sup": "312",
+"rate": "46.00000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9qz8.374u-2fsy",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "2021",
+"count_sup": "905",
+"rate": "15.40000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9vrn_arnf_f8b7",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "2024",
+"count_sup": "105",
+"rate": "16.20000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a3h4~j4gz~5ya2",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "2023",
+"count_sup": "244",
+"rate": "35.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a694_r4hg-jxbr",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "TTM",
+"count_sup": "80",
+"rate": "12.40000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-a7n2.itnj.g8ys",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "2024",
+"count_sup": "13",
+"rate": "1.900000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-annz~cm8r~qker",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "2019",
+"count_sup": "1114",
+"rate": "19.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ap3k-wbme-t3sf",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "TTM",
+"count_sup": "135",
+"rate": "20.90000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-awhv-73hy~jwr6",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "2019",
+"count_sup": "59",
+"rate": "9.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-b357_esbf~k56a",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "2020",
+"count_sup": "866",
+"rate": "14.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-b3j3-hxi9~ic4n",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "TTM",
+"count_sup": "143",
+"rate": "22.10000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "June, 2025 to May, 2026"
+},
+{
+":id": "row-b7kn~tg3u~anp8",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "2020",
+"count_sup": "442",
+"rate": "7.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-c56p-6fd9-kw34",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "2024",
+"count_sup": "198",
+"rate": "30.60000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-cmug_vwgy~kgpd",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "2023",
+"count_sup": "21",
+"rate": "3.200000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-cv6y.nijx.hdhk",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "TTM",
+"count_sup": "43",
+"rate": "6.300000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-czim-fzsd.ktce",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "2022",
+"count_sup": "141",
+"rate": "21.00000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dd4i-c4nk~y7kq",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "2022",
+"count_sup": "830",
+"rate": "14.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dse5-v6yz~npgp",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "2020",
+"count_sup": "14",
+"rate": "2.200000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dw4y-e46z.3tbk",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "2019",
+"count_sup": "44",
+"rate": "6.200000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-e8xy_aii3-nyzp",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "2022",
+"count_sup": "529",
+"rate": "9.000000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ei2a-4seq-vni6",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "2021",
+"count_sup": "1-9",
+"rate": "-999.0000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ekhw-y38h~6qxj",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "2020",
+"count_sup": "334",
+"rate": "5.700000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-entu-k8yb_yudk",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "2022",
+"count_sup": "18",
+"rate": "2.800000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-f53y~szbf~t4fm",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "2024",
+"count_sup": "207",
+"rate": "3.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fivt_ecwa_iif3",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "2021",
+"count_sup": "290",
+"rate": "4.900000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fkgd_cex6.2dg7",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "2023",
+"count_sup": "284",
+"rate": "4.800000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-g3u8.2g3m~h8wj",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "2023",
+"count_sup": "83",
+"rate": "12.80000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-g6jj-z6qa.2cdz",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "2021",
+"count_sup": "46",
+"rate": "6.900000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-g9h6.h7d5.rkti",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "2020",
+"count_sup": "253",
+"rate": "4.300000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gbvp_qmyf-ypym",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "2023",
+"count_sup": "68",
+"rate": "10.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ggpm.zr7a.6bmn",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "2024",
+"count_sup": "920",
+"rate": "15.60000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gmfg~f76p~vgqg",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "2020",
+"count_sup": "417",
+"rate": "62.20000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hxnu~hqdw_qie7",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "2020",
+"count_sup": "157",
+"rate": "23.40000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hys5.bf4i_q5i9",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "2020",
+"count_sup": "187",
+"rate": "27.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-idji_nkys.jpkw",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "2022",
+"count_sup": "1680",
+"rate": "28.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ikhy.wzti.6i4p",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "2021",
+"count_sup": "12",
+"rate": "1.800000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-iny3.tj2i-nkz9",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "2022",
+"count_sup": "13",
+"rate": "2.000000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ipvh~qq4e_cak5",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "TTM",
+"count_sup": "76",
+"rate": "11.70000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-jeeu.67ev.awy5",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "2023",
+"count_sup": "125",
+"rate": "19.30000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-k6hf-yu7p_wenp",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "2019",
+"count_sup": "845",
+"rate": "14.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kw7g~xknp-e8ky",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "2022",
+"count_sup": "277",
+"rate": "4.700000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mfsv_tq8n-h2ny",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "2024",
+"count_sup": "76",
+"rate": "11.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mifd.cvqg.jjhz",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "TTM",
+"count_sup": "69",
+"rate": "10.20000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-mjv7_g36n_2hi6",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "2019",
+"count_sup": "153",
+"rate": "2.600000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mkrx~5zwp_kifb",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "2020",
+"count_sup": "167",
+"rate": "24.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mv4k_wjmn-h8a3",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "2023",
+"count_sup": "1663",
+"rate": "28.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mvpu-tdse_jeqb",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "2020",
+"count_sup": "69",
+"rate": "10.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nipy_sfgf_m7dx",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "2022",
+"count_sup": "44",
+"rate": "6.600000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nvh2_xnqj~nf9i",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "2019",
+"count_sup": "162",
+"rate": "23.00000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pk2r~is8i.akus",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "2019",
+"count_sup": "12",
+"rate": "1.700000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pq2a_93ce.7qrh",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "2022",
+"count_sup": "169",
+"rate": "25.20000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qe9a_xbvj.ugzs",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "2024",
+"count_sup": "148",
+"rate": "21.80000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qva2-qwup~d64m",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "2022",
+"count_sup": "128",
+"rate": "19.80000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qw7a~2i4x~naqk",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "2024",
+"count_sup": "134",
+"rate": "19.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qwzq~drcw_enqx",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "2019",
+"count_sup": "303",
+"rate": "42.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-radc-f6qj~7ecp",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "2022",
+"count_sup": "84",
+"rate": "13.00000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rn9b-jjyu-g4vf",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "2023",
+"count_sup": "420",
+"rate": "61.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rr8k~frw4-937e",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "2023",
+"count_sup": "762",
+"rate": "12.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rxdk_56nd.k2r6",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "2022",
+"count_sup": "256",
+"rate": "39.60000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-sej3-r28z_22e4",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Homicide",
+"period": "TTM",
+"count_sup": "170",
+"rate": "2.900000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-sgqz-bbvn_4v44",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "2024",
+"count_sup": "266",
+"rate": "4.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-sr96.9y98~87bw",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "2021",
+"count_sup": "348",
+"rate": "5.900000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tgzi_iu2k_fy69",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "2024",
+"count_sup": "172",
+"rate": "25.30000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tkke~6uwe.7nh9",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "2019",
+"count_sup": "226",
+"rate": "3.900000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tsmk-49nz-jqr8",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "2024",
+"count_sup": "12",
+"rate": "1.900000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tspj_qfwj.7nf3",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "TTM",
+"count_sup": "1-9",
+"rate": "-999.0000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-tvk6.ic5i~rfss",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "2024",
+"count_sup": "507",
+"rate": "8.600000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tz9r_d2ji-qjgu",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Suicide",
+"period": "2021",
+"count_sup": "142",
+"rate": "21.90000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tziz~xe5n~xnf4",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "2024",
+"count_sup": "44",
+"rate": "6.500000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-u7k3.fn57-dsg4",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "2024",
+"count_sup": "61",
+"rate": "9.400000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-un2i~48em~msin",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Homicide",
+"period": "TTM",
+"count_sup": "83",
+"rate": "12.20000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-urz7~sz3w.wifd",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "2020",
+"count_sup": "179",
+"rate": "27.80000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-uwaj~z6x9.kjtp",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Suicide",
+"period": "2022",
+"count_sup": "69",
+"rate": "10.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-uzu6-kegx~css5",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "2021",
+"count_sup": "484",
+"rate": "8.199999999999999",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-v4u4~mdsg-5cbi",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "2022",
+"count_sup": "12",
+"rate": "1.800000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vb6k~sbe3~gex7",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Deaths",
+"period": "2021",
+"count_sup": "83",
+"rate": "12.80000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vfjw-zgys_xd22",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "Drug_OD",
+"period": "2021",
+"count_sup": "445",
+"rate": "66.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vfz3.jqet~gahv",
+"geoid": "50",
+"name": "Vermont",
+"intent": "Drug_OD",
+"period": "2021",
+"count_sup": "230",
+"rate": "35.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vmy5_vbn7_bruf",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Suicide",
+"period": "TTM",
+"count_sup": "12",
+"rate": "1.800000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-vy8i-6e3g_qywj",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "2020",
+"count_sup": "38",
+"rate": "5.700000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-w6d7_q3ru.n8k5",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "2021",
+"count_sup": "185",
+"rate": "27.70000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-w78p_3emn.e7hi",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "All_Suicide",
+"period": "2023",
+"count_sup": "41",
+"rate": "6.000000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-whcq_33xd-m2uw",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Deaths",
+"period": "2019",
+"count_sup": "141",
+"rate": "20.00000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wjig~vxym-4ehz",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "2020",
+"count_sup": "1-9",
+"rate": "-999.0000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wqww-ubfq_uuwu",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "TTM",
+"count_sup": "1-9",
+"rate": "-999.0000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-xmem~h3vd~v2vt",
+"geoid": "11",
+"name": "District of Columbia",
+"intent": "FA_Homicide",
+"period": "2019",
+"count_sup": "128",
+"rate": "18.10000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xpdm.gj8e.3dtd",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "2021",
+"count_sup": "793",
+"rate": "13.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-yfcc-t92y_xb2t",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Suicide",
+"period": "TTM",
+"count_sup": "1021",
+"rate": "17.30000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-ykzv-3496.sqz5",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "All_Homicide",
+"period": "TTM",
+"count_sup": "232",
+"rate": "3.900000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-yuaq_rees_jb2f",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "Drug_OD",
+"period": "2020",
+"count_sup": "1445",
+"rate": "24.50000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-yuzc~9r29~aexr",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Deaths",
+"period": "TTM",
+"count_sup": "798",
+"rate": "13.50000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-yw3p_ety5-yzx8",
+"geoid": "50",
+"name": "Vermont",
+"intent": "All_Homicide",
+"period": "2024",
+"count_sup": "21",
+"rate": "3.200000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-z2rj_xfdz_yvdd",
+"geoid": "55",
+"name": "Wisconsin",
+"intent": "FA_Suicide",
+"period": "TTM",
+"count_sup": "604",
+"rate": "10.20000000000000",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-zr4h~8ic4_9mgg",
+"geoid": "50",
+"name": "Vermont",
+"intent": "FA_Homicide",
+"period": "2023",
+"count_sup": "14",
+"rate": "2.200000000000000",
+"data_as_of": "2026-06-22T00:00:00.000"
+}
+]
