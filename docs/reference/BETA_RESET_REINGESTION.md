@@ -524,6 +524,10 @@ starts one run at once, which reads all 19 HealthCare.gov plan files and 22
 open enrollment files, about 1.0 GB, one at a time ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md)).
 Unpause `ahrq_meps_ic_ingest` the same way: its first run reads all 440 MEPS
 employer premium files, about 43 MB ([operations](../user-guides/AHRQ_MEPS_IC_PIPELINE_OPERATIONS.md)).
+Unpause `bls_atus_ingest` after `bls_ingest` has had its monthly run: its
+first run reads both 20-year windows of the American Time Use Survey series
+through api.bls.gov, two requests per 50 series, out of the BLS key's 500 a day
+([operations](../user-guides/BLS_ATUS_PIPELINE_OPERATIONS.md)). Trigger
 Unpause `cdc_injury_deaths_ingest` and trigger it: one run reads CDC's county,
 state and national injury death datasets, about 52 MB of JSON in pages
 ([operations](../user-guides/CDC_INJURY_DEATHS_PIPELINE_OPERATIONS.md)). Trigger

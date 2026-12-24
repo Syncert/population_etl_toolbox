@@ -29,7 +29,7 @@ def warehouse(
 
 
 def test_injury_deaths_reach_the_neutral_api_with_withheld_counts(warehouse) -> None:
-    """Covers: ETL-146 — a county's yearly suicides with CDC's figures, a withheld
+    """Covers: ETL-147 — a county's yearly suicides with CDC's figures, a withheld
     count that says so, and no modeled rate."""
     for level in ("county", "state", "nation"):
         injury.run_dataset(warehouse, level)

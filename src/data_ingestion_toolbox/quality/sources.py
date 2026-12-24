@@ -2895,6 +2895,86 @@ def religion_census_set_aside(
     ]
 
 
+def bls_atus_request_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-ATUS-003 — every request's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.bls_atus_request")
+    if total == 0:
+        return [RuleOutcome("control.bls_atus_request", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT request.*
+              FROM control.bls_atus_request AS request
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.bls_atus_request AS later
+                    WHERE later.window_start = request.window_start
+                      AND later.batch_no = request.batch_no
+                      AND (later.created_at, later.run_id)
+                          > (request.created_at, request.run_id)
+             )
+        )
+        SELECT newest.window_start, newest.batch_no, newest.status, newest.run_id
+          FROM newest
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND newest.figure_count <> (
+                    SELECT COUNT(*) FROM silver_bls_atus.fact_figure AS fact
+                     WHERE fact.run_id = newest.run_id
+                ))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.bls_atus_request",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def bls_atus_series_titles(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome]:
+    """DQ-ATUS-004 — each registered series is published under its chosen title."""
+    del scope
+    from data_ingestion_toolbox.bls_atus.series import SERIES
+
+    published = _count(cursor, "SELECT COUNT(*) FROM gold_bls_atus.series_definition")
+    if published == 0:
+        return [RuleOutcome("gold_bls_atus.series_definition", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT registered.series_id, registered.title AS chosen_title,
+               definition.measure_label AS published_title
+          FROM UNNEST(%s::TEXT[], %s::TEXT[]) AS registered(series_id, title)
+          LEFT JOIN gold_bls_atus.series_definition AS definition
+            ON definition.metric_key = registered.series_id
+         WHERE definition.metric_key IS NULL
+            OR definition.measure_label IS DISTINCT FROM registered.title
+        """,
+        params=(
+            [item.series_id for item in SERIES],
+            [item.title for item in SERIES],
+        ),
+        order_by="1",
+    )
+    return [
+        RuleOutcome(
+            "gold_bls_atus.series_definition",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
 def ahrq_meps_ic_file_reconciliation(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
@@ -6280,6 +6360,8 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-RELIGION-003": religion_census_set_aside,
     "DQ-MEPS-003": ahrq_meps_ic_file_reconciliation,
     "DQ-MEPS-004": ahrq_meps_ic_share_agreement,
+    "DQ-ATUS-003": bls_atus_request_reconciliation,
+    "DQ-ATUS-004": bls_atus_series_titles,
     "DQ-INJURY-003": cdc_injury_deaths_read_reconciliation,
     "DQ-INJURY-004": cdc_injury_deaths_unplaced,
     "DQ-INJURY-005": cdc_injury_deaths_parts_within_totals,

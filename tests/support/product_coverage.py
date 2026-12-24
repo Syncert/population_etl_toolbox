@@ -825,6 +825,34 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="bls_atus.time_use",
+        source="BLS_ATUS",
+        publisher_schema="gold_bls_atus",
+        datasets=("2003:001", "2023:001"),
+        fixtures=(
+            "tests/fixtures/bls_atus/2003.json",
+            "tests/fixtures/bls_atus/2023.json",
+        ),
+        serving_relations=(
+            "gold_bls_atus.observation_revision",
+            "gold_bls_atus.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_bls_atus_pipeline.py::"
+            "test_time_use_estimates_reach_the_neutral_api_with_2020_not_published"
+        ),
+        api_absence_reason=(
+            "Time-use estimates publish no source-specific HTTP route: each is the "
+            "neutral observation shape with BLS's catalog fields as dimensions, so "
+            "`/api/v1/observations` serves them through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="ahrq_meps_ic.employer_premiums",
         source="AHRQ_MEPS_IC",
         publisher_schema="gold_ahrq_meps_ic",

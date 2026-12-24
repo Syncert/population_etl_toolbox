@@ -123,6 +123,7 @@ INSERT INTO control.ingestion_run (run_id, source_code, status) VALUES
     ('00000000-0000-4000-8000-000000000501', 'IRS_SOI', 'success'),
     ('00000000-0000-4000-8000-000000000ca5', 'CMS_MARKETPLACE', 'success'),
     ('00000000-0000-4000-8000-000000000ca6', 'AHRQ_MEPS_IC', 'success'),
+    ('00000000-0000-4000-8000-00000000a705', 'BLS_ATUS', 'success'),
     ('00000000-0000-4000-8000-000000000c1d', 'CDC_INJURY_DEATHS', 'success'),
     ('00000000-0000-4000-8000-000000000dc0', 'DOL_CHILDCARE', 'success'),
     ('00000000-0000-4000-8000-000000000dec', 'CENSUS_DECENNIAL', 'success'),
@@ -201,6 +202,8 @@ INSERT INTO control.ingestion_request (
      'CMS_MARKETPLACE', 'smoke://seed', '{}'::JSONB, '215e86f8c381a4786d0092bb3e5a960ec04ef6c658241b7e64aae1e02be66ea5', 'captured'),
     ('00000000-0000-4000-9000-000000000ca6', '00000000-0000-4000-8000-000000000ca6',
      'AHRQ_MEPS_IC', 'smoke://seed', '{}'::JSONB, '782b52e15984f43dea2d07c18fb3ae20283ccbc76011becb4e2c3fd8a1e27a50', 'captured'),
+    ('00000000-0000-4000-9000-00000000a705', '00000000-0000-4000-8000-00000000a705',
+     'BLS_ATUS', 'smoke://seed', '{}'::JSONB, '27c88980ab8d11821e382365b8d169ca00b219666e6fc2d00f626eb445d33b30', 'captured'),
     ('00000000-0000-4000-9000-000000000c1d', '00000000-0000-4000-8000-000000000c1d',
      'CDC_INJURY_DEATHS', 'smoke://seed', '{}'::JSONB, 'd95ef1b294086e11b49411558dda59bb36b46ca2046d1586900e784a70008f56', 'captured'),
     ('00000000-0000-4000-9000-000000000dc0', '00000000-0000-4000-8000-000000000dc0',
@@ -343,6 +346,10 @@ INSERT INTO raw_capture.response_capture (
     ('00000000-0000-4000-a000-000000000ca6', '00000000-0000-4000-9000-000000000ca6',
      '00000000-0000-4000-8000-000000000ca6', 'AHRQ_MEPS_IC', 'smoke://seed', '{}'::JSONB,
      '782b52e15984f43dea2d07c18fb3ae20283ccbc76011becb4e2c3fd8a1e27a50', '2098-12-31 00:00:00+00', 200, '{}'::JSONB, 'text/html',
+     '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'),
+    ('00000000-0000-4000-a000-00000000a705', '00000000-0000-4000-9000-00000000a705',
+     '00000000-0000-4000-8000-00000000a705', 'BLS_ATUS', 'smoke://seed', '{}'::JSONB,
+     '27c88980ab8d11821e382365b8d169ca00b219666e6fc2d00f626eb445d33b30', '2098-12-31 00:00:00+00', 200, '{}'::JSONB, 'application/json',
      '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'),
     ('00000000-0000-4000-a000-000000000c1d', '00000000-0000-4000-9000-000000000c1d',
      '00000000-0000-4000-8000-000000000c1d', 'CDC_INJURY_DEATHS', 'smoke://seed', '{}'::JSONB,
@@ -1532,6 +1539,48 @@ FROM silver_ref.dim_geo_entity WHERE geo_id = 'state:55'
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- American Time Use Survey -- the nation's hours a day at work from a
+-- published answer. NATIONAL only.
+-- ---------------------------------------------------------------------------
+
+-- The nation itself: the survey publishes no state or local estimate.
+INSERT INTO silver_ref.dim_geo_entity (
+    geo_id, geo_type, census_geoid, first_seen_version, last_seen_version
+) VALUES (
+    'us:1', 'nation', '1', 2098, 2098
+) ON CONFLICT (geo_id) DO NOTHING;
+
+INSERT INTO control.bls_atus_request (
+    run_id, window_start, window_end, batch_no, series_digest, series_ids,
+    capture_id, series_count, figure_count, status, published_at
+) VALUES (
+    '00000000-0000-4000-8000-00000000a705', 2083, 2102, 1, '0000000000000000',
+    ARRAY['TUU10101AA01011987'], '00000000-0000-4000-a000-00000000a705',
+    1, 1, 'published', '2098-12-31 00:00:00+00'
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_bls_atus.series_catalog (
+    capture_id, series_id, run_id, series_title, measure_data_type, catalog
+) VALUES (
+    '00000000-0000-4000-a000-00000000a705', 'TUU10101AA01011987',
+    '00000000-0000-4000-8000-00000000a705',
+    'Avg hrs per day - Working and work-related activities (includes travel)',
+    'Average hours per day',
+    '{"cps_activity": "Working and work-related activities (includes travel)", "demographic_gender": "Both sexes", "demographic_age": "15 years and over", "day_of_week": "All days"}'::JSONB
+) ON CONFLICT DO NOTHING;
+
+INSERT INTO silver_bls_atus.fact_figure (
+    series_id, year, capture_id, run_id, geo_id, geo_sk, geo_type,
+    geography_status, value, value_source, value_status, retrieved_at
+)
+SELECT 'TUU10101AA01011987', 2098,
+       '00000000-0000-4000-a000-00000000a705', '00000000-0000-4000-8000-00000000a705',
+       geo_id, geo_sk, geo_type, 'resolved', 3.32, '3.32', 'valid',
+       '2098-12-31 00:00:00+00'
+FROM silver_ref.dim_geo_entity WHERE geo_id = 'us:1'
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- Injury deaths -- one county's suicide deaths in a year from a published
 -- read. COUNTY only.
 -- ---------------------------------------------------------------------------
@@ -1948,6 +1997,7 @@ UNION ALL SELECT source_code, publisher_contract_version, source_object_key, sou
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_usda_ers.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_cms_marketplace.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_ahrq_meps_ic.metric_publisher
+UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_bls_atus.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_cdc_injury_deaths.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_dol_childcare.metric_publisher
 UNION ALL SELECT source_code, publisher_contract_version, source_object_key, source_object_type, metric_display_name, units, measure_kind, valid_geo_grains, valid_time_grains, aggregation_characteristic, physical_lineage, source_watermark, source_run_id, publication_time, source_name, source_type, reference_url FROM gold_census_decennial.metric_publisher

@@ -94,6 +94,7 @@ SOURCES: tuple[str, ...] = (
     "RELIGION_CENSUS",
     "CMS_MARKETPLACE",
     "AHRQ_MEPS_IC",
+    "BLS_ATUS",
     "CDC_INJURY_DEATHS",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
@@ -3348,6 +3349,103 @@ _RELIGION_CENSUS_OBJECTS: tuple[WarehouseObject, ...] = (
 
 # ---------------------------------------------------------------------------
 # HealthCare.gov plan premiums by county (CMS landscape files).
+# ---------------------------------------------------------------------------
+# American Time Use Survey series (BLS).
+# ---------------------------------------------------------------------------
+
+_BLS_ATUS_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.bls_atus_request",
+        "control",
+        "BLS_ATUS",
+        grain="run_id (one captured API request)",
+        lineage="raw_capture.response_capture",
+        scope_method="every batch and window of bls_atus/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_bls_atus.series_catalog",
+        "silver",
+        "BLS_ATUS",
+        grain="capture_id, series_id",
+        lineage="raw_capture.response_capture",
+        scope_method="BLS's catalog entry for every series an answer states",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_bls_atus.quarantine",
+        "silver",
+        "BLS_ATUS",
+        grain="capture_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="answers refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every answer was read",
+    ),
+    _obj(
+        "silver_bls_atus.fact_figure",
+        "silver",
+        "BLS_ATUS",
+        grain="series_id, year, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every national annual estimate of every registered series",
+        cadence="per replay",
+        empty_behavior="an estimate BLS does not publish (2020) is retained as missing with its footnote",
+    ),
+    _obj(
+        "gold_bls_atus.series_definition",
+        "gold",
+        "BLS_ATUS",
+        grain="metric_key (series_id)",
+        lineage="silver_bls_atus.series_catalog, control.bls_atus_request",
+        scope_method="the newest published catalog entry of each series",
+        cadence="per publication",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.observation_revision",
+        "gold",
+        "BLS_ATUS",
+        grain="metric_key, year, capture_id (published answers only)",
+        lineage="silver_bls_atus.fact_figure, control.bls_atus_request",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.observation_latest",
+        "gold",
+        "BLS_ATUS",
+        grain="metric_key, year (newest published)",
+        lineage="gold_bls_atus.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.measure_export",
+        "publisher",
+        "BLS_ATUS",
+        grain="source_object_key",
+        lineage="gold_bls_atus.series_definition",
+        scope_method="published series",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.metric_publisher",
+        "publisher",
+        "BLS_ATUS",
+        grain="source_object_key (metric_key)",
+        lineage="gold_bls_atus.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published answer",
+    ),
+)
+
 # ---------------------------------------------------------------------------
 # Employer health premiums (AHRQ, MEPS Insurance Component).
 # ---------------------------------------------------------------------------
@@ -6612,6 +6710,7 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _RELIGION_CENSUS_OBJECTS
     + _CMS_MARKETPLACE_OBJECTS
     + _AHRQ_MEPS_IC_OBJECTS
+    + _BLS_ATUS_OBJECTS
     + _CDC_INJURY_DEATHS_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
@@ -7011,6 +7110,7 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_religion_census.metric_publisher",
             "gold_cms_marketplace.metric_publisher",
             "gold_ahrq_meps_ic.metric_publisher",
+            "gold_bls_atus.metric_publisher",
             "gold_cdc_injury_deaths.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
@@ -8515,6 +8615,82 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "silver_cms_marketplace.enrollment_place",
             "control.cms_marketplace_file",
         ),
+    ),
+    # -- American Time Use Survey (american-time-use) -----------------------
+    _rule(
+        "DQ-ATUS-001",
+        "BLOCK",
+        "uniqueness",
+        "A time-use estimate has one row per series, year and captured answer; a "
+        "revised estimate is a second row beside the first.",
+        (
+            "silver_bls_atus.fact_figure",
+            "silver_bls_atus.series_catalog",
+            "gold_bls_atus.observation_revision",
+            "gold_bls_atus.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_bls_atus.fact_figure",
+                ("series_id", "year", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_bls_atus.series_catalog",
+                ("capture_id", "series_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-ATUS-002",
+        "BLOCK",
+        "conformance",
+        "An estimate BLS does not publish is missing with its reason and BLS's "
+        "footnote and has no number, never a zero.",
+        ("silver_bls_atus.fact_figure",),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_bls_atus.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="bls_atus_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_bls_atus.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="bls_atus_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-ATUS-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published answer stores every estimate read from it, and no newest "
+        "read of a request is left unreplayed or refused.",
+        (
+            "control.bls_atus_request",
+            "silver_bls_atus.fact_figure",
+            "silver_bls_atus.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-ATUS-004",
+        "WARN",
+        "conformance",
+        "Every registered series is published, under the title BLS gave it when "
+        "it was chosen; another title means BLS redefined the series.",
+        ("gold_bls_atus.series_definition", "gold_bls_atus.measure_export"),
     ),
     # -- Employer health premiums (health-insurance-premiums) ---------------
     _rule(

@@ -997,6 +997,42 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         catalog_source_code="EIA",
     ),
     WarehouseSource(
+        code="BLS_ATUS",
+        name="How people spend the day",
+        publisher="Bureau of Labor Statistics",
+        topic="People and population",
+        module="bls_atus",
+        dag="bls_atus_ingest",
+        cadence="Monthly, 15th 14:00 UTC",
+        release="Once a year, in late June, for the year before",
+        grains={"nation": "n"},
+        years=[(2003, 2019), (2021, 2025)],
+        years_note=(
+            "2003-2025; BLS publishes no annual figure for 2020, when collection "
+            "stopped for two months. National only: the survey publishes no state figures"
+        ),
+        datasets=["American Time Use Survey series (LABSTAT tu database, api.bls.gov)"],
+        measures=(
+            "People aged 15 and over: average hours per day in each main activity "
+            "and the share who did it, by sex, age, work status and children, and "
+            "waking hours spent alone or with others, as BLS publishes them."
+        ),
+        raw=[],
+        control=["control.bls_atus_request"],
+        silver=[
+            "silver_bls_atus.fact_figure",
+            "silver_bls_atus.series_catalog",
+            "silver_bls_atus.quarantine",
+        ],
+        gold=[
+            "gold_bls_atus.series_definition",
+            "gold_bls_atus.observation_revision",
+            "gold_bls_atus.observation_latest",
+        ],
+        credential="BLS_API_KEY",
+        catalog_source_code="BLS_ATUS",
+    ),
+    WarehouseSource(
         code="AHRQ_MEPS_IC",
         name="Employer health premiums and deductibles",
         publisher="Agency for Healthcare Research and Quality",
