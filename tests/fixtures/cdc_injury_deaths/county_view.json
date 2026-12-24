@@ -1,0 +1,80 @@
+{
+ "id": "psx4-wq38",
+ "name": "Mapping Injury, Overdose, and Violence - County",
+ "rowsUpdatedAt": 1796661315,
+ "description": "This file contains death counts and death rates for drug overdose, suicide, homicide and firearm injuries by county of residence (additional datasets exist for other levels of geography). The data is grouped by 2 different time periods including yearly and trailing twelve months. Please see data dictionary for intents and mechanisms included in each measure. \n\n \n\nWhen there are 1-9 deaths in an area, CDC uses a Bayesian model to calculate rates. A Bayesian model is a type of statistical model often used in geographic analysis. This model can improve stability of the rates in lower population areas and protects privacy by taking into account information from neighboring areas.",
+ "columns": [
+  {
+   "fieldName": "geoid",
+   "name": "GEOID",
+   "dataTypeName": "text",
+   "description": "Full name of county"
+  },
+  {
+   "fieldName": "name",
+   "name": "NAME",
+   "dataTypeName": "text",
+   "description": "Full name of county"
+  },
+  {
+   "fieldName": "st_geoid",
+   "name": "ST_GEOID",
+   "dataTypeName": "text",
+   "description": "State FIPS code"
+  },
+  {
+   "fieldName": "st_name",
+   "name": "ST_NAME",
+   "dataTypeName": "text",
+   "description": "Full name of state"
+  },
+  {
+   "fieldName": "intent",
+   "name": "Intent",
+   "dataTypeName": "text",
+   "description": "Indicator of interest (All_Homicide, All_Suicide, Drug_OD, FA_Deaths, FA_Homicide, FA_Suicide)"
+  },
+  {
+   "fieldName": "period",
+   "name": "Period",
+   "dataTypeName": "text",
+   "description": "Time period of analysis, year or TTM (trailing twelve months)"
+  },
+  {
+   "fieldName": "count_sup",
+   "name": "Count",
+   "dataTypeName": "text",
+   "description": "Count of deaths"
+  },
+  {
+   "fieldName": "rate",
+   "name": "Rate",
+   "dataTypeName": "number",
+   "description": "Rate of deaths per 100,000 people"
+  },
+  {
+   "fieldName": "rate_m",
+   "name": "Rate_M",
+   "dataTypeName": "number",
+   "description": "Flag if rate is modeled"
+  },
+  {
+   "fieldName": "rate_m_ci",
+   "name": "Rate_M_CI",
+   "dataTypeName": "text",
+   "description": "Credible interval for rate if rate is modeled "
+  },
+  {
+   "fieldName": "data_as_of",
+   "name": "Data_As_Of",
+   "dataTypeName": "calendar_date",
+   "description": "Date of analysis"
+  },
+  {
+   "fieldName": "ttm_date_range",
+   "name": "TTM_Date_Range",
+   "dataTypeName": "text",
+   "description": "Date range of trailing twelve month (TTM) period"
+  }
+ ]
+}

@@ -523,7 +523,10 @@ Unpause `cms_marketplace_ingest` after the shared geography loads: unpausing
 starts one run at once, which reads all 19 HealthCare.gov plan files and 22
 open enrollment files, about 1.0 GB, one at a time ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md)).
 Unpause `ahrq_meps_ic_ingest` the same way: its first run reads all 440 MEPS
-employer premium files, about 43 MB ([operations](../user-guides/AHRQ_MEPS_IC_PIPELINE_OPERATIONS.md)). Trigger
+employer premium files, about 43 MB ([operations](../user-guides/AHRQ_MEPS_IC_PIPELINE_OPERATIONS.md)).
+Unpause `cdc_injury_deaths_ingest` and trigger it: one run reads CDC's county,
+state and national injury death datasets, about 52 MB of JSON in pages
+([operations](../user-guides/CDC_INJURY_DEATHS_PIPELINE_OPERATIONS.md)). Trigger
 `census_govfin_ingest` once after BEA loads: a plain run captures every
 registered annual finance year, QTAX year and Census of Governments edition
 not yet answered, so there is no history run

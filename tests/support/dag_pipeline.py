@@ -60,6 +60,7 @@ PROVIDER_POOLS: tuple[str, ...] = (
     "irs_soi_files",
     "dol_childcare_files",
     "ahrq_meps_ic_files",
+    "cdc_injury_deaths_files",
     "cms_marketplace_files",
     "census_bps_files",
     "bls_qcew_api",
@@ -1371,6 +1372,26 @@ def stub_ahrq_meps_ic(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(load, "_pause", lambda _seconds: None)
 
 
+def stub_cdc_injury_deaths(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the kept CDC rows and view documents for every dataset."""
+    from data_ingestion_toolbox.cdc_injury_deaths import capture as injury_capture
+    from data_ingestion_toolbox.cdc_injury_deaths.client import fetch_page, fetch_view
+    from data_ingestion_toolbox.cdc_injury_deaths.silver_cdc_injury_deaths import load
+    from tests.support.cdc_injury_deaths import FixtureClient
+
+    client = FixtureClient()
+
+    def view(dataset: Any, **kwargs: Any):  # noqa: ANN202
+        return fetch_view(dataset, config=kwargs.get("config"), client=client)
+
+    def page(dataset: Any, offset: int, **kwargs: Any):  # noqa: ANN202
+        return fetch_page(dataset, offset, config=kwargs.get("config"), client=client)
+
+    monkeypatch.setattr(injury_capture, "fetch_view", view)
+    monkeypatch.setattr(injury_capture, "fetch_page", page)
+    monkeypatch.setattr(load, "_pause", lambda _seconds: None)
+
+
 def stub_cms_marketplace(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve the cut landscape files; a year without one answers with its
     layout's nearest fixture, so every registered file captures and publishes."""
@@ -2233,6 +2254,7 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("irs_soi", stub_irs_soi),
         ("dol_childcare", stub_dol_childcare),
         ("ahrq_meps_ic", stub_ahrq_meps_ic),
+        ("cdc_injury_deaths", stub_cdc_injury_deaths),
         ("cms_marketplace", stub_cms_marketplace),
         ("census_saipe_sahie", stub_census_saipe_sahie),
         ("census_decennial", stub_census_decennial),

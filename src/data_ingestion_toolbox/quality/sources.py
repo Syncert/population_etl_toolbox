@@ -2984,6 +2984,145 @@ def ahrq_meps_ic_share_agreement(
     ]
 
 
+def cdc_injury_deaths_read_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-INJURY-003 — each dataset's newest read is published whole or unchanged."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.cdc_injury_deaths_snapshot")
+    if total == 0:
+        return [RuleOutcome("control.cdc_injury_deaths_snapshot", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT snapshot.*
+              FROM control.cdc_injury_deaths_snapshot AS snapshot
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.cdc_injury_deaths_snapshot AS later
+                    WHERE later.dataset_level = snapshot.dataset_level
+                      AND (later.created_at, later.run_id)
+                          > (snapshot.created_at, snapshot.run_id)
+             )
+        )
+        SELECT newest.dataset_level, newest.status, newest.stored_count,
+               newest.run_id
+          FROM newest
+         WHERE newest.status IN ('capturing', 'captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND (newest.stored_count <> (
+                        SELECT COUNT(*) FROM silver_cdc_injury_deaths.fact_figure AS fact
+                         WHERE fact.run_id = newest.run_id)
+                     OR newest.row_count <> (
+                        SELECT COALESCE(SUM(page.row_count), 0)
+                          FROM control.cdc_injury_deaths_page AS page
+                         WHERE page.run_id = newest.run_id)))
+        """,
+        order_by="1",
+    )
+    return [
+        RuleOutcome(
+            "control.cdc_injury_deaths_snapshot",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cdc_injury_deaths_unplaced(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-INJURY-004 — places the newest published reads name that were not placed."""
+    del scope
+    published = _count(
+        cursor,
+        "SELECT COUNT(*) FROM control.cdc_injury_deaths_snapshot WHERE status = 'published'",
+    )
+    if published == 0:
+        return [RuleOutcome("silver_cdc_injury_deaths.figure_place", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT snapshot.run_id
+              FROM control.cdc_injury_deaths_snapshot AS snapshot
+             WHERE snapshot.status = 'published'
+               AND NOT EXISTS (
+                   SELECT 1 FROM control.cdc_injury_deaths_snapshot AS later
+                    WHERE later.dataset_level = snapshot.dataset_level
+                      AND later.status = 'published'
+                      AND later.published_at > snapshot.published_at
+               )
+        )
+        SELECT place.geo_type, place.source_geo_code, place.place_name, place.geo_id
+          FROM silver_cdc_injury_deaths.figure_place AS place
+          JOIN newest ON newest.run_id = place.run_id
+         WHERE place.geography_status <> 'resolved'
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "silver_cdc_injury_deaths.figure_place",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cdc_injury_deaths_parts_within_totals(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-INJURY-005 — a firearm part is never more than the total it is part of."""
+    del scope
+    counts = _count(
+        cursor,
+        "SELECT COUNT(*) FROM gold_cdc_injury_deaths.observation_latest "
+        "WHERE metric_key = 'firearm_deaths' AND value IS NOT NULL",
+    )
+    if counts == 0:
+        return [
+            RuleOutcome("gold_cdc_injury_deaths.observation_latest", "not_applicable")
+        ]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT figure.geo_id, figure.period_type, figure.period_start,
+               figure.period_end, figure.suicide, figure.firearm_suicide,
+               figure.homicide, figure.firearm_homicide, figure.firearm
+          FROM (
+                SELECT latest.geo_id, latest.period_type, latest.period_start,
+                       latest.period_end,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'suicide_deaths') AS suicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'firearm_suicide_deaths') AS firearm_suicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'homicide_deaths') AS homicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'firearm_homicide_deaths') AS firearm_homicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'firearm_deaths') AS firearm
+                  FROM gold_cdc_injury_deaths.observation_latest AS latest
+                 WHERE latest.unit = 'deaths'
+                 GROUP BY 1, 2, 3, 4
+          ) AS figure
+         WHERE figure.firearm_suicide > figure.suicide
+            OR figure.firearm_homicide > figure.homicide
+            OR figure.firearm_suicide + figure.firearm_homicide > figure.firearm
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "gold_cdc_injury_deaths.observation_latest",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
 def cms_marketplace_file_reconciliation(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
@@ -6141,6 +6280,9 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-RELIGION-003": religion_census_set_aside,
     "DQ-MEPS-003": ahrq_meps_ic_file_reconciliation,
     "DQ-MEPS-004": ahrq_meps_ic_share_agreement,
+    "DQ-INJURY-003": cdc_injury_deaths_read_reconciliation,
+    "DQ-INJURY-004": cdc_injury_deaths_unplaced,
+    "DQ-INJURY-005": cdc_injury_deaths_parts_within_totals,
     "DQ-MARKET-003": cms_marketplace_file_reconciliation,
     "DQ-MARKET-004": cms_marketplace_unplaced_counties,
     "DQ-DECENNIAL-003": decennial_part_sums,

@@ -54,6 +54,7 @@ services:
       - ../../src/data_ingestion_toolbox/census_cbp/DDL/silver_census_cbp.sql:/docker-entrypoint-initdb.d/116_silver_census_cbp.sql:ro
       - ../../src/data_ingestion_toolbox/eia/DDL/silver_eia.sql:/docker-entrypoint-initdb.d/116_silver_eia.sql:ro
       - ../../src/data_ingestion_toolbox/ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql:/docker-entrypoint-initdb.d/111i_silver_ahrq_meps_ic.sql:ro
+      - ../../src/data_ingestion_toolbox/cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql:/docker-entrypoint-initdb.d/111i_silver_cdc_injury_deaths.sql:ro
       - ../../src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql:/docker-entrypoint-initdb.d/111i_silver_cms_marketplace.sql:ro
       - ../../src/data_ingestion_toolbox/dol_childcare/DDL/silver_dol_childcare.sql:/docker-entrypoint-initdb.d/116a_silver_dol_childcare.sql:ro
       - ../../src/data_ingestion_toolbox/census_lodes/DDL/silver_census_lodes.sql:/docker-entrypoint-initdb.d/117_silver_census_lodes.sql:ro
@@ -104,6 +105,7 @@ services:
       - ../../src/data_ingestion_toolbox/census_bps/gold_census_bps/DDL/gold_census_bps.sql:/docker-entrypoint-initdb.d/163_gold_census_bps.sql:ro
       - ../../src/data_ingestion_toolbox/eia/gold_eia/DDL/gold_eia.sql:/docker-entrypoint-initdb.d/163_gold_eia.sql:ro
       - ../../src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/gold_ahrq_meps_ic.sql:/docker-entrypoint-initdb.d/161i_gold_ahrq_meps_ic.sql:ro
+      - ../../src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/gold_cdc_injury_deaths.sql:/docker-entrypoint-initdb.d/161i_gold_cdc_injury_deaths.sql:ro
       - ../../src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql:/docker-entrypoint-initdb.d/161i_gold_cms_marketplace.sql:ro
       - ../../src/data_ingestion_toolbox/dol_childcare/gold_dol_childcare/DDL/gold_dol_childcare.sql:/docker-entrypoint-initdb.d/163a_gold_dol_childcare.sql:ro
       - ../../src/data_ingestion_toolbox/bea/gold_bea/DDL/gold_bea.sql:/docker-entrypoint-initdb.d/164_gold_bea.sql:ro
@@ -148,6 +150,7 @@ services:
       - ../../src/data_ingestion_toolbox/census_bps/gold_census_bps/DDL/publisher.sql:/docker-entrypoint-initdb.d/193_publisher_census_bps.sql:ro
       - ../../src/data_ingestion_toolbox/eia/gold_eia/DDL/publisher.sql:/docker-entrypoint-initdb.d/193_publisher_eia.sql:ro
       - ../../src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_ahrq_meps_ic.sql:ro
+      - ../../src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_cdc_injury_deaths.sql:ro
       - ../../src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_cms_marketplace.sql:ro
       - ../../src/data_ingestion_toolbox/dol_childcare/gold_dol_childcare/DDL/publisher.sql:/docker-entrypoint-initdb.d/193a_publisher_dol_childcare.sql:ro
       - ../../src/data_ingestion_toolbox/bea/gold_bea/DDL/publisher.sql:/docker-entrypoint-initdb.d/194_publisher_bea.sql:ro

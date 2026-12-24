@@ -212,6 +212,11 @@
       "path": "src/data_ingestion_toolbox/ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql"
     },
     {
+      "id": "silver-cdc-injury-deaths",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql"
+    },
+    {
       "id": "silver-cms-marketplace",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql"
@@ -462,6 +467,11 @@
       "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/gold_ahrq_meps_ic.sql"
     },
     {
+      "id": "gold-cdc-injury-deaths",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/gold_cdc_injury_deaths.sql"
+    },
+    {
       "id": "gold-cms-marketplace",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql"
@@ -680,6 +690,11 @@
       "id": "publisher-ahrq-meps-ic",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-cdc-injury-deaths",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/publisher.sql"
     },
     {
       "id": "publisher-cms-marketplace",

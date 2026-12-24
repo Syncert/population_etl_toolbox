@@ -53,6 +53,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [Fair Market Rents and income limits](#hud_fmr_il) | HUD |  |  | ● |  |  |  |  | 2026–2027 | Monthly | Loaded |
 | [Gasoline, diesel and home energy prices](#eia) | Energy Information Administration | ● | ◌ |  |  |  |  | ● | 1973–2026 | Weekly | Partly loaded |
 | [Employer health premiums and deductibles](#ahrq_meps_ic) | Agency for Healthcare Research and Quality | ● | ● |  |  |  |  |  | 1996–2025 (no 2007) | Monthly | Not loaded yet |
+| [Suicide, homicide and firearm injury deaths](#cdc_injury_deaths) | Centers for Disease Control and Prevention | ● | ● | ● |  |  |  |  | 2019–2026 | Monthly | Not loaded yet |
 | [Marketplace health plan premiums and enrollment](#cms_marketplace) | Centers for Medicare & Medicaid Services | ● | ● | ● |  |  |  |  | 2014–2027 | Monthly | Not loaded yet |
 | [County childcare prices](#dol_childcare) | DOL Women's Bureau |  |  | ● |  |  |  |  | 2008–2022 | Monthly | Not yet loaded |
 | [FRED national indicators](#fred) | Federal Reserve Bank of St. Louis | ● |  |  |  |  |  |  | 1990–2026 | Monthly | Loaded |
@@ -460,6 +461,20 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Silver:** `silver_ahrq_meps_ic.fact_figure`, `silver_ahrq_meps_ic.figure_place`, `silver_ahrq_meps_ic.quarantine`
 - **Gold:** `gold_ahrq_meps_ic.observation_revision`, `gold_ahrq_meps_ic.observation_latest`
 - **Status:** Not loaded yet (added 2026-12-23, plan `HEALTH_INSURANCE_PREMIUMS_PLAN`).
+
+<a id="cdc_injury_deaths"></a>
+### Suicide, homicide and firearm injury deaths (`CDC_INJURY_DEATHS`)
+
+- **Publisher:** Centers for Disease Control and Prevention, Mapping Injury, Overdose, and Violence (National Vital Statistics System death certificates)
+- **Code:** `src/data_ingestion_toolbox/cdc_injury_deaths` · DAG `cdc_injury_deaths_ingest` · Monthly, 22nd 16:00 UTC ([operations](../user-guides/CDC_INJURY_DEATHS_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** monthly (the trailing twelve months); the years now and then
+- **Credential:** none
+- **Years:** calendar years 2019–2024 for counties and states, 2019–2025 for the nation; the latest trailing twelve months; national months from January 2019. Recent periods are provisional.
+- **Measures:** deaths and deaths per 100,000 people from suicide, homicide, any firearm injury, firearm suicide and firearm homicide. They overlap and are not to be added. Counts of 1 to 9 are withheld by CDC and served as withheld; modeled county rates are not shown.
+- **Capture and control:** `control.cdc_injury_deaths_snapshot` (one row per read of a dataset), `control.cdc_injury_deaths_page`
+- **Silver:** `silver_cdc_injury_deaths.fact_figure`, `silver_cdc_injury_deaths.figure_place`, `silver_cdc_injury_deaths.quarantine`
+- **Gold:** `gold_cdc_injury_deaths.observation_revision`, `gold_cdc_injury_deaths.observation_latest`
+- **Status:** Not loaded yet (added 2026-12-24).
 
 <a id="cms_marketplace"></a>
 ### Marketplace health plan premiums and enrollment (`CMS_MARKETPLACE`)
