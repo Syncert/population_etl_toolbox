@@ -3,7 +3,7 @@
 The registered report quarter and the state workbook must answer at their
 registered addresses and parse whole. No credential.
 
-Covers: EXT-037
+Covers: EXT-038
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ LOGGER = logging.getLogger(__name__)
     "item", [ReportWorkbook(*FIRST_REPORT), STATE_WORKBOOK], ids=str
 )
 def test_each_workbook_answers_and_parses_whole(item) -> None:  # noqa: ANN001
-    """Covers: EXT-037 — titles, columns, quarters and places are as registered."""
+    """Covers: EXT-038 — titles, columns, quarters and places are as registered."""
     response, _result = observe_external_call(
         f"nyfed_hhdc:{item.key}",
         lambda: fetch_file(item, config=NyfedHhdcConfig(max_attempts=2)),
@@ -69,5 +69,5 @@ def test_each_workbook_answers_and_parses_whole(item) -> None:  # noqa: ANN001
 def test_outages_classify_apart_from_contract_changes(
     error: BaseException, expected: str
 ) -> None:
-    """Covers: EXT-037 — an outage is not reported as a contract regression."""
+    """Covers: EXT-038 — an outage is not reported as a contract regression."""
     assert classify_external_failure(error) == expected

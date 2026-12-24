@@ -1352,6 +1352,20 @@ def stub_irs_soi(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(soi_capture, "fetch_file", fetch)
 
 
+def stub_bls_atus(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answer every registered ATUS request from the kept BLS answers."""
+    from data_ingestion_toolbox.bls_atus import capture as atus_capture
+    from data_ingestion_toolbox.bls_atus.client import fetch_request
+    from data_ingestion_toolbox.bls_atus.silver_bls_atus import load
+    from tests.support.bls_atus import FixtureClient, fixture_config
+
+    def one_request(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_request(item, config=fixture_config(), client=FixtureClient())
+
+    monkeypatch.setattr(atus_capture, "fetch_request", one_request)
+    monkeypatch.setattr(load, "_pause", lambda _seconds: None)
+
+
 def stub_ahrq_meps_ic(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve the kept MEPS tables; any other registered file answers with its
     layout's fixture under its own year and place, so every file publishes."""
@@ -2252,6 +2266,7 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("irs_soi", stub_irs_soi),
         ("dol_childcare", stub_dol_childcare),
         ("ahrq_meps_ic", stub_ahrq_meps_ic),
+        ("bls_atus", stub_bls_atus),
         ("nyfed_hhdc", stub_nyfed_hhdc),
         ("cms_marketplace", stub_cms_marketplace),
         ("census_saipe_sahie", stub_census_saipe_sahie),

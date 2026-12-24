@@ -79,8 +79,8 @@ copied by the Parquet export.
 1. **Done (offline).** Report pages 3, 11, 12, 13, 14 and the whole state
    workbook: 44 measures, about 15,400 figures. Capture-first, refusal of a
    changed layout, unchanged-read skip, 404 for a report not posted yet,
-   DQ-HHDC-001 to 004, neutral API dispatch, Parquet export, ETL-146 and
-   EXT-037.
+   DQ-HHDC-001 to 004, neutral API dispatch, Parquet export, ETL-147 and
+   EXT-038.
 2. *Not asked.* Report pages 17 (new foreclosures and bankruptcies) and 18
    (third-party collections), national only.
 3. *Not asked.* `pre2003_data.xlsx`, 1999-2002.

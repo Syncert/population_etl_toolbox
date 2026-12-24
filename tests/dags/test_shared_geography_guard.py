@@ -62,6 +62,7 @@ GUARDED = {
     "vehicle_registrations_ingest": "require_shared_geography",
     "religion_census_ingest": "require_shared_geography",
     "ahrq_meps_ic_ingest": "require_shared_geography",
+    "bls_atus_ingest": "require_shared_geography",
     "nyfed_hhdc_ingest": "require_shared_geography",
     "cms_marketplace_ingest": "require_shared_geography",
     "census_govfin_ingest": "require_shared_geography",

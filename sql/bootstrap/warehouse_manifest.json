@@ -212,6 +212,11 @@
       "path": "src/data_ingestion_toolbox/ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql"
     },
     {
+      "id": "silver-bls-atus",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/bls_atus/DDL/silver_bls_atus.sql"
+    },
+    {
       "id": "silver-nyfed-hhdc",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/nyfed_hhdc/DDL/silver_nyfed_hhdc.sql"
@@ -467,6 +472,11 @@
       "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/gold_ahrq_meps_ic.sql"
     },
     {
+      "id": "gold-bls-atus",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/gold_bls_atus.sql"
+    },
+    {
       "id": "gold-nyfed-hhdc",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/gold_nyfed_hhdc.sql"
@@ -690,6 +700,11 @@
       "id": "publisher-ahrq-meps-ic",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-bls-atus",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/publisher.sql"
     },
     {
       "id": "publisher-nyfed-hhdc",

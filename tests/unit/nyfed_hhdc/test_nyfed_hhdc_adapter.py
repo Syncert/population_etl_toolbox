@@ -1,6 +1,6 @@
 """New York Fed household debt workbooks: registry, transport, reading and planning.
 
-Covers: ETL-146
+Covers: ETL-147
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def _figures(item, payload: bytes | None = None) -> dict[tuple, object]:
 
 
 def test_the_registry_names_each_quarter_and_the_one_state_address() -> None:
-    """Covers: ETL-146 — one address per report quarter, one for the state file."""
+    """Covers: ETL-147 — one address per report quarter, one for the state file."""
     assert ReportWorkbook(2026, 3).url == (
         "https://www.newyorkfed.org/medialibrary/interactives/householdcredit/data/xls/"
         "hhd_c_report_2026q3.xlsx"
@@ -70,7 +70,7 @@ def test_the_registry_names_each_quarter_and_the_one_state_address() -> None:
 
 
 def test_the_report_reads_every_quarter_since_2003_as_the_file_stores_it() -> None:
-    """Covers: ETL-146 — 95 quarters of 34 figures, the stored binary number as a decimal."""
+    """Covers: ETL-147 — 95 quarters of 34 figures, the stored binary number as a decimal."""
     parsed = parse_file(hhdc.REPORT, hhdc.fixture_bytes(hhdc.REPORT.key))
     assert (
         parsed.edition == "Quarterly Report on Household Debt and Credit, November 2026"
@@ -94,7 +94,7 @@ def test_the_report_reads_every_quarter_since_2003_as_the_file_stores_it() -> No
 
 
 def test_a_blank_cell_is_missing_never_zero() -> None:
-    """Covers: ETL-146 — the flow tables state no student loans in 2003."""
+    """Covers: ETL-147 — the flow tables state no student loans in 2003."""
     figures = _figures(hhdc.REPORT)
     blank = [figure for figure in figures.values() if figure.value is None]
     assert {(f.metric_key, f.year) for f in blank} == {
@@ -109,7 +109,7 @@ def test_a_blank_cell_is_missing_never_zero() -> None:
 
 
 def test_the_state_file_reads_every_state_and_puerto_rico_where_stated() -> None:
-    """Covers: ETL-146 — 23 fourth quarters, 53 places, 10 tables."""
+    """Covers: ETL-147 — 23 fourth quarters, 53 places, 10 tables."""
     parsed = parse_file(STATE_WORKBOOK, hhdc.fixture_bytes(STATE_WORKBOOK.key))
     assert parsed.quarantined is None
     assert (
@@ -271,7 +271,7 @@ def _rename_shared_string(key: str, old: str, new: str) -> bytes:
     ],
 )
 def test_a_file_that_is_not_as_expected_is_refused_whole(item, payload, code) -> None:
-    """Covers: ETL-146 — the reason is recorded and no figure is kept."""
+    """Covers: ETL-147 — the reason is recorded and no figure is kept."""
     parsed = parse_file(item, payload())
     assert parsed.figures == ()
     assert parsed.quarantined is not None, "the file was read"
@@ -281,7 +281,7 @@ def test_a_file_that_is_not_as_expected_is_refused_whole(item, payload, code) ->
 def test_a_run_reads_the_state_file_and_each_report_newer_than_the_published_one() -> (
     None
 ):
-    """Covers: ETL-146 — a report restates history, so older ones are never asked for."""
+    """Covers: ETL-147 — a report restates history, so older ones are never asked for."""
     today = date(2027, 6, 1)
     assert files_to_capture(None, set(), today=today, lag_days=30) == [
         STATE_WORKBOOK,
@@ -305,7 +305,7 @@ def test_a_run_reads_the_state_file_and_each_report_newer_than_the_published_one
 
 
 def test_an_unposted_report_is_reported_and_a_refusal_is_not_retried() -> None:
-    """Covers: ETL-146 — 404 means not posted; 403 fails once; HTML is never kept."""
+    """Covers: ETL-147 — 404 means not posted; 403 fails once; HTML is never kept."""
     with pytest.raises(NotPublished):
         fetch_file(ReportWorkbook(2026, 4), config=CONFIG, client=hhdc.FixtureClient())
 

@@ -220,6 +220,7 @@ def test_registry_declares_readiness_and_restrictions_coherently() -> None:
         "CDC_ILINET",
         "RELIGION_CENSUS",
         "AHRQ_MEPS_IC",
+        "BLS_ATUS",
         "NYFED_HHDC",
         "CMS_MARKETPLACE",
         "VEHICLE_REGISTRATIONS",

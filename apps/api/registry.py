@@ -1731,6 +1731,49 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="BLS_ATUS",
+            latest_relation="gold_bls_atus.observation_latest",
+            released_relation="gold_bls_atus.observation_revision",
+            lineage_schema="gold_bls_atus",
+            lineage_relation="observation_revision",
+            # How people spend the day and who they spend it with, national
+            # annual estimates (american-time-use).
+            lineage_key_column="metric_key",
+            # BLS names no release for a revised estimate; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                # What the series measures, as BLS's catalog names it.
+                ("activity", "activity"),
+                ("sex", "sex"),
+                ("age", "age"),
+                ("labor_force_status", "labor_force_status"),
+                ("household_children", "household_children"),
+                ("days", "days"),
+                # Why there is no figure (`not_published`), with BLS's footnote.
+                ("missing_reason", "missing_reason"),
+                ("footnote", "footnote"),
+                ("value_source", "value_source"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year"),
+            released_order=("year", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="NYFED_HHDC",
             latest_relation="gold_nyfed_hhdc.observation_latest",
             released_relation="gold_nyfed_hhdc.observation_revision",
@@ -2921,6 +2964,12 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         SourceDiscovery(
             source_code="AHRQ_MEPS_IC",
             display_name="Employer health premiums (AHRQ, MEPS Insurance Component)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="BLS_ATUS",
+            display_name="How people spend the day (BLS, American Time Use Survey)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

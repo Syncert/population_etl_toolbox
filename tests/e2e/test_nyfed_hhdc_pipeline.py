@@ -31,7 +31,7 @@ def warehouse(
 
 
 def test_household_debt_reaches_the_neutral_api_with_its_attribution(warehouse) -> None:
-    """Covers: ETL-146 — the nation's quarterly balance and a state's fourth
+    """Covers: ETL-147 — the nation's quarterly balance and a state's fourth
     quarter reach `/api/v1/observations`, each with the New York Fed's source
     line, and a cell the file leaves blank says so."""
     hhdc.run_file(warehouse, hhdc.REPORT)

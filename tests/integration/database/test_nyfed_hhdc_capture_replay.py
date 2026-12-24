@@ -1,6 +1,6 @@
 """Real PostgreSQL household debt capture-to-gold contract.
 
-Covers: ETL-146
+Covers: ETL-147
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ def _latest(factory, metric_key: str, geo_id: str) -> dict[tuple[int, int], tupl
 def test_both_workbooks_publish_with_their_attribution_and_missing_cells_say_why(
     warehouse,
 ) -> None:
-    """Covers: ETL-146 — the nation each quarter, every state each fourth quarter."""
+    """Covers: ETL-147 — the nation each quarter, every state each fourth quarter."""
     assert (
         _outcome(warehouse, nyfed_hhdc_file_reconciliation).result == "not_applicable"
     )
@@ -131,7 +131,7 @@ def test_both_workbooks_publish_with_their_attribution_and_missing_cells_say_why
 def test_a_repeat_read_stores_nothing_and_a_newer_report_supersedes_history(
     warehouse,
 ) -> None:
-    """Covers: ETL-146 — CHURN RULE, then a restated quarter from a newer report."""
+    """Covers: ETL-147 — CHURN RULE, then a restated quarter from a newer report."""
     client = hhdc.FixtureClient()
     ingest_file(warehouse, STATE_WORKBOOK, config=CONFIG, client=client)
     ingest_file(warehouse, hhdc.REPORT, config=CONFIG, client=client)
@@ -184,7 +184,7 @@ def test_a_repeat_read_stores_nothing_and_a_newer_report_supersedes_history(
 def test_a_refused_file_is_recorded_fails_the_task_and_serves_nothing(
     warehouse,
 ) -> None:
-    """Covers: ETL-146 — quarantined, asked for again, and failed by DQ-HHDC-003."""
+    """Covers: ETL-147 — quarantined, asked for again, and failed by DQ-HHDC-003."""
     wrong = hhdc.fixture_bytes(STATE_WORKBOOK.key)
     client = hhdc.FixtureClient({hhdc.REPORT.key: wrong})
     with pytest.raises(NyfedHhdcPublicationError, match="refused"):

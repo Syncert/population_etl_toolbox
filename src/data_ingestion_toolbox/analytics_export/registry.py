@@ -467,6 +467,15 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     *_measures("cms_ltc", "gold_cms_ltc"),
     _published(
+        "bls_atus",
+        "observations",
+        "gold_bls_atus.observation_latest",
+        sort_by=("metric_key", "year"),
+        period_column="period_end",
+    ),
+    *_measures("bls_atus", "gold_bls_atus"),
+    _published("bls_atus", "series_definitions", "gold_bls_atus.series_definition"),
+    _published(
         "ahrq_meps_ic",
         "observations",
         "gold_ahrq_meps_ic.observation_latest",
@@ -973,6 +982,7 @@ _REVISIONS: dict[str, str] = {
     "gold_cms_ltc.area_latest": "gold_cms_ltc.area_revision",
     "gold_cms_ltc.facility_latest": "gold_cms_ltc.facility_history",
     "gold_ahrq_meps_ic.observation_latest": "gold_ahrq_meps_ic.observation_revision",
+    "gold_bls_atus.observation_latest": "gold_bls_atus.observation_revision",
     "gold_nyfed_hhdc.observation_latest": "gold_nyfed_hhdc.observation_revision",
     "gold_cms_marketplace.observation_latest": (
         "gold_cms_marketplace.observation_revision"

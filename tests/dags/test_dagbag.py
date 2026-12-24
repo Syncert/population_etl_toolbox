@@ -28,6 +28,7 @@ pytestmark = pytest.mark.dag
 # Expected DAG inventory
 # --------------------------------------------------------------------------
 EXPECTED_DAG_IDS = {
+    "bls_atus_ingest",
     "silver_ref",
     "acs_ingest",
     "bls_ingest",
@@ -131,6 +132,8 @@ EXPECTED_SCHEDULES = {
     # Operator-triggered: the religion census studies come once a decade.
     "religion_census_ingest": None,
     "ahrq_meps_ic_ingest": "0 16 13 * *",
+    # Monthly, mid-month: away from bls_ingest on the 1st (one BLS key).
+    "bls_atus_ingest": "0 14 15 * *",
     "nyfed_hhdc_ingest": "0 15 15 * *",
     "cms_marketplace_ingest": "0 15 11 * *",
     # Monthly: annual finances publish each autumn, QTAX a quarter after the
@@ -234,6 +237,7 @@ EXPECTED_DEFAULT_RETRIES = {
     "vehicle_registrations_ingest": 2,
     "religion_census_ingest": 2,
     "ahrq_meps_ic_ingest": 2,
+    "bls_atus_ingest": 2,
     "nyfed_hhdc_ingest": 2,
     "cms_marketplace_ingest": 2,
     "census_govfin_ingest": 2,
@@ -278,6 +282,7 @@ EXPECTED_INGEST_POOLS = {
     "irs_soi_ingest": "irs_soi_files",
     "dol_childcare_ingest": "dol_childcare_files",
     "ahrq_meps_ic_ingest": "ahrq_meps_ic_files",
+    "bls_atus_ingest": "bls_api",
     "nyfed_hhdc_ingest": "nyfed_hhdc_files",
     "cms_marketplace_ingest": "cms_marketplace_files",
     "eia_retail_gasoline_ingest": "eia_api",

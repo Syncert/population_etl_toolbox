@@ -183,6 +183,13 @@ FACTS = [
         "silver_ahrq_meps_ic.fact_figure",
         "valid",
     ),
+    # An estimate BLS does not publish is `missing` with its footnote.
+    FactContract(
+        "BLS_ATUS",
+        SRC / "bls_atus/DDL/silver_bls_atus.sql",
+        "silver_bls_atus.fact_figure",
+        "valid",
+    ),
     # A blank cell is `missing` with its reason.
     FactContract(
         "NYFED_HHDC",
