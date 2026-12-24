@@ -180,7 +180,7 @@ SOURCES = [
     (
         "nyfed_hhdc_ingest",
         "ensure_nyfed_hhdc_schema",
-        "ingest_one_file",
+        "ingest_batch_",
         hhdc_schema,
         "NYFED_HHDC",
     ),

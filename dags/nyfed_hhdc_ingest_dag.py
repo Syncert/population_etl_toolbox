@@ -93,7 +93,7 @@ def nyfed_hhdc_ingest():
         return keys
 
     @task(pool="nyfed_hhdc_files")
-    def ingest_one_file(file_key: str) -> dict[str, Any]:
+    def ingest_batch_file(file_key: str) -> dict[str, Any]:
         scope, _sep, release = file_key.partition(":")
         return ingest_file(
             _get_postgres_hook().get_conn,
@@ -107,7 +107,7 @@ def nyfed_hhdc_ingest():
     geography = require_shared_geography()
     files = plan_files()
     schema >> geography >> files
-    ingest_one_file.expand(file_key=files)
+    ingest_batch_file.expand(file_key=files)
 
 
 nyfed_hhdc_ingest()
