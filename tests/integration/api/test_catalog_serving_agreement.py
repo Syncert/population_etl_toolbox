@@ -37,6 +37,7 @@ from tests.support import bea as bea_support
 from tests.support import eia as eia_support
 from tests.support import irs_migration as irs_support
 from tests.support import ahrq_meps_ic as meps_support
+from tests.support import nyfed_hhdc as hhdc_support
 from tests.support import cms_marketplace as marketplace_support
 from tests.support import dol_childcare as ndcp_support
 from tests.support import irs_soi as soi_support
@@ -1107,6 +1108,18 @@ def published_meps_metric(
 
 
 @pytest.fixture
+def published_hhdc_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish the state workbook: every state's fourth quarter, 2003 on."""
+    factory = hhdc_support.reviewed_warehouse(postgres_connection_factory, request)
+    hhdc_support.run_file(factory, hhdc_support.STATE_WORKBOOK)
+    harvest_publisher(factory, Publisher("gold_nyfed_hhdc"))
+    return _one_published_code(factory, "NYFED_HHDC")
+
+
+@pytest.fixture
 def published_marketplace_metric(
     postgres_connection_factory: Callable[[], connection],
     request: pytest.FixtureRequest,
@@ -1421,6 +1434,7 @@ def test_every_registered_source_answers_each_current_catalog_code(
     published_ndcp_metric: str,
     published_marketplace_metric: str,
     published_meps_metric: str,
+    published_hhdc_metric: str,
 ) -> None:
     """Covers: DB-025 — no registered source advertises a code it cannot serve.
 
@@ -1509,6 +1523,7 @@ def test_every_registered_source_answers_each_current_catalog_code(
         ("DOL_CHILDCARE", published_ndcp_metric),
         ("CMS_MARKETPLACE", published_marketplace_metric),
         ("AHRQ_MEPS_IC", published_meps_metric),
+        ("NYFED_HHDC", published_hhdc_metric),
         ("CENSUS_CBP", published_cbp_metric),
         ("CENSUS_LODES", published_lodes_metric),
         ("NOAA_NORMALS", published_normals_metric),
@@ -1692,6 +1707,7 @@ def test_every_source_fixture_corpus_reaches_every_grain_its_pipeline_publishes(
     published_ndcp_metric: str,
     published_marketplace_metric: str,
     published_meps_metric: str,
+    published_hhdc_metric: str,
 ) -> None:
     """Covers: DB-044 — every grain a source can publish has a fixture row.
 

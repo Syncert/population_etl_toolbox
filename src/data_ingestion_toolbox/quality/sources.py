@@ -2984,6 +2984,113 @@ def ahrq_meps_ic_share_agreement(
     ]
 
 
+def nyfed_hhdc_file_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-HHDC-003 — every workbook's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.nyfed_hhdc_file")
+    if total == 0:
+        return [RuleOutcome("control.nyfed_hhdc_file", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT file.*
+              FROM control.nyfed_hhdc_file AS file
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.nyfed_hhdc_file AS later
+                    WHERE later.file_scope = file.file_scope
+                      AND later.release_label = file.release_label
+                      AND (later.created_at, later.run_id)
+                          > (file.created_at, file.run_id)
+             )
+        )
+        SELECT newest.file_scope, newest.release_label, newest.status, newest.run_id
+          FROM newest
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND newest.figure_count <> (
+                    SELECT COUNT(*) FROM silver_nyfed_hhdc.fact_figure AS fact
+                     WHERE fact.run_id = newest.run_id
+                ))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.nyfed_hhdc_file",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def nyfed_hhdc_parts_agreement(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-HHDC-004 — the stated total and the stage shares agree with their parts."""
+    del scope
+    report = _count(
+        cursor,
+        "SELECT COUNT(*) FROM gold_nyfed_hhdc.observation_latest "
+        "WHERE file_scope = 'report' AND value IS NOT NULL",
+    )
+    if report == 0:
+        return [RuleOutcome("gold_nyfed_hhdc.observation_latest", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT figure.year, figure.quarter, figure.check_name, figure.stated, figure.parts
+          FROM (
+                SELECT latest.year, latest.quarter, 'balance_total' AS check_name,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'balance_total')
+                           AS stated,
+                       SUM(latest.value) FILTER (
+                           WHERE latest.metric_key IN (
+                               'balance_mortgage', 'balance_heloc', 'balance_auto',
+                               'balance_credit_card', 'balance_student_loan', 'balance_other'
+                           )
+                       ) AS parts,
+                       0.001 AS tolerance
+                  FROM gold_nyfed_hhdc.observation_latest AS latest
+                 WHERE latest.file_scope = 'report'
+                 GROUP BY 1, 2
+                UNION ALL
+                SELECT latest.year, latest.quarter, 'balance_share' AS check_name,
+                       100 AS stated,
+                       SUM(latest.value) FILTER (
+                           WHERE latest.metric_key IN (
+                               'balance_share_current', 'balance_share_30_days_late',
+                               'balance_share_60_days_late', 'balance_share_90_days_late',
+                               'balance_share_120_plus_days_late',
+                               'balance_share_severely_derogatory'
+                           )
+                       ) AS parts,
+                       -- Six parts each rounded to two decimals.
+                       0.03 AS tolerance
+                  FROM gold_nyfed_hhdc.observation_latest AS latest
+                 WHERE latest.file_scope = 'report'
+                 GROUP BY 1, 2
+          ) AS figure
+         WHERE figure.stated IS NOT NULL AND figure.parts IS NOT NULL
+           AND ABS(figure.stated - figure.parts) > figure.tolerance
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "gold_nyfed_hhdc.observation_latest",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
 def cms_marketplace_file_reconciliation(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
@@ -6141,6 +6248,8 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-RELIGION-003": religion_census_set_aside,
     "DQ-MEPS-003": ahrq_meps_ic_file_reconciliation,
     "DQ-MEPS-004": ahrq_meps_ic_share_agreement,
+    "DQ-HHDC-003": nyfed_hhdc_file_reconciliation,
+    "DQ-HHDC-004": nyfed_hhdc_parts_agreement,
     "DQ-MARKET-003": cms_marketplace_file_reconciliation,
     "DQ-MARKET-004": cms_marketplace_unplaced_counties,
     "DQ-DECENNIAL-003": decennial_part_sums,

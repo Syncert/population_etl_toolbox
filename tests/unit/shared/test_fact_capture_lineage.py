@@ -183,6 +183,13 @@ FACTS = [
         "silver_ahrq_meps_ic.fact_figure",
         "valid",
     ),
+    # A blank cell is `missing` with its reason.
+    FactContract(
+        "NYFED_HHDC",
+        SRC / "nyfed_hhdc/DDL/silver_nyfed_hhdc.sql",
+        "silver_nyfed_hhdc.fact_figure",
+        "valid",
+    ),
     # A county with no plan of a metal level is `missing` with its reason.
     FactContract(
         "CMS_MARKETPLACE",

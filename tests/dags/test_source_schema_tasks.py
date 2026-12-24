@@ -44,6 +44,7 @@ from data_ingestion_toolbox.cdc_ilinet import schema as ilinet_schema
 from data_ingestion_toolbox.vehicle_registrations import schema as vehicle_schema
 from data_ingestion_toolbox.religion_census import schema as religion_schema
 from data_ingestion_toolbox.ahrq_meps_ic import schema as meps_schema
+from data_ingestion_toolbox.nyfed_hhdc import schema as hhdc_schema
 from data_ingestion_toolbox.cms_marketplace import schema as marketplace_schema
 from data_ingestion_toolbox.census_saipe_sahie import schema as sae_schema
 from data_ingestion_toolbox.census_govfin import schema as govfin_schema
@@ -175,6 +176,13 @@ SOURCES = [
         "ingest_batch_",
         meps_schema,
         "AHRQ_MEPS_IC",
+    ),
+    (
+        "nyfed_hhdc_ingest",
+        "ensure_nyfed_hhdc_schema",
+        "ingest_one_file",
+        hhdc_schema,
+        "NYFED_HHDC",
     ),
     (
         "cms_marketplace_ingest",

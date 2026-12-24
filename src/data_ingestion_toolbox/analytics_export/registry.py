@@ -475,6 +475,14 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     *_measures("ahrq_meps_ic", "gold_ahrq_meps_ic", definitions=True),
     _published(
+        "nyfed_hhdc",
+        "observations",
+        "gold_nyfed_hhdc.observation_latest",
+        sort_by=("metric_key", "geo_id", "year", "quarter"),
+        period_column="period_end",
+    ),
+    *_measures("nyfed_hhdc", "gold_nyfed_hhdc", definitions=True),
+    _published(
         "cms_marketplace",
         "observations",
         "gold_cms_marketplace.observation_latest",
@@ -965,6 +973,7 @@ _REVISIONS: dict[str, str] = {
     "gold_cms_ltc.area_latest": "gold_cms_ltc.area_revision",
     "gold_cms_ltc.facility_latest": "gold_cms_ltc.facility_history",
     "gold_ahrq_meps_ic.observation_latest": "gold_ahrq_meps_ic.observation_revision",
+    "gold_nyfed_hhdc.observation_latest": "gold_nyfed_hhdc.observation_revision",
     "gold_cms_marketplace.observation_latest": (
         "gold_cms_marketplace.observation_revision"
     ),
