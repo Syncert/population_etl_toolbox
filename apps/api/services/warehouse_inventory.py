@@ -1072,6 +1072,52 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         catalog_source_code="AHRQ_MEPS_IC",
     ),
     WarehouseSource(
+        code="NYFED_HHDC",
+        name="Household debt and delinquency",
+        publisher="Federal Reserve Bank of New York",
+        topic="Prices and the national economy",
+        module="nyfed_hhdc",
+        dag="nyfed_hhdc_ingest",
+        cadence="Monthly, 15th 15:00 UTC",
+        release=(
+            "Quarterly report five to seven weeks after each quarter; state workbook "
+            "once a year, in February"
+        ),
+        grains={"nation": "n", "state": "n"},
+        years=[(2003, 2026)],
+        years_note=(
+            "The nation every quarter from 2003 Q1; every state, the District of "
+            "Columbia and Puerto Rico at the fourth quarter of each year from 2003 "
+            "(Puerto Rico's rows stop part way)"
+        ),
+        datasets=[
+            "Quarterly Report on Household Debt and Credit, data workbook (pages 3, "
+            "11, 12, 13 and 14)",
+            "State Level Household Debt Statistics workbook",
+        ],
+        measures=(
+            "What households owe on mortgages, home equity lines, auto loans, credit "
+            "cards, student loans and other debt; the share of it in each stage of "
+            "delinquency; the share 90 or more days late; and the shares newly 30 and "
+            "90 days late. By state: debt per consumer with a credit report by loan "
+            "type and the share 90 or more days late. Source: New York Fed Consumer "
+            "Credit Panel / Equifax."
+        ),
+        raw=[],
+        control=["control.nyfed_hhdc_file"],
+        silver=[
+            "silver_nyfed_hhdc.fact_figure",
+            "silver_nyfed_hhdc.figure_place",
+            "silver_nyfed_hhdc.quarantine",
+        ],
+        gold=[
+            "gold_nyfed_hhdc.observation_revision",
+            "gold_nyfed_hhdc.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="NYFED_HHDC",
+    ),
+    WarehouseSource(
         code="CMS_MARKETPLACE",
         name="Marketplace health plan premiums and enrollment",
         publisher="Centers for Medicare & Medicaid Services",

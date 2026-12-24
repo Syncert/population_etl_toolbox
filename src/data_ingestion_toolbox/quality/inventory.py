@@ -95,6 +95,7 @@ SOURCES: tuple[str, ...] = (
     "CMS_MARKETPLACE",
     "AHRQ_MEPS_IC",
     "BLS_ATUS",
+    "NYFED_HHDC",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
     "BLS_QCEW",
@@ -3542,6 +3543,102 @@ _AHRQ_MEPS_IC_OBJECTS: tuple[WarehouseObject, ...] = (
 )
 
 # ---------------------------------------------------------------------------
+# Household debt (New York Fed Consumer Credit Panel / Equifax).
+# ---------------------------------------------------------------------------
+
+_NYFED_HHDC_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.nyfed_hhdc_file",
+        "control",
+        "NYFED_HHDC",
+        grain="run_id (one captured file)",
+        lineage="raw_capture.response_capture",
+        scope_method="every file in nyfed_hhdc/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_nyfed_hhdc.figure_place",
+        "silver",
+        "NYFED_HHDC",
+        grain="capture_id, geo_id",
+        lineage="raw_capture.response_capture",
+        scope_method="the nation, and each state a state workbook covers",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_nyfed_hhdc.quarantine",
+        "silver",
+        "NYFED_HHDC",
+        grain="capture_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="files refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every file was read",
+    ),
+    _obj(
+        "silver_nyfed_hhdc.fact_figure",
+        "silver",
+        "NYFED_HHDC",
+        grain="metric_key, geo_id, period_year, period_quarter, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every figure of every registered table",
+        cadence="per replay",
+        empty_behavior="a blank cell is retained as missing with not_published",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.measure_definition",
+        "gold",
+        "NYFED_HHDC",
+        grain="metric_key",
+        scope_method="the measures of nyfed_hhdc/measures.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.observation_revision",
+        "gold",
+        "NYFED_HHDC",
+        grain="metric_key, geo_id, year, quarter, capture_id (published files only)",
+        lineage="silver_nyfed_hhdc.fact_figure, control.nyfed_hhdc_file",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.observation_latest",
+        "gold",
+        "NYFED_HHDC",
+        grain="metric_key, geo_id, year, quarter (newest published)",
+        lineage="gold_nyfed_hhdc.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.measure_export",
+        "publisher",
+        "NYFED_HHDC",
+        grain="source_object_key",
+        lineage="gold_nyfed_hhdc.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.metric_publisher",
+        "publisher",
+        "NYFED_HHDC",
+        grain="source_object_key (metric_key)",
+        lineage="gold_nyfed_hhdc.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published file",
+    ),
+)
+
+# ---------------------------------------------------------------------------
 
 _CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
     _obj(
@@ -6604,6 +6701,7 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _CMS_MARKETPLACE_OBJECTS
     + _AHRQ_MEPS_IC_OBJECTS
     + _BLS_ATUS_OBJECTS
+    + _NYFED_HHDC_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
     + _BEA_OBJECTS
@@ -7003,6 +7101,7 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_cms_marketplace.metric_publisher",
             "gold_ahrq_meps_ic.metric_publisher",
             "gold_bls_atus.metric_publisher",
+            "gold_nyfed_hhdc.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
             "gold_census_bps.metric_publisher",
@@ -8662,6 +8761,88 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "The share of premiums AHRQ says employees pay agrees with the employee "
         "contribution and the premium it states, to the rounding of the three.",
         ("gold_ahrq_meps_ic.observation_latest",),
+    ),
+    # -- Household debt (household-debt) -------------------------------------
+    _rule(
+        "DQ-HHDC-001",
+        "BLOCK",
+        "uniqueness",
+        "A household debt figure has one row per measure, place, quarter and "
+        "captured file; a newer report or a replaced state workbook is a second "
+        "row beside the first.",
+        (
+            "silver_nyfed_hhdc.fact_figure",
+            "silver_nyfed_hhdc.figure_place",
+            "gold_nyfed_hhdc.observation_revision",
+            "gold_nyfed_hhdc.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_nyfed_hhdc.fact_figure",
+                ("metric_key", "geo_id", "period_year", "period_quarter", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_nyfed_hhdc.figure_place",
+                ("capture_id", "geo_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-HHDC-002",
+        "BLOCK",
+        "conformance",
+        "A figure the New York Fed leaves blank is missing with its reason and "
+        "has no number, never a zero.",
+        (
+            "silver_nyfed_hhdc.fact_figure",
+            "gold_nyfed_hhdc.measure_definition",
+            "gold_nyfed_hhdc.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_nyfed_hhdc.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="nyfed_hhdc_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_nyfed_hhdc.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="nyfed_hhdc_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-HHDC-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published workbook stores every figure read from it, and no newest "
+        "read of a workbook is left unreplayed or refused.",
+        (
+            "control.nyfed_hhdc_file",
+            "silver_nyfed_hhdc.fact_figure",
+            "silver_nyfed_hhdc.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-HHDC-004",
+        "WARN",
+        "reconciliation",
+        "In the quarterly report, the total debt balance the New York Fed states "
+        "equals its six loan types to the rounding of the parts, and the shares "
+        "of debt in each delinquency stage add up to 100 percent.",
+        ("gold_nyfed_hhdc.observation_latest",),
     ),
     # -- DOL Women's Bureau childcare prices (county-childcare-prices) -------
     _rule(

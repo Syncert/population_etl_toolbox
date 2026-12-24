@@ -217,6 +217,11 @@
       "path": "src/data_ingestion_toolbox/bls_atus/DDL/silver_bls_atus.sql"
     },
     {
+      "id": "silver-nyfed-hhdc",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/DDL/silver_nyfed_hhdc.sql"
+    },
+    {
       "id": "silver-cms-marketplace",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql"
@@ -472,6 +477,11 @@
       "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/gold_bls_atus.sql"
     },
     {
+      "id": "gold-nyfed-hhdc",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/gold_nyfed_hhdc.sql"
+    },
+    {
       "id": "gold-cms-marketplace",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql"
@@ -695,6 +705,11 @@
       "id": "publisher-bls-atus",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-nyfed-hhdc",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/publisher.sql"
     },
     {
       "id": "publisher-cms-marketplace",

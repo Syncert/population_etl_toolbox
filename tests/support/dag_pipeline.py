@@ -60,6 +60,7 @@ PROVIDER_POOLS: tuple[str, ...] = (
     "irs_soi_files",
     "dol_childcare_files",
     "ahrq_meps_ic_files",
+    "nyfed_hhdc_files",
     "cms_marketplace_files",
     "census_bps_files",
     "bls_qcew_api",
@@ -1385,6 +1386,24 @@ def stub_ahrq_meps_ic(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(load, "_pause", lambda _seconds: None)
 
 
+def stub_nyfed_hhdc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the kept household debt workbooks; a later quarter's report
+    answers 404, as one not posted yet does."""
+    from data_ingestion_toolbox.nyfed_hhdc import capture as hhdc_capture
+    from data_ingestion_toolbox.nyfed_hhdc.client import fetch_file
+    from data_ingestion_toolbox.nyfed_hhdc.config import NyfedHhdcConfig
+    from tests.support.nyfed_hhdc import FixtureClient
+
+    def one_file(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_file(
+            item,
+            config=NyfedHhdcConfig(min_spacing_seconds=0, max_attempts=1),
+            client=FixtureClient(),
+        )
+
+    monkeypatch.setattr(hhdc_capture, "fetch_file", one_file)
+
+
 def stub_cms_marketplace(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve the cut landscape files; a year without one answers with its
     layout's nearest fixture, so every registered file captures and publishes."""
@@ -2248,6 +2267,7 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("dol_childcare", stub_dol_childcare),
         ("ahrq_meps_ic", stub_ahrq_meps_ic),
         ("bls_atus", stub_bls_atus),
+        ("nyfed_hhdc", stub_nyfed_hhdc),
         ("cms_marketplace", stub_cms_marketplace),
         ("census_saipe_sahie", stub_census_saipe_sahie),
         ("census_decennial", stub_census_decennial),

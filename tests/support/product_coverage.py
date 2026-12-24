@@ -884,6 +884,35 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="nyfed_hhdc.household_debt",
+        source="NYFED_HHDC",
+        publisher_schema="gold_nyfed_hhdc",
+        datasets=("report:2026Q3", "state:current"),
+        fixtures=(
+            "tests/fixtures/nyfed_hhdc/hhd_c_report_2026q3.xlsx",
+            "tests/fixtures/nyfed_hhdc/area_report_by_year.xlsx",
+        ),
+        serving_relations=(
+            "gold_nyfed_hhdc.observation_revision",
+            "gold_nyfed_hhdc.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_nyfed_hhdc_pipeline.py::"
+            "test_household_debt_reaches_the_neutral_api_with_its_attribution"
+        ),
+        api_absence_reason=(
+            "Household debt publishes no source-specific HTTP route: each figure "
+            "is the neutral observation shape with the New York Fed's required "
+            "attribution as a dimension, so `/api/v1/observations` serves them "
+            "through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="cms_marketplace.premiums",
         source="CMS_MARKETPLACE",
         publisher_schema="gold_cms_marketplace",

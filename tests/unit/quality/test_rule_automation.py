@@ -240,8 +240,9 @@ def test_every_block_rule_is_automated_or_states_the_gap() -> None:
         rule.rule_id for rule in blocking if rule.automation == "enforced"
     )
     # Employer premiums (DQ-MEPS-001 and -002) make seventy-nine; time use
-    # (DQ-ATUS-001 and -002) eighty-one.
-    assert len(enforced) == 81, enforced
+    # (DQ-ATUS-001 and -002) eighty-one, household debt (DQ-HHDC-001 and
+    # -002) eighty-three.
+    assert len(enforced) == 83, enforced
 
 
 def test_every_rule_the_operations_guide_names_can_be_selected() -> None:
@@ -479,6 +480,7 @@ def test_the_component_each_source_records_is_declared_once() -> None:
         "RELIGION_CENSUS",
         "AHRQ_MEPS_IC",
         "BLS_ATUS",
+        "NYFED_HHDC",
         "CMS_MARKETPLACE",
         "EIA",
         "FBI_UCR",
