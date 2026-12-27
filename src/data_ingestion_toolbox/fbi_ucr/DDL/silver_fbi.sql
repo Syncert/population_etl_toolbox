@@ -471,6 +471,27 @@ CREATE TABLE IF NOT EXISTS control.fbi_return_a_year (
     PRIMARY KEY (release_key, data_year)
 );
 
+-- Per release, data year, product and state: how many lines the year's file
+-- holds, how many agencies the load wrote from them, and the reported
+-- offenses those agencies sum to. Written with the year, in the same
+-- transaction. DQ-FBI-016 holds lines to agencies (no line dropped: up to
+-- parser contract v1 a line sharing its code with another was) and compares
+-- the offenses with the CDE's own state row, from these few rows rather than
+-- by summing millions of agency facts.
+CREATE TABLE IF NOT EXISTS control.fbi_return_a_state_total (
+    release_key TEXT NOT NULL CHECK (release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+    data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
+    product_id TEXT NOT NULL,
+    state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
+    line_count INTEGER NOT NULL CHECK (line_count >= 0),
+    agency_count INTEGER NOT NULL CHECK (agency_count >= 0),
+    reported_offenses BIGINT NOT NULL,
+    PRIMARY KEY (release_key, data_year, product_id, state_code),
+    FOREIGN KEY (release_key, data_year)
+        REFERENCES control.fbi_return_a_year (release_key, data_year)
+        ON DELETE CASCADE
+);
+
 -- The FBI numbers a state's counties 1, 2, 3 ... in its own order, not by
 -- FIPS. Each code is resolved from the file itself where it can be: a
 -- sheriff's or county police record names its county (`county_agency_name`).

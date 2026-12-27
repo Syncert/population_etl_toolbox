@@ -1004,6 +1004,145 @@ def fbi_return_a_matches_cde(
     ]
 
 
+#: A Return A state-year whose agencies sum to the CDE's state row within this
+#: many offenses, or this share of the CDE's value, passes. Beyond it the
+#: state-year warns, and beyond ``FBI_RETURN_A_STATE_FAIL_SHARE`` it fails.
+#: Not yet calibrated on the full load (the warehouse was off when the rule
+#: was written, 2026-12-27): the 2015-2016 national gap was near nothing, and
+#: the dropped Las Vegas Metro was over half of Nevada's violent crimes.
+FBI_RETURN_A_STATE_OFFENSES = 25
+FBI_RETURN_A_STATE_SHARE = 0.02
+FBI_RETURN_A_STATE_FAIL_SHARE = 0.10
+
+
+def fbi_return_a_state_gap(
+    product_id: str,
+    state_code: str,
+    year: int,
+    return_a: int,
+    cde: float,
+) -> tuple[str, str] | None:
+    """``(result, evidence line)`` for one state-year, or ``None`` if it agrees."""
+    gap = float(return_a) - float(cde)
+    if abs(gap) <= max(
+        FBI_RETURN_A_STATE_OFFENSES, FBI_RETURN_A_STATE_SHARE * abs(float(cde))
+    ):
+        return None
+    share = abs(gap) / abs(float(cde)) if cde else 1.0
+    line = (
+        f"{product_id} {state_code} {year}: agencies sum to {return_a}, "
+        f"the CDE state row to {cde:.0f} ({gap:+.0f}, {100 * share:.1f}%)"
+    )
+    return ("fail" if share > FBI_RETURN_A_STATE_FAIL_SHARE else "warn", line)
+
+
+def fbi_return_a_agencies_add_up(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-FBI-016 — every Return A line is an agency, and agencies add up to the state.
+
+    Two checks on ``control.fbi_return_a_state_total``, written by each year's
+    load. First, a year's file lines and the agencies loaded from them are
+    equal in every state: no line is dropped (up to parser contract v1 a line
+    sharing its seven-character code with another was, so Las Vegas Metro and
+    Boston vanished from 2017 and 2019). Second, the reported offenses those
+    agencies sum to in a state and year agree with the CDE's own state row of
+    the product the Return A product mirrors (newest published release): a
+    gap beyond ``FBI_RETURN_A_STATE_OFFENSES`` offenses or
+    ``FBI_RETURN_A_STATE_SHARE`` warns, and beyond
+    ``FBI_RETURN_A_STATE_FAIL_SHARE`` fails, each state-year named. A state
+    the CDE publishes no row for in that year is not compared.
+    """
+    from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
+
+    del scope
+    object_name = "control.fbi_return_a_state_total"
+    newest = _fbi_newest_release_keys(cursor)
+    mirrors = {item.product_id: item for item in RETURN_A_PRODUCTS}
+    return_a_keys = sorted(
+        {key for product_id in mirrors for key in newest.get(product_id, [])}
+    )
+    if not return_a_keys:
+        return [RuleOutcome(object_name, "not_applicable")]
+    cursor.execute(
+        """
+        SELECT product_id, state_code, data_year, line_count, agency_count,
+               reported_offenses
+          FROM control.fbi_return_a_state_total
+         WHERE release_key = ANY(%s)
+         ORDER BY data_year, product_id, state_code
+        """,
+        (return_a_keys,),
+    )
+    totals = cursor.fetchall()
+    if not totals:
+        return [RuleOutcome(object_name, "not_applicable")]
+    dropped = [
+        f"{product_id} {state} {year}: {lines} lines, {agencies} agencies"
+        for product_id, state, year, lines, agencies, _ in totals
+        if lines != agencies
+    ]
+    lines_outcome = RuleOutcome(
+        object_name,
+        "fail" if dropped else "pass",
+        observed_count=len(dropped),
+        expected_count=0,
+        evidence=dropped[:EVIDENCE_LIMIT],
+    )
+
+    cde: dict[tuple[str, str, int], float] = {}
+    for item in RETURN_A_PRODUCTS:
+        cde_keys = newest.get(item.mirrors_product_id)
+        if not cde_keys:
+            continue
+        # About 52 states x 12 months x 11 years per product: the state
+        # subjects of fbi_fact_measure_subject_period_idx, never agency rows.
+        cursor.execute(
+            """
+            SELECT subject_code, EXTRACT(YEAR FROM period_start)::int,
+                   SUM(value)
+              FROM silver_fbi.fact_crime_observation
+             WHERE product_id = %s AND release_key = ANY(%s)
+               AND measure_id = %s
+               AND subject_type = 'state'
+               AND value_status = 'reported'
+               AND period_start >= DATE '2015-01-01'
+             GROUP BY 1, 2
+            """,
+            (
+                item.mirrors_product_id,
+                cde_keys,
+                f"{item.offense_code}:offense:absolute_total",
+            ),
+        )
+        for state, year, value in cursor.fetchall():
+            cde[(item.product_id, str(state), int(year))] = float(value)
+
+    compared = 0
+    failed: list[str] = []
+    warned: list[str] = []
+    for product_id, state, year, _, _, offenses in totals:
+        published = cde.get((product_id, state, int(year)))
+        if published is None:
+            continue
+        compared += 1
+        found = fbi_return_a_state_gap(product_id, state, year, offenses, published)
+        if found is not None:
+            (failed if found[0] == "fail" else warned).append(found[1])
+    if compared == 0:
+        sum_outcome = RuleOutcome("silver_fbi.fact_crime_observation", "not_applicable")
+    else:
+        evidence = failed + warned
+        sum_outcome = RuleOutcome(
+            "silver_fbi.fact_crime_observation",
+            "fail" if failed else "warn" if warned else "pass",
+            observed_count=len(evidence),
+            expected_count=0,
+            evidence=evidence[:EVIDENCE_LIMIT],
+        )
+    return [lines_outcome, sum_outcome]
+
+
 #: Each FBI fact table, the revision table its CDE facts are built from, and
 #: the Return A source-row table its master-file facts are built from.
 FBI_FACT_SOURCE_ROWS: tuple[tuple[str, str], ...] = (
@@ -6426,6 +6565,7 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-FBI-011": fbi_return_a_matches_cde,
     "DQ-FBI-014": fbi_county_agency_rate_is_current,
     "DQ-FBI-015": fbi_fact_source_rows,
+    "DQ-FBI-016": fbi_return_a_agencies_add_up,
     "DQ-NASS-002": nass_slice_ledger,
     "DQ-NASS-003": nass_suppression_vocabulary,
     "DQ-ERS-002": ers_file_reconciliation,

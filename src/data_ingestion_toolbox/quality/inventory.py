@@ -1676,6 +1676,16 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         empty_behavior="empty until the first Return A year is loaded",
     ),
     _obj(
+        "control.fbi_return_a_state_total",
+        "control",
+        "FBI_UCR",
+        grain="release_key, data_year, product_id, state_code",
+        lineage="control.fbi_return_a_year",
+        scope_method="every state of each loaded Return A year, both products",
+        cadence="weekly (fbi_ucr_ingest); written with its year",
+        empty_behavior="empty until a Return A year loads under parser contract v2",
+    ),
+    _obj(
         "silver_fbi.return_a_source_row",
         "silver",
         "FBI_UCR",
@@ -8343,6 +8353,21 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "percent is the CDE's revision after the master file was cut and "
         "warns, naming the month, and a larger gap fails.",
         ("gold_fbi.latest_release_observation",),
+    ),
+    _rule(
+        "DQ-FBI-016",
+        "WARN",
+        "completeness",
+        "Every line of a Return A master file loads as an agency (a line "
+        "sharing its seven-character code with another gets a marked code, "
+        "never dropped), and the reported offenses of a state's agencies "
+        "agree with the CDE's state row for that year: a gap beyond 25 "
+        "offenses or 2 percent warns, beyond 10 percent fails, each "
+        "state-year named.",
+        (
+            "control.fbi_return_a_state_total",
+            "silver_fbi.fact_crime_observation",
+        ),
     ),
     _rule(
         "DQ-FBI-015",

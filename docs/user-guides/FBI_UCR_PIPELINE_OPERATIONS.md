@@ -91,6 +91,43 @@ arson, and the rape definition changed in 2013.
   `silver_fbi.slice_quarantine` as `negative_measure_value`; they are never
   published, and never rewritten to zero.
 
+## Return A agencies that share a code (parser contract v2)
+
+The Return A file names an agency by seven characters. From 2017 some small
+agencies (a prosecutor, a university, a state hospital) share them with a
+city police department: `NV00201` is Las Vegas Metro and the City of Las
+Vegas Department of Public Safety, `MA01301` is Boston and Suffolk
+University. Up to parser contract `fbi-return-a-v1` the loader kept the
+file's last line per code, so about 50 police departments vanished from
+2017 and the county rates of about 41 counties were too low.
+
+From `fbi-return-a-v2` every line loads. The line serving the most residents
+keeps the code (`NV0020100` is Las Vegas Metro again); each other line gets a
+marked code, the seven characters plus `Z` and one character chosen from its
+name (for example `NV00201Z7`), the same every year. A `Z` in the last two
+places of an ORI is therefore ours, never the FBI's.
+
+`control.fbi_return_a_state_total` records, per year and state, the file's
+lines, the agencies loaded and their reported offenses. DQ-FBI-016 fails a
+state-year whose lines and agencies differ, and compares the offenses with
+the CDE's state row: beyond 25 offenses or 2 percent it warns, beyond 10
+percent it fails, naming each state-year. Its thresholds were set before
+the first full v2 load and may need adjusting after it.
+
+To reread the stored files after a parser-contract change without asking
+the FBI, run the load with `--from-stored`. It reads each year's file from
+`raw_capture` (the capture the ledger last loaded), stores it again under
+the new contract with the same bytes, and diffs it like any revised file:
+only rows that change are written.
+
+```bash
+docker exec docker-airflow-scheduler-1 \
+    python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015 --from-stored
+```
+
+Without it, the next scheduled `fbi_ucr_ingest` downloads the eleven files
+again and rereads them the same way.
+
 ## Deployment prerequisites
 
 Deploy `src/`, `dags/`, and `sql/` from one immutable revision. Apply every file

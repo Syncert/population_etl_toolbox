@@ -44,6 +44,7 @@ offenses cleared by arrest, measure ids as the CDE products spell them.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import hashlib
 import io
 import json
@@ -56,6 +57,7 @@ from uuid import UUID, uuid4
 
 from data_ingestion_toolbox.capture import (
     CaptureControl,
+    load_captured_payload,
     ResponseCapture,
     persist_response_capture,
 )
@@ -69,6 +71,7 @@ from .fetch import (
     FetchedFile,
     ReturnAFetchError,
     fetch_year,
+    object_key,
     unzip_text,
 )
 from .layout import ReturnARecord, iter_records
@@ -77,7 +80,10 @@ from .registry import RETURN_A_PRODUCTS
 logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
-PARSER_VERSION = "fbi-return-a-v1"
+#: v2 (2026-12-27): a line sharing its seven-character code with another is
+#: loaded under a marked code instead of being dropped (``_agencies``), so a
+#: year read under v1 is read again.
+PARSER_VERSION = "fbi-return-a-v2"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"
@@ -173,12 +179,67 @@ def _copy(
     return count
 
 
+#: First character of the suffix that marks a second agency on a shared code.
+#: The CDE spells agencies with ``00`` (or digits) there; ``Z`` keeps a marked
+#: code apart from them and tells a reader the code is ours, not the FBI's.
+SHARED_CODE_MARK = "Z"
+_MARK_CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _marked_suffix(record: ReturnARecord, taken: set[str]) -> str:
+    """A suffix for a line that shares its seven characters, stable by name.
+
+    Derived from the agency's name, not its place in the file, so the same
+    agency keeps the same code from year to year; a clash on one code moves
+    to the next free character.
+    """
+    start = int(hashlib.sha256(record.agency_name.encode()).hexdigest(), 16)
+    for step in range(len(_MARK_CHARACTERS)):
+        suffix = (
+            SHARED_CODE_MARK + _MARK_CHARACTERS[(start + step) % len(_MARK_CHARACTERS)]
+        )
+        if f"{record.ori7}{suffix}" not in taken:
+            return suffix
+    raise ValueError(f"more than {len(_MARK_CHARACTERS)} lines share {record.ori7}")
+
+
 def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
-    """One record per ORI, the file's last, in ORI order: the rows a year loads."""
-    return sorted(
-        {record.ori: record for record in records}.values(),
-        key=lambda record: record.ori,
-    )
+    """Every line of the file as one agency, in ORI order: the rows a year loads.
+
+    The file names an agency by seven characters, and from 2017 a few small
+    agencies (a prosecutor, a university, a state hospital) share them with a
+    city police department: ``NV0020100`` is both Las Vegas Metro and the City
+    of Las Vegas Department of Public Safety. No line is dropped. The line
+    serving the most residents keeps the code (the first of them in the file
+    on a tie), so the police department keeps its own figures from year to
+    year; each other line gets a marked code, ``SHARED_CODE_MARK`` plus one
+    character (:func:`_marked_suffix`).
+    """
+    by_code: dict[str, list[ReturnARecord]] = {}
+    for record in records:
+        by_code.setdefault(record.ori7, []).append(record)
+    agencies: list[ReturnARecord] = []
+    for lines in by_code.values():
+        keeper = max(lines, key=lambda line: (line.population, -line.line_number))
+        agencies.append(keeper)
+        taken = {keeper.ori}
+        for line in lines:
+            if line is keeper:
+                continue
+            marked = dataclasses.replace(line, ori_suffix=_marked_suffix(line, taken))
+            taken.add(marked.ori)
+            agencies.append(marked)
+            logger.debug(
+                "Return A %s line %s (%s) shares %s with line %s (%s): loaded as %s",
+                line.data_year,
+                line.line_number,
+                line.agency_name,
+                keeper.ori,
+                keeper.line_number,
+                keeper.agency_name,
+                marked.ori,
+            )
+    return sorted(agencies, key=lambda record: record.ori)
 
 
 def line_checksums(text: str, line_numbers: Iterable[int]) -> dict[int, str]:
@@ -669,6 +730,14 @@ def _load_year(
     }
 
     agencies = _agencies(records)
+    marked = [record.ori for record in agencies if record.ori_suffix != "00"]
+    if marked:
+        logger.info(
+            "Return A %s: %s lines share a code and load under a marked one: %s",
+            year,
+            len(marked),
+            ", ".join(marked),
+        )
     cursor.execute(
         "CREATE TEMP TABLE return_a_agency (ori TEXT, state_code TEXT) ON COMMIT DROP"
     )
@@ -727,11 +796,28 @@ def _load_year(
             for record in agencies
         ),
     )
+    # A version the same year's file named before is corrected when that
+    # file is read again and names the code differently: up to parser
+    # contract v1 a shared code took the file's last line, so NV0020100 was
+    # named "City Of Las Vegas Dept" rather than Las Vegas Metro. A version
+    # another year's file named is left alone (the first year loaded names
+    # it), and an identical one is not touched (CHURN RULE).
     cursor.execute(
         """
-        INSERT INTO silver_fbi.dim_agency_version
+        INSERT INTO silver_fbi.dim_agency_version AS version
         SELECT * FROM return_a_agency_version ORDER BY ori
-        ON CONFLICT (ori, release_key) DO NOTHING
+        ON CONFLICT (ori, release_key) DO UPDATE
+           SET agency_name = EXCLUDED.agency_name,
+               agency_type = EXCLUDED.agency_type,
+               state_name = EXCLUDED.state_name,
+               county_labels = EXCLUDED.county_labels,
+               attribute_checksum = EXCLUDED.attribute_checksum,
+               evidence_capture_id = EXCLUDED.evidence_capture_id
+         WHERE version.attribute_checksum <> EXCLUDED.attribute_checksum
+           AND (SELECT endpoint FROM raw_capture.response_capture
+                 WHERE capture_id = version.evidence_capture_id)
+             = (SELECT endpoint FROM raw_capture.response_capture
+                 WHERE capture_id = EXCLUDED.evidence_capture_id)
         """
     )
 
@@ -1171,6 +1257,67 @@ def _record_ledger(
     )
 
 
+def _state_totals(
+    records: Sequence[ReturnARecord],
+) -> dict[tuple[str, str], tuple[int, int, int]]:
+    """(product, state) -> (lines, agencies loaded, reported offenses).
+
+    The offenses are summed exactly as the facts are written: a month counts
+    when the agency reported it and no other agency's return covers it.
+    """
+    agencies = _agencies(records)
+    lines: dict[str, int] = {}
+    for record in records:
+        lines[record.state_code] = lines.get(record.state_code, 0) + 1
+    totals: dict[tuple[str, str], tuple[int, int, int]] = {}
+    for product in PRODUCTS:
+        for state, count in lines.items():
+            totals[(product.product_id, state)] = (count, 0, 0)
+        for record in agencies:
+            key = (product.product_id, record.state_code)
+            line_count, agency_count, offenses = totals[key]
+            if not record.covered_by:
+                offenses += sum(
+                    product.total(month.actual)
+                    for month in record.months
+                    if month.is_reported
+                )
+            totals[key] = (line_count, agency_count + 1, offenses)
+    return totals
+
+
+def _record_state_totals(
+    cursor: Any, release_key: str, year: int, records: Sequence[ReturnARecord]
+) -> None:
+    """Write the year's per-state totals; an unchanged row is not touched."""
+    totals = _state_totals(records)
+    cursor.execute(
+        "DELETE FROM control.fbi_return_a_state_total"
+        " WHERE release_key = %s AND data_year = %s"
+        " AND NOT ((product_id, state_code) IN %s)",
+        (release_key, year, tuple(totals) or (("", ""),)),
+    )
+    for (product_id, state), (line_count, agency_count, offenses) in sorted(
+        totals.items()
+    ):
+        cursor.execute(
+            """
+            INSERT INTO control.fbi_return_a_state_total AS total (
+                release_key, data_year, product_id, state_code, line_count,
+                agency_count, reported_offenses
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (release_key, data_year, product_id, state_code)
+            DO UPDATE SET line_count = EXCLUDED.line_count,
+                          agency_count = EXCLUDED.agency_count,
+                          reported_offenses = EXCLUDED.reported_offenses
+             WHERE (total.line_count, total.agency_count, total.reported_offenses)
+                   IS DISTINCT FROM (EXCLUDED.line_count, EXCLUDED.agency_count,
+                                     EXCLUDED.reported_offenses)
+            """,
+            (release_key, year, product_id, state, line_count, agency_count, offenses),
+        )
+
+
 def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> None:
     """Mark the release reconciled and published, with its true extent.
 
@@ -1210,6 +1357,58 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
             },
         )
         refresh_county_agency_rate(cursor, product.product_id)
+
+
+def stored_files(connection_factory: Callable[[], Any]) -> Callable[[int], FetchedFile]:
+    """A ``fetch`` that rereads each year's file from ``raw_capture``, offline.
+
+    The file is the capture the standing release's ledger row last loaded for
+    that year, checksum-verified, with the status, headers and
+    ``Last-Modified`` it was captured with. No request leaves the warehouse:
+    it is how a parser-contract change rereads the stored years without
+    asking the FBI again. A year with no stored file fails like a refused
+    download (``ReturnAFetchError``), so the run records it and moves on.
+    """
+
+    def fetch(year: int) -> FetchedFile:
+        database = connection_factory()
+        try:
+            with database.cursor() as cursor:
+                standing = _standing_release(cursor)
+                row = None
+                if standing is not None:
+                    cursor.execute(
+                        """
+                        SELECT capture.capture_id, capture.endpoint,
+                               capture.http_status, capture.response_headers,
+                               capture.source_revision
+                          FROM control.fbi_return_a_year AS loaded
+                          JOIN raw_capture.response_capture AS capture
+                            ON capture.capture_id = loaded.capture_id
+                         WHERE loaded.release_key = %s AND loaded.data_year = %s
+                        """,
+                        (standing[0], year),
+                    )
+                    row = cursor.fetchone()
+        finally:
+            database.close()
+        if row is None:
+            raise ReturnAFetchError(f"no stored Return A file for {year}")
+        capture_id, endpoint, http_status, headers, revision = row
+        if endpoint != object_key(year):
+            raise ReturnAFetchError(f"stored capture for {year} is {endpoint!r}")
+        if isinstance(headers, str):
+            headers = json.loads(headers)
+        return FetchedFile(
+            data_year=year,
+            object_key=endpoint,
+            payload=load_captured_payload(connection_factory, UUID(str(capture_id))),
+            last_modified=date.fromisoformat(revision[:10]) if revision else None,
+            http_status=int(http_status),
+            response_headers=dict(headers or {}),
+        )
+
+    return fetch
 
 
 def load(
@@ -1311,8 +1510,9 @@ def load(
                             capture_id=capture_id,
                             records=records,
                             counties=counties,
+                            # Every line is an agency (``_agencies``).
                             checksums=line_checksums(
-                                text, (r.line_number for r in _agencies(records))
+                                text, (r.line_number for r in records)
                             ),
                         )
                         _record_ledger(
@@ -1322,6 +1522,9 @@ def load(
                             capture_id,
                             checksum,
                             result,
+                        )
+                        _record_state_totals(
+                            cursor, release_key, fetched.data_year, records
                         )
                     database.commit()
                 except Exception as error:
@@ -1416,6 +1619,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-publish", action="store_true", help="load without publishing the release"
     )
     parser.add_argument("--skip-rollups", action="store_true")
+    parser.add_argument(
+        "--from-stored",
+        action="store_true",
+        help="reread each year's file from raw_capture instead of downloading it",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
 
@@ -1424,7 +1632,10 @@ def main(argv: list[str] | None = None) -> int:
     hook = _get_hook()
     ensure_fbi_schema(hook)
     summary = load(
-        hook.get_conn, parse_years(args.years), publish_release=not args.no_publish
+        hook.get_conn,
+        parse_years(args.years),
+        fetch=stored_files(hook.get_conn) if args.from_stored else None,
+        publish_release=not args.no_publish,
     )
     print(json.dumps(summary, indent=2, default=str))
     if summary["failed_years"]:

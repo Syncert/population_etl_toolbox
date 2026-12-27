@@ -1051,3 +1051,176 @@ def test_the_newest_year_waits_for_its_file_then_loads_on_a_scheduled_run(
         " FROM silver_fbi.fact_crime_observation"
         " WHERE product_id LIKE 'return_a_%%' GROUP BY 1 ORDER BY 1",
     ) == [(2023, 49 * 48), (2024, 49 * 48)]
+
+
+def _shared_code_text() -> str:
+    """The sample with UW-Green Bay's line (8) on Green Bay's code (line 3).
+
+    As the FBI's files hold Las Vegas Metro and a small state agency on
+    ``NV00201`` from 2017. The second line comes after the police
+    department's, so a loader keeping the file's last line per code drops
+    Green Bay.
+    """
+    lines = SAMPLE.read_text(encoding="latin-1").split("\n")
+    assert lines[2][3:10] == "WI00502" and lines[7][3:10] == "WI00507"
+    lines[7] = lines[7][:3] + "WI00502" + lines[7][10:]
+    return "\n".join(lines)
+
+
+def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
+    return_a_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-107, DQ-FBI-016 — no line dropped; the police keep the code."""
+    from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
+
+    summary = load(
+        return_a_warehouse,
+        [2023],
+        fetch=lambda year: _file(_shared_code_text(), year, RELEASE),
+    )
+    assert summary["failed_years"] == []
+    agencies = _rows(
+        return_a_warehouse,
+        "SELECT DISTINCT subject_code, subject_label, population_denominator::int"
+        " FROM silver_fbi.fact_crime_observation"
+        " WHERE product_id = 'return_a_property_crime'"
+        " AND subject_code LIKE 'WI00502%%' ORDER BY 1",
+    )
+    assert agencies[0] == ("WI0050200", "GREEN BAY", 105521)
+    assert len(agencies) == 2
+    assert re.fullmatch(r"WI00502Z[0-9A-Z]", agencies[1][0])
+    assert agencies[1][1:] == ("UNIV OF WI: GREEN BAY", 0)
+    assert _rows(
+        return_a_warehouse,
+        "SELECT agency_name FROM silver_fbi.dim_agency_version WHERE ori = %s",
+        "WI0050200",
+    ) == [("GREEN BAY",)]
+    # 49 lines, 49 agencies: every line of the file is one.
+    assert _rows(
+        return_a_warehouse,
+        "SELECT SUM(line_count), SUM(agency_count)"
+        " FROM control.fbi_return_a_state_total"
+        " WHERE product_id = 'return_a_violent_crime'",
+    ) == [(49, 49)]
+
+    reader = return_a_warehouse()
+    try:
+        with reader.cursor() as cursor:
+            lines, sums = fbi_return_a_agencies_add_up(cursor, {})
+    finally:
+        reader.close()
+    assert (lines.result, lines.observed_count) == ("pass", 0)
+    # No CDE release is loaded here, so there is no state row to compare.
+    assert sums.result == "not_applicable"
+
+    # The rule fails a year whose lines and agencies differ, naming it.
+    writer = return_a_warehouse()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute(
+                "UPDATE control.fbi_return_a_state_total SET agency_count = 1"
+                " WHERE state_code = 'TX' AND product_id = 'return_a_violent_crime'"
+            )
+            lines, _ = fbi_return_a_agencies_add_up(cursor, {})
+        writer.rollback()
+    finally:
+        writer.close()
+    assert lines.result == "fail"
+    assert lines.evidence == ["return_a_violent_crime TX 2023: 3 lines, 1 agencies"]
+
+
+def test_a_state_far_from_the_cde_row_is_named(
+    return_a_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-107, DQ-FBI-016 — a state's agencies are held to the CDE's state row."""
+    from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
+
+    captured = fbi_release.persist_fixture_release(return_a_warehouse)
+    fbi_release.run_pipeline(return_a_warehouse, captured)
+    load(return_a_warehouse, [2023], fetch=_fetch)
+    cde = _rows(
+        return_a_warehouse,
+        "SELECT SUM(value) FROM silver_fbi.fact_crime_observation"
+        " WHERE product_id = 'summarized_violent_crime' AND subject_type = 'state'"
+        " AND subject_code = 'WI' AND value_status = 'reported'"
+        " AND period_start BETWEEN DATE '2023-01-01' AND DATE '2023-12-31'",
+    )[0][0]
+    ours = _rows(
+        return_a_warehouse,
+        "SELECT reported_offenses FROM control.fbi_return_a_state_total"
+        " WHERE product_id = 'return_a_violent_crime' AND state_code = 'WI'",
+    )[0][0]
+    reader = return_a_warehouse()
+    try:
+        with reader.cursor() as cursor:
+            _, sums = fbi_return_a_agencies_add_up(cursor, {})
+    finally:
+        reader.close()
+    # The CDE fixture's Wisconsin row runs into 2023; the sample holds three
+    # Wisconsin counties, not the whole state, so its agencies fall far short.
+    assert cde is not None and ours < cde * Decimal("0.9")
+    assert sums.result == "fail"
+    assert any(
+        line.startswith(f"return_a_violent_crime WI 2023: agencies sum to {ours},")
+        for line in sums.evidence
+    )
+
+
+def test_a_contract_change_rereads_the_stored_file_offline_and_corrects_names(
+    return_a_warehouse: Callable[[], connection],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Covers: ETL-107, ETL-122 — `--from-stored` rereads raw_capture, no download."""
+    from data_ingestion_toolbox.fbi_ucr.return_a import load as load_module
+
+    contract = load_module.PARSER_VERSION
+    monkeypatch.setattr(load_module, "PARSER_VERSION", "fbi-return-a-v1")
+    load(
+        return_a_warehouse,
+        [2023],
+        fetch=lambda year: _file(_shared_code_text(), year, RELEASE),
+    )
+    monkeypatch.setattr(load_module, "PARSER_VERSION", contract)
+    # As a v1 load left it: the code named after the file's last line.
+    writer = return_a_warehouse()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute(
+                "UPDATE silver_fbi.dim_agency_version"
+                " SET agency_name = 'UNIV OF WI: GREEN BAY',"
+                " attribute_checksum = repeat('0', 64) WHERE ori = 'WI0050200'"
+            )
+        writer.commit()
+    finally:
+        writer.close()
+    facts = sorted(_rows(return_a_warehouse, _FACT_STATE))
+
+    stored = load_module.stored_files(return_a_warehouse)
+    reread = load(return_a_warehouse, [2023], fetch=stored)
+    (year,) = reread["years"]
+    # Read again because the contract changed; the facts were already right.
+    assert (year["status"], year["inserted"], year["updated"], year["deleted"]) == (
+        "loaded",
+        0,
+        0,
+        0,
+    )
+    assert sorted(_rows(return_a_warehouse, _FACT_STATE)) == facts
+    assert _rows(
+        return_a_warehouse,
+        "SELECT agency_name FROM silver_fbi.dim_agency_version WHERE ori = %s",
+        "WI0050200",
+    ) == [("GREEN BAY",)]
+    # The reread is stored under the new contract with the same bytes, so the
+    # next run skips it unread.
+    assert _rows(
+        return_a_warehouse,
+        "SELECT capture.payload_schema_version, capture.source_revision"
+        " FROM control.fbi_return_a_year AS loaded"
+        " JOIN raw_capture.response_capture AS capture USING (capture_id)",
+    ) == [(contract, RELEASE)]
+    again = load(return_a_warehouse, [2023], fetch=stored)
+    assert [item["status"] for item in again["years"]] == ["already_loaded"]
+    # A year with nothing stored fails like a refused download.
+    with pytest.raises(load_module.YearsFailed, match="no stored Return A file"):
+        load(return_a_warehouse, [2022], fetch=stored)

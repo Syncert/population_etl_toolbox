@@ -154,11 +154,15 @@ class ReturnARecord:
     #: Population the file gives with no county code (the District, New York
     #: City, state police, territories): the agency's, but in no county.
     countyless_population: int = 0
+    #: The last two characters of :attr:`ori`. ``00`` as the CDE spells an
+    #: agency; a second agency on the same seven characters gets a marked
+    #: suffix from ``load._agencies`` (``SHARED_CODE_MARK``).
+    ori_suffix: str = "00"
 
     @property
     def ori(self) -> str:
-        """The nine-character ORI the CDE uses: the seven here plus ``00``."""
-        return f"{self.ori7}00"
+        """The nine-character ORI: the seven here plus ``00`` (or a marked suffix)."""
+        return f"{self.ori7}{self.ori_suffix}"
 
     @property
     def state_code(self) -> str:
