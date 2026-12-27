@@ -87,7 +87,7 @@ def test_the_registry_names_every_file_and_labels_every_category() -> None:
     files = registered_files()
     assert len(files) == 68
     assert {item.year_pair for item in files} == {
-        f"{year}-{year + 1}" for year in range(1990, 2023)
+        f"{year}-{year + 1}" for year in range(1990, 2024)
     }
     assert INFLOW_2223.path == "/countyinflow2223.csv"
     assert get_file("outflow", "2011-2012").path == "/countyoutflow1112.csv"
