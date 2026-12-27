@@ -20,7 +20,7 @@ needed.
 | 2004-2005 to 2010-2011 | Both directions, one zip | `countyYYYY.zip` (`county0405.zip`) | as above |
 | 1990-1991 to 2003-2004 | Both directions, one zip | `YYYYtoYYYYcountymigration.zip` | as above |
 
-All 33 pairs of filing years from 1990-1991 to 2022-2023 are registered,
+All 34 pairs of filing years from 1990-1991 to 2023-2024 are registered,
 in these layouts:
 
 | Pairs | Layout | `n2` (served as `individuals`) | Third measure | State summary rows |
