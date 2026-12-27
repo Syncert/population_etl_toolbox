@@ -40,7 +40,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [Quarterly Census of Employment and Wages](#bls_qcew) | Bureau of Labor Statistics | ● | ● | ● |  |  |  |  | 2014–2025 | Monthly | Partly loaded |
 | [County Business Patterns](#census_cbp) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 2016–2023 | Monthly | Loaded |
 | [Regional economic accounts](#bea) | Bureau of Economic Analysis | ● | ● | ● | ◐ |  |  | ● | 1969–2024 | Weekly | Loaded |
-| [SAIPE and SAHIE](#census_saipe_sahie) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 1989–2024 | Monthly | Partly loaded |
+| [SAIPE and SAHIE](#census_saipe_sahie) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 1989–2025 | Monthly | Partly loaded |
 | [2020 Census counts](#census_decennial) | U.S. Census Bureau | ● | ● | ● |  |  | ● |  | 2020 | On demand | Not loaded yet |
 | [Nursing home residents and beds](#cms_ltc) | Centers for Medicare & Medicaid Services | ◐ | ◐ | ◐ |  |  |  |  | 2011–2026 | Monthly | Not loaded yet |
 | [College housing capacity and enrolment](#nces_ipeds) | National Center for Education Statistics | ◐ | ◐ | ◐ |  |  |  |  | 2012–2024 | Monthly | Not loaded yet |
@@ -252,13 +252,13 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Code:** `src/data_ingestion_toolbox/census_saipe_sahie` · DAG `census_saipe_sahie_ingest` · Monthly, 15th 06:00 UTC
 - **Publisher releases:** SAIPE each December, SAHIE each spring
 - **Credential:** CENSUS_API_KEY
-- **Years:** SAIPE 1989-2024; SAHIE 2006-2023
+- **Years:** SAIPE 1989-2025; SAHIE 2006-2024
 - **Datasets:** saipe (/timeseries/poverty/saipe); sahie (/timeseries/healthins/sahie)
 - **Measures:** Poverty rate and count (all ages, under 18), median household income; uninsured share and count under 65. All with 90% intervals.
 - **Capture and control:** `control.census_sae_slice`
 - **Silver:** `silver_census_sae.observation_revision`, `silver_census_sae.fact_estimate`, `silver_census_sae.dim_measure`
 - **Gold:** `gold_census_sae.estimate_revision`, `gold_census_sae.estimate_latest`
-- **Status (live count 2026-10-31):** Partly loaded. Only 2022–2024 is loaded; the registry declares 1989–2024.
+- **Status (live count 2026-10-31):** Partly loaded. Only 2022–2024 is loaded; the registry declares 1989–2025.
 
 <a id="census_decennial"></a>
 ### 2020 Census counts (`CENSUS_DECENNIAL`)

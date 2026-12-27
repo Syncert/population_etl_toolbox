@@ -459,8 +459,8 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         cadence="Monthly, 15th 06:00 UTC",
         release="SAIPE each December, SAHIE each spring",
         grains={"nation": "n", "state": "n", "county": "n"},
-        years=[(1989, 2024)],
-        years_note="SAIPE 1989-2024; SAHIE 2006-2023",
+        years=[(1989, 2025)],
+        years_note="SAIPE 1989-2025; SAHIE 2006-2024",
         datasets=[
             "saipe (/timeseries/poverty/saipe)",
             "sahie (/timeseries/healthins/sahie)",

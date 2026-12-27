@@ -10,6 +10,10 @@ again (``data_ingestion_toolbox.utility.backfill``). A manual run with
 ``{"history": true}`` in its conf re-sweeps every registered year, answered
 or not (``docs/reference/BETA_RESET_REINGESTION.md``).
 
+After publishing, each dataset asks once for the year after its newest
+registered one. When the Bureau already serves it the run fails and names the
+year: the registry has to be raised before it can be loaded.
+
 The requests share the ``census_api`` pool with the ACS: one host, one key,
 one rate limit.
 """
@@ -24,7 +28,11 @@ from uuid import UUID
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
-from data_ingestion_toolbox.census_saipe_sahie.capture import capture_dataset_year
+from data_ingestion_toolbox.census_saipe_sahie.capture import (
+    NewerYearPublishedError,
+    capture_dataset_year,
+    require_registry_is_current,
+)
 from data_ingestion_toolbox.census_saipe_sahie.config import SaeConfig
 from data_ingestion_toolbox.census_saipe_sahie.plan import (
     answered_years,
@@ -109,6 +117,18 @@ def _publish(run_ids: list[str]) -> int:
     )
 
 
+def _check_newer_year(dataset_id: str) -> None:
+    from airflow.exceptions import AirflowFailException
+
+    try:
+        require_registry_is_current(
+            get_dataset(dataset_id), config=SaeConfig.from_environment()
+        )
+    except NewerYearPublishedError as exc:
+        # Asking again gives the same answer, so no retry.
+        raise AirflowFailException(str(exc)) from exc
+
+
 with DAG(
     dag_id="census_saipe_sahie_ingest",
     description="Capture, replay, reconcile, and publish Census SAIPE and SAHIE estimates",
@@ -146,4 +166,17 @@ with DAG(
             python_callable=_publish,
             op_kwargs={"run_ids": capture.output},
         )
-        ensure_schema >> require_shared_geography >> capture >> replay >> publish
+        check_newer_year = PythonOperator(
+            task_id=f"check_newer_year_{registered.dataset_id}",
+            python_callable=_check_newer_year,
+            op_kwargs={"dataset_id": registered.dataset_id},
+            pool="census_api",
+        )
+        (
+            ensure_schema
+            >> require_shared_geography
+            >> capture
+            >> replay
+            >> publish
+            >> check_newer_year
+        )
