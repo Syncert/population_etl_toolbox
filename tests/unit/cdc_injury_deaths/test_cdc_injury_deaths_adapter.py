@@ -215,7 +215,7 @@ def test_a_repeated_row_is_refused() -> None:
 def test_pages_are_asked_for_in_row_id_order() -> None:
     """Covers: ETL-148 — the fixed order that keeps pages from overlapping."""
     assert page_parameters(offset=100, limit=50) == {
-        "$select": ":id, *",
+        "$select": ":*, *",
         "$order": ":id",
         "$limit": 50,
         "$offset": 100,

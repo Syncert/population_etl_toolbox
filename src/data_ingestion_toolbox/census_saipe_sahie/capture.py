@@ -8,7 +8,7 @@ control row for each slice records whether the API published it.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,6 +24,40 @@ from data_ingestion_toolbox.utility.unchanged import repeats_last_publication
 from .client import fetch_slice
 from .config import SOURCE_CODE, SaeConfig
 from .registry import GEO_LEVELS, SaeDataset
+
+
+class NewerYearPublishedError(RuntimeError):
+    """The Census Bureau publishes a year the registry does not list yet."""
+
+
+def require_registry_is_current(
+    dataset: SaeDataset,
+    *,
+    config: SaeConfig | None = None,
+    client: Any | None = None,
+) -> None:
+    """Raise when the API serves the year after the newest registered one.
+
+    A run asks only for registered years, so without this question a release
+    the registry has not been told about is never loaded and every run still
+    succeeds. One nation-grain request, never stored: its rows are not data
+    until the year is registered.
+    """
+    year = dataset.last_year + 1
+    answer = fetch_slice(
+        replace(dataset, last_year=year),
+        year=year,
+        geo_level=GEO_LEVELS[0],
+        config=config or SaeConfig.from_environment(),
+        client=client,
+    )
+    if answer.published:
+        raise NewerYearPublishedError(
+            f"The Census Bureau publishes {dataset.dataset_id} {year}, and this "
+            f"loader stops at {dataset.last_year}. The registered years were "
+            f"loaded. Raise last_year for {dataset.dataset_id} in "
+            "census_saipe_sahie/registry.py to load the new year."
+        )
 
 
 @dataclass(frozen=True)

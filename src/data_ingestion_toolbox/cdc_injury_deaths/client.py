@@ -51,8 +51,13 @@ class CdcInjuryResponse:
 
 
 def page_parameters(*, offset: int, limit: int) -> dict[str, object]:
-    """The registered parameters of one page: every column and the row id."""
-    return {"$select": ":id, *", "$order": ":id", "$limit": limit, "$offset": offset}
+    """The registered parameters of one page: every column and the row id.
+
+    ``:*`` is every system column, ``:id`` among them. data.cdc.gov answered
+    ``:*, *`` for every page on 2026-12-24 and refused ``:id, *`` with HTTP
+    400 on 2026-12-27.
+    """
+    return {"$select": ":*, *", "$order": ":id", "$limit": limit, "$offset": offset}
 
 
 def page_rows(raw_bytes: bytes, endpoint: str) -> list[dict[str, Any]]:

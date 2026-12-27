@@ -100,7 +100,7 @@ every-county figures for the Work and Money and Health chapters.
   on 2026-10-06: `/timeseries/poverty/saipe` (`SAEPOVRTALL`, `SAEPOVALL`,
   `SAEPOVRT0_17`, `SAEPOV0_17`, `SAEMHI`, each `_PT`/`_LB90`/`_UB90`/`_MOE`)
   and `/timeseries/healthins/sahie` (`PCTUI`, `NUI`). Years: SAIPE 1989 to
-  2024, SAHIE 2006 to 2023.
+  2025, SAHIE 2006 to 2024.
 - **Time and slicing.** `time=<year>` and `for=county:*` with no `in` clause
   answers every county in one call, so a slice is (dataset, year, grain), not
   (dataset, year, state). A year and grain the API does not publish answers

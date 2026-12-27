@@ -2,7 +2,7 @@
 
 Real rows, cut from CDC's own datasets on data.cdc.gov as read on 2026-12-24
 (rowsUpdatedAt 2026-12-07) through the SODA 2.1 resource address with
-`$select=:id, *` (the probe read `:*, *`; the extra system columns
+`$select=:*, *`, the loader's own request (the extra system columns
 `:created_at`, `:updated_at` and `:version` were removed). Rows are in `:id`
 order, the order the loader asks for.
 
