@@ -228,9 +228,9 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         cadence="Monthly, 5th 15:00 UTC",
         release="One new year pair a year",
         grains={"county": "n"},
-        years=[(1991, 2024)],
+        years=[(1991, 2023)],
         years_note=(
-            "Filing-year pairs 1990-1991 to 2023-2024; before 2018-2019 the individuals "
+            "Filing-year pairs 1990-1991 to 2022-2023; before 2018-2019 the individuals "
             "count is exemptions claimed, before 2011-2012 returns processed by late "
             "September, and before 1995-1996 no AGI"
         ),

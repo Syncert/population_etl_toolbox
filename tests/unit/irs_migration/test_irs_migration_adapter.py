@@ -85,9 +85,9 @@ def test_configuration_imports_without_io_and_holds_no_credential() -> None:
 def test_the_registry_names_every_file_and_labels_every_category() -> None:
     """Covers: ETL-059 — one inflow and one outflow per pair of filing years, labelled as SOI does."""
     files = registered_files()
-    assert len(files) == 68
+    assert len(files) == 66
     assert {item.year_pair for item in files} == {
-        f"{year}-{year + 1}" for year in range(1990, 2024)
+        f"{year}-{year + 1}" for year in range(1990, 2023)
     }
     assert INFLOW_2223.path == "/countyinflow2223.csv"
     assert get_file("outflow", "2011-2012").path == "/countyoutflow1112.csv"
@@ -120,23 +120,23 @@ def test_a_scheduled_run_captures_the_newest_pairs_and_every_pair_never_publishe
     None
 ):
     """Covers: ETL-059 — loader rule: a pair never published is captured on a scheduled run."""
-    assert recent_year_pairs() == ("2022-2023", "2023-2024")
+    assert recent_year_pairs() == ("2021-2022", "2022-2023")
     fresh = file_keys_to_capture(None)
-    assert len(fresh) == 68 and fresh[:2] == ["inflow:1990-1991", "outflow:1990-1991"]
-    loaded = {f"{year}-{year + 1}" for year in range(2018, 2024)}
+    assert len(fresh) == 66 and fresh[:2] == ["inflow:1990-1991", "outflow:1990-1991"]
+    loaded = {f"{year}-{year + 1}" for year in range(2018, 2023)}
     assert file_keys_to_capture({}, loaded) == [
         f"{direction}:{year}-{year + 1}"
-        for year in [*range(1990, 2018), 2022, 2023]
+        for year in [*range(1990, 2018), 2021, 2022]
         for direction in ("inflow", "outflow")
     ]
     everything = loaded | {f"{year}-{year + 1}" for year in range(1990, 2018)}
     assert file_keys_to_capture({}, everything) == [
+        "inflow:2021-2022",
+        "outflow:2021-2022",
         "inflow:2022-2023",
         "outflow:2022-2023",
-        "inflow:2023-2024",
-        "outflow:2023-2024",
     ]
-    assert len(file_keys_to_capture({"history": True}, everything)) == 68
+    assert len(file_keys_to_capture({"history": True}, everything)) == 66
 
 
 def test_a_pair_is_answered_only_when_both_files_are_published() -> None:

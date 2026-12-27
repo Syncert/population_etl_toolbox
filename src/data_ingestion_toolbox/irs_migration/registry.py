@@ -8,8 +8,7 @@ the county-to-county flows of 20 or more returns ranked by returns, and the
 y1_countyname, n1, n2, agi`` for inflows (the subject is the year-2
 county) and the same with ``y1``/``y2`` exchanged for outflows. ``n1`` is
 returns, ``n2`` individuals and ``agi`` adjusted gross income in thousands
-of dollars, from the year-2 return. The 2023-2024 users guide (read
-2026-12-27) states no change from 2022-2023. ``-1`` in all three marks a category
+of dollars, from the year-2 return. ``-1`` in all three marks a category
 SOI deleted to protect taxpayers.
 
 The counterpart code says what a row is. A real state and county is a flow
@@ -84,7 +83,6 @@ YEAR_PAIRS: tuple[tuple[int, int], ...] = (
     (2020, 2021),
     (2021, 2022),
     (2022, 2023),
-    (2023, 2024),
 )
 
 #: How many of the newest pairs a scheduled run captures again, answered or
