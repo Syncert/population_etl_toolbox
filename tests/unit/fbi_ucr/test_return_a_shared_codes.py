@@ -108,6 +108,23 @@ def test_every_line_is_counted_as_an_agency_in_the_state_totals() -> None:
     assert property_both == green_bay_alone + 12
 
 
+def test_a_line_repeated_exactly_is_one_agency_not_two() -> None:
+    """Covers: ETL-107 — an exact repeat is counted once, as before; lines equal agencies."""
+    records = _shared(GREEN_BAY, GREEN_BAY)
+    agencies = load._agencies(records)
+    assert [agency.ori for agency in agencies] == ["WI0050200"]
+    lines, loaded, _ = load._state_totals(records)[("return_a_violent_crime", "WI")]
+    assert (lines, loaded) == (1, 1)
+
+
+def test_the_line_with_more_residents_keeps_the_code() -> None:
+    """Covers: ETL-107 — keeper by residents; DQ-FBI-016 names a code whose keeper changes."""
+    records = _shared(CAMPUS, GREEN_BAY)
+    keeper = next(a for a in load._agencies(records) if a.ori.endswith("00"))
+    assert keeper.agency_name == "GREEN BAY"
+    assert keeper.population > 0
+
+
 def test_the_parser_contract_changed_so_stored_years_are_read_again() -> None:
     """Covers: ETL-107, ETL-122 — a year read under v1 is not skipped as unchanged."""
     from datetime import UTC, datetime

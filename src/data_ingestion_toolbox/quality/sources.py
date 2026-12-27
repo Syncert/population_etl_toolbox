@@ -1051,8 +1051,10 @@ def fbi_return_a_agencies_add_up(
     gap beyond ``FBI_RETURN_A_STATE_OFFENSES`` offenses or
     ``FBI_RETURN_A_STATE_SHARE`` warns, and beyond
     ``FBI_RETURN_A_STATE_FAIL_SHARE`` fails, each state-year named. A state
-    the CDE publishes no row for in that year is not compared.
+    the CDE publishes no row for in that year is not compared. Third, a
+    shared code whose keeping agency's name differs between years warns.
     """
+    from data_ingestion_toolbox.fbi_ucr.return_a.load import SHARED_CODE_MARK
     from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
 
     del scope
@@ -1140,7 +1142,48 @@ def fbi_return_a_agencies_add_up(
             expected_count=0,
             evidence=evidence[:EVIDENCE_LIMIT],
         )
-    return [lines_outcome, sum_outcome]
+    # The line keeping a shared code is the one with the most residents that
+    # year, so if the FBI gave the other agency more in some year, the code's
+    # series would change agency without a gap in any sum. Every code with a
+    # marked sibling whose name differs between years is named (a warning:
+    # an agency can also be renamed).
+    cursor.execute(
+        """
+        WITH shared AS (
+            SELECT DISTINCT LEFT(ori, 7) || '00' AS ori
+              FROM silver_fbi.dim_agency
+             WHERE ori ~ ('^[A-Z]{2}[A-Z0-9]{5}' || %s || '[0-9A-Z]$')
+        )
+        SELECT fact.subject_code,
+               STRING_AGG(DISTINCT fact.subject_label, ' / '
+                          ORDER BY fact.subject_label)
+          FROM shared
+          JOIN silver_fbi.fact_crime_observation AS fact
+            ON fact.product_id = %s
+           AND fact.measure_id = %s
+           AND fact.subject_type = 'agency'
+           AND fact.subject_code = shared.ori
+         WHERE fact.release_key = ANY(%s)
+         GROUP BY fact.subject_code
+        HAVING COUNT(DISTINCT fact.subject_label) > 1
+         ORDER BY 1
+        """,
+        (
+            SHARED_CODE_MARK,
+            RETURN_A_PRODUCTS[0].product_id,
+            f"{RETURN_A_PRODUCTS[0].offense_code}:offense:absolute_total",
+            return_a_keys,
+        ),
+    )
+    changed = [f"{code}: {names}" for code, names in cursor.fetchall()]
+    keeper_outcome = RuleOutcome(
+        "silver_fbi.dim_agency",
+        "warn" if changed else "pass",
+        observed_count=len(changed),
+        expected_count=0,
+        evidence=changed[:EVIDENCE_LIMIT],
+    )
+    return [lines_outcome, sum_outcome, keeper_outcome]
 
 
 #: Each FBI fact table, the revision table its CDE facts are built from, and

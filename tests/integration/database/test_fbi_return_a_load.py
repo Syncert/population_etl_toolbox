@@ -1106,12 +1106,14 @@ def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
     reader = return_a_warehouse()
     try:
         with reader.cursor() as cursor:
-            lines, sums = fbi_return_a_agencies_add_up(cursor, {})
+            lines, sums, keeper = fbi_return_a_agencies_add_up(cursor, {})
     finally:
         reader.close()
     assert (lines.result, lines.observed_count) == ("pass", 0)
     # No CDE release is loaded here, so there is no state row to compare.
     assert sums.result == "not_applicable"
+    # Green Bay kept its code in every month loaded.
+    assert (keeper.result, keeper.observed_count) == ("pass", 0)
 
     # The rule fails a year whose lines and agencies differ, naming it.
     writer = return_a_warehouse()
@@ -1121,12 +1123,21 @@ def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
                 "UPDATE control.fbi_return_a_state_total SET agency_count = 1"
                 " WHERE state_code = 'TX' AND product_id = 'return_a_violent_crime'"
             )
-            lines, _ = fbi_return_a_agencies_add_up(cursor, {})
+            # And a shared code whose keeper changes agency in some month
+            # (as a year where the other line had more residents would).
+            cursor.execute(
+                "UPDATE silver_fbi.fact_crime_observation"
+                " SET subject_label = 'UNIV OF WI: GREEN BAY'"
+                " WHERE subject_code = 'WI0050200' AND period = '03-2023'"
+            )
+            lines, _, keeper = fbi_return_a_agencies_add_up(cursor, {})
         writer.rollback()
     finally:
         writer.close()
     assert lines.result == "fail"
     assert lines.evidence == ["return_a_violent_crime TX 2023: 3 lines, 1 agencies"]
+    assert keeper.result == "warn"
+    assert keeper.evidence == ["WI0050200: GREEN BAY / UNIV OF WI: GREEN BAY"]
 
 
 def test_a_state_far_from_the_cde_row_is_named(
@@ -1153,7 +1164,7 @@ def test_a_state_far_from_the_cde_row_is_named(
     reader = return_a_warehouse()
     try:
         with reader.cursor() as cursor:
-            _, sums = fbi_return_a_agencies_add_up(cursor, {})
+            _, sums, _ = fbi_return_a_agencies_add_up(cursor, {})
     finally:
         reader.close()
     # The CDE fixture's Wisconsin row runs into 2023; the sample holds three

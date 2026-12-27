@@ -203,6 +203,38 @@ def _marked_suffix(record: ReturnARecord, taken: set[str]) -> str:
     raise ValueError(f"more than {len(_MARK_CHARACTERS)} lines share {record.ori7}")
 
 
+def _distinct_lines(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
+    """The file's lines, a line repeating another's agency and figures dropped.
+
+    Such a line is one agency read twice, not two, so it counts once (the
+    first). Every other line is an agency of its own (``_agencies``).
+    """
+    seen: set[tuple[Any, ...]] = set()
+    distinct: list[ReturnARecord] = []
+    for record in records:
+        content = (
+            record.ori7,
+            record.agency_name,
+            record.population_group,
+            record.covered_by,
+            record.county_slices,
+            record.countyless_population,
+            record.months,
+        )
+        if content in seen:
+            logger.warning(
+                "Return A %s line %s repeats %s (%s) exactly: counted once",
+                record.data_year,
+                record.line_number,
+                record.ori7,
+                record.agency_name,
+            )
+            continue
+        seen.add(content)
+        distinct.append(record)
+    return distinct
+
+
 def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
     """Every line of the file as one agency, in ORI order: the rows a year loads.
 
@@ -216,7 +248,7 @@ def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
     character (:func:`_marked_suffix`).
     """
     by_code: dict[str, list[ReturnARecord]] = {}
-    for record in records:
+    for record in _distinct_lines(records):
         by_code.setdefault(record.ori7, []).append(record)
     agencies: list[ReturnARecord] = []
     for lines in by_code.values():
@@ -1262,12 +1294,14 @@ def _state_totals(
 ) -> dict[tuple[str, str], tuple[int, int, int]]:
     """(product, state) -> (lines, agencies loaded, reported offenses).
 
+    Lines are the file's distinct lines (an exact repeat counts once).
+
     The offenses are summed exactly as the facts are written: a month counts
     when the agency reported it and no other agency's return covers it.
     """
     agencies = _agencies(records)
     lines: dict[str, int] = {}
-    for record in records:
+    for record in _distinct_lines(records):
         lines[record.state_code] = lines.get(record.state_code, 0) + 1
     totals: dict[tuple[str, str], tuple[int, int, int]] = {}
     for product in PRODUCTS:

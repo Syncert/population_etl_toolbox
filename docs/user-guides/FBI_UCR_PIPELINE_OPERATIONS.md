@@ -114,6 +114,13 @@ the CDE's state row: beyond 25 offenses or 2 percent it warns, beyond 10
 percent it fails, naming each state-year. Its thresholds were set before
 the first full v2 load and may need adjusting after it.
 
+Which line keeps a shared code is decided each year by residents, so if the
+FBI ever gave the other agency more residents than the police department,
+the code's series would change agency that year without any sum showing it.
+DQ-FBI-016 therefore also warns on every shared code whose keeping agency's
+name differs between years (a rename warns too). A line repeating another
+line's agency and figures exactly is counted once, as before.
+
 To reread the stored files after a parser-contract change without asking
 the FBI, run the load with `--from-stored`. It reads each year's file from
 `raw_capture` (the capture the ledger last loaded), stores it again under

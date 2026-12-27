@@ -8363,10 +8363,12 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "never dropped), and the reported offenses of a state's agencies "
         "agree with the CDE's state row for that year: a gap beyond 25 "
         "offenses or 2 percent warns, beyond 10 percent fails, each "
-        "state-year named.",
+        "state-year named; a shared code whose keeping agency's name "
+        "differs between years warns.",
         (
             "control.fbi_return_a_state_total",
             "silver_fbi.fact_crime_observation",
+            "silver_fbi.dim_agency",
         ),
     ),
     _rule(
