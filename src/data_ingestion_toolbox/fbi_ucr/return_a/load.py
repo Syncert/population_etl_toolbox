@@ -119,6 +119,11 @@ class YearResult:
     updated: int = 0
     deleted: int = 0
     error: str | None = None
+    #: The year's per-state totals, recorded with its ledger row; not part
+    #: of the run summary.
+    state_totals: dict[tuple[str, str], _StateTotal] = dataclasses.field(
+        default_factory=dict, repr=False
+    )
 
 
 class YearsFailed(RuntimeError):
@@ -203,36 +208,63 @@ def _marked_suffix(record: ReturnARecord, taken: set[str]) -> str:
     raise ValueError(f"more than {len(_MARK_CHARACTERS)} lines share {record.ori7}")
 
 
-def _distinct_lines(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
-    """The file's lines, a line repeating another's agency and figures dropped.
+class ReturnAConflictingLines(ValueError):
+    """One agency's line appears twice with different figures: a person decides."""
 
-    Such a line is one agency read twice, not two, so it counts once (the
-    first). Every other line is an agency of its own (``_agencies``).
+
+@dataclass(frozen=True)
+class _Lines:
+    """A year's lines: the ones that load, and exact repeats that do not."""
+
+    #: One line per agency, in file order.
+    kept: tuple[ReturnARecord, ...]
+    #: Byte-identical repeats of a kept line: one agency read twice.
+    repeats: tuple[ReturnARecord, ...]
+
+
+def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
+    """Which lines load: one per agency, the file's last where it repeats one.
+
+    An agency is a seven-character code and a name. Two lines with both the
+    same are one agency, never two: counting both would double its crimes and
+    residents. A byte-identical repeat is counted once (the later copy, as up
+    to parser contract v1). Two lines of one agency with different figures
+    stop the year (:class:`ReturnAConflictingLines`): which one is right is a
+    question for a person, and keeping either would hide it. Lines sharing
+    only the code are different agencies (``_agencies``).
     """
-    seen: set[tuple[Any, ...]] = set()
-    distinct: list[ReturnARecord] = []
+    last: dict[tuple[str, str], ReturnARecord] = {}
+    repeats: list[ReturnARecord] = []
+    conflicts: list[str] = []
     for record in records:
-        content = (
-            record.ori7,
-            record.agency_name,
-            record.population_group,
-            record.covered_by,
-            record.county_slices,
-            record.countyless_population,
-            record.months,
-        )
-        if content in seen:
+        key = (record.ori7, record.agency_name)
+        earlier = last.get(key)
+        if earlier is not None:
+            if earlier.line_sha256 != record.line_sha256:
+                conflicts.append(
+                    f"{record.ori7} {record.agency_name!r}: line"
+                    f" {earlier.line_number} ({earlier.line_sha256[:12]}) and line"
+                    f" {record.line_number} ({record.line_sha256[:12]})"
+                )
+                continue
+            repeats.append(earlier)
             logger.warning(
-                "Return A %s line %s repeats %s (%s) exactly: counted once",
+                "Return A %s line %s repeats line %s (%s %s) exactly: counted once",
                 record.data_year,
                 record.line_number,
+                earlier.line_number,
                 record.ori7,
                 record.agency_name,
             )
-            continue
-        seen.add(content)
-        distinct.append(record)
-    return distinct
+        last[key] = record
+    if conflicts:
+        year = next(iter(last.values())).data_year
+        raise ReturnAConflictingLines(
+            f"Return A {year}: {len(conflicts)} agencies appear twice with"
+            f" different figures: {'; '.join(conflicts)}"
+        )
+    kept = sorted(last.values(), key=lambda record: record.line_number)
+    return _Lines(tuple(kept), tuple(repeats))
 
 
 def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
@@ -248,7 +280,7 @@ def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
     character (:func:`_marked_suffix`).
     """
     by_code: dict[str, list[ReturnARecord]] = {}
-    for record in _distinct_lines(records):
+    for record in _distinct_lines(records).kept:
         by_code.setdefault(record.ori7, []).append(record)
     agencies: list[ReturnARecord] = []
     for lines in by_code.values():
@@ -710,6 +742,100 @@ def _remove_unnamed_source_rows(cursor: Any, release_key: str, year: int) -> int
     return int(cursor.rowcount)
 
 
+def _fact_rows(
+    agencies: Sequence[ReturnARecord],
+    geography: Mapping[str, tuple[Any, str]],
+    *,
+    year: int,
+    release_key: str,
+    run_id: UUID,
+    capture_id: UUID,
+) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    """The year's participation and offense rows, one per agency-month-measure."""
+    participation_rows: list[tuple[Any, ...]] = []
+    observation_rows: list[tuple[Any, ...]] = []
+    for record in agencies:
+        status = geography[record.ori][1]
+        population = record.population
+        for product in PRODUCTS:
+            for month in record.months:
+                period, period_start, period_end = _period(year, month.month)
+                reported = month.is_reported and not record.covered_by
+                participation_rows.append(
+                    (
+                        product.product_id,
+                        release_key,
+                        UCR_PROGRAM,
+                        "agency",
+                        record.ori,
+                        record.agency_name,
+                        f"fbi_agency:{record.ori}",
+                        period,
+                        period_start,
+                        period_end,
+                        f"agency:{record.ori}",
+                        None,
+                        status,
+                        population,
+                        population if reported else 0,
+                        None,
+                        "return_a_agency_population",
+                        "full_participation" if reported else "no_participation",
+                        str(run_id),
+                        str(capture_id),
+                        record.line_number,
+                        PARSER_VERSION,
+                    )
+                )
+                for basis, card in MEASURES:
+                    measure_id = f"{product.offense_code}:{basis}:absolute_total"
+                    has_value = reported and (
+                        month.is_reported
+                        if card == "actual"
+                        else month.clearances_reported
+                    )
+                    value = (
+                        product.total(
+                            month.actual if card == "actual" else month.cleared
+                        )
+                        if has_value
+                        else None
+                    )
+                    observation_rows.append(
+                        (
+                            product.product_id,
+                            release_key,
+                            _record_id(
+                                product.product_id,
+                                release_key,
+                                record.ori,
+                                measure_id,
+                                period,
+                            ),
+                            measure_id,
+                            "agency",
+                            record.ori,
+                            record.agency_name,
+                            f"fbi_agency:{record.ori}",
+                            period,
+                            period_start,
+                            period_end,
+                            f"agency:{record.ori}",
+                            None,
+                            status,
+                            "return_a_card_" + card if has_value else None,
+                            value,
+                            "reported" if has_value else "not_reported",
+                            population,
+                            str(run_id),
+                            str(capture_id),
+                            record.line_number,
+                            PARSER_VERSION,
+                        )
+                    )
+    return participation_rows, observation_rows
+
+
 def _load_year(
     cursor: Any,
     *,
@@ -822,7 +948,14 @@ def _load_year(
                 "{"
                 + ",".join(f'"FBI county {code:03d}"' for code in record.county_codes)
                 + "}",
-                _record_id(record.ori, record.agency_name, record.county_codes),
+                # Every attribute the row holds, so a corrected type alone
+                # (a new population group) is a change too.
+                _record_id(
+                    record.ori,
+                    record.agency_name,
+                    _agency_type(record),
+                    record.county_codes,
+                ),
                 str(capture_id),
             )
             for record in agencies
@@ -975,87 +1108,14 @@ def _load_year(
         relationships,
     )
 
-    participation_rows: list[tuple[Any, ...]] = []
-    observation_rows: list[tuple[Any, ...]] = []
-    for record in agencies:
-        status = geography[record.ori][1]
-        population = record.population
-        for product in PRODUCTS:
-            for month in record.months:
-                period, period_start, period_end = _period(year, month.month)
-                reported = month.is_reported and not record.covered_by
-                participation_rows.append(
-                    (
-                        product.product_id,
-                        release_key,
-                        UCR_PROGRAM,
-                        "agency",
-                        record.ori,
-                        record.agency_name,
-                        f"fbi_agency:{record.ori}",
-                        period,
-                        period_start,
-                        period_end,
-                        f"agency:{record.ori}",
-                        None,
-                        status,
-                        population,
-                        population if reported else 0,
-                        None,
-                        "return_a_agency_population",
-                        "full_participation" if reported else "no_participation",
-                        str(run_id),
-                        str(capture_id),
-                        record.line_number,
-                        PARSER_VERSION,
-                    )
-                )
-                for basis, card in MEASURES:
-                    measure_id = f"{product.offense_code}:{basis}:absolute_total"
-                    has_value = reported and (
-                        month.is_reported
-                        if card == "actual"
-                        else month.clearances_reported
-                    )
-                    value = (
-                        product.total(
-                            month.actual if card == "actual" else month.cleared
-                        )
-                        if has_value
-                        else None
-                    )
-                    observation_rows.append(
-                        (
-                            product.product_id,
-                            release_key,
-                            _record_id(
-                                product.product_id,
-                                release_key,
-                                record.ori,
-                                measure_id,
-                                period,
-                            ),
-                            measure_id,
-                            "agency",
-                            record.ori,
-                            record.agency_name,
-                            f"fbi_agency:{record.ori}",
-                            period,
-                            period_start,
-                            period_end,
-                            f"agency:{record.ori}",
-                            None,
-                            status,
-                            "return_a_card_" + card if has_value else None,
-                            value,
-                            "reported" if has_value else "not_reported",
-                            population,
-                            str(run_id),
-                            str(capture_id),
-                            record.line_number,
-                            PARSER_VERSION,
-                        )
-                    )
+    participation_rows, observation_rows = _fact_rows(
+        agencies,
+        geography,
+        year=year,
+        release_key=release_key,
+        run_id=run_id,
+        capture_id=capture_id,
+    )
     participation = _stage(
         cursor,
         PARTICIPATION,
@@ -1169,6 +1229,7 @@ def _load_year(
         inserted=inserted,
         updated=updated,
         deleted=deleted,
+        state_totals=_state_totals(records, participation_rows, observation_rows),
     )
 
 
@@ -1289,67 +1350,115 @@ def _record_ledger(
     )
 
 
+@dataclass
+class _StateTotal:
+    """One product's figures for one state in one year's file."""
+
+    lines: int = 0
+    repeated_lines: int = 0
+    agencies: set[str] = dataclasses.field(default_factory=set)
+    reported_offenses: int = 0
+
+
 def _state_totals(
     records: Sequence[ReturnARecord],
-) -> dict[tuple[str, str], tuple[int, int, int]]:
-    """(product, state) -> (lines, agencies loaded, reported offenses).
+    participation_rows: Iterable[Sequence[Any]],
+    observation_rows: Iterable[Sequence[Any]],
+) -> dict[tuple[str, str], _StateTotal]:
+    """(product, state) -> the file's lines and what the year's rows hold.
 
-    Lines are the file's distinct lines (an exact repeat counts once).
-
-    The offenses are summed exactly as the facts are written: a month counts
-    when the agency reported it and no other agency's return covers it.
+    Lines come from the file; agencies and reported offenses from the very
+    participation and offense rows the year writes (after the diff, the
+    stored rows), not from a second reading of the file. So a line the load
+    lost shows as lines that are neither an agency nor a repeat.
     """
-    agencies = _agencies(records)
-    lines: dict[str, int] = {}
-    for record in _distinct_lines(records):
-        lines[record.state_code] = lines.get(record.state_code, 0) + 1
-    totals: dict[tuple[str, str], tuple[int, int, int]] = {}
+    lines = _distinct_lines(records)
+    totals: dict[tuple[str, str], _StateTotal] = {}
+    # States as the CDE spells them, from the file's numeric state code: an
+    # ORI's first two characters are the FBI's spelling (Nebraska ``NB``).
+    state_of = {record.ori7: record.postal_state for record in records}
+
+    def state(subject_code: str) -> str:
+        return state_of.get(subject_code[:7], subject_code[:2])
+
+    def total(product_id: str, state: str) -> _StateTotal:
+        return totals.setdefault((product_id, state), _StateTotal())
+
     for product in PRODUCTS:
-        for state, count in lines.items():
-            totals[(product.product_id, state)] = (count, 0, 0)
-        for record in agencies:
-            key = (product.product_id, record.state_code)
-            line_count, agency_count, offenses = totals[key]
-            if not record.covered_by:
-                offenses += sum(
-                    product.total(month.actual)
-                    for month in record.months
-                    if month.is_reported
-                )
-            totals[key] = (line_count, agency_count + 1, offenses)
+        for record in records:
+            total(product.product_id, record.postal_state).lines += 1
+        for record in lines.repeats:
+            total(product.product_id, record.postal_state).repeated_lines += 1
+    for row in participation_rows:
+        product_id, subject_code = row[0], row[4]
+        total(product_id, state(subject_code)).agencies.add(subject_code)
+    for row in observation_rows:
+        product_id, measure_id, subject_code, value = row[0], row[3], row[5], row[15]
+        if value is not None and measure_id.endswith(":offense:absolute_total"):
+            total(product_id, state(subject_code)).reported_offenses += int(value)
     return totals
 
 
 def _record_state_totals(
-    cursor: Any, release_key: str, year: int, records: Sequence[ReturnARecord]
+    cursor: Any,
+    release_key: str,
+    year: int,
+    totals: Mapping[tuple[str, str], _StateTotal],
 ) -> None:
     """Write the year's per-state totals; an unchanged row is not touched."""
-    totals = _state_totals(records)
     cursor.execute(
         "DELETE FROM control.fbi_return_a_state_total"
         " WHERE release_key = %s AND data_year = %s"
         " AND NOT ((product_id, state_code) IN %s)",
         (release_key, year, tuple(totals) or (("", ""),)),
     )
-    for (product_id, state), (line_count, agency_count, offenses) in sorted(
-        totals.items()
-    ):
+    for (product_id, state), item in sorted(totals.items()):
         cursor.execute(
             """
             INSERT INTO control.fbi_return_a_state_total AS total (
                 release_key, data_year, product_id, state_code, line_count,
-                agency_count, reported_offenses
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                repeated_lines, agency_count, reported_offenses
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (release_key, data_year, product_id, state_code)
             DO UPDATE SET line_count = EXCLUDED.line_count,
+                          repeated_lines = EXCLUDED.repeated_lines,
                           agency_count = EXCLUDED.agency_count,
                           reported_offenses = EXCLUDED.reported_offenses
-             WHERE (total.line_count, total.agency_count, total.reported_offenses)
-                   IS DISTINCT FROM (EXCLUDED.line_count, EXCLUDED.agency_count,
+             WHERE (total.line_count, total.repeated_lines,
+                    total.agency_count, total.reported_offenses)
+                   IS DISTINCT FROM (EXCLUDED.line_count,
+                                     EXCLUDED.repeated_lines,
+                                     EXCLUDED.agency_count,
                                      EXCLUDED.reported_offenses)
             """,
-            (release_key, year, product_id, state, line_count, agency_count, offenses),
+            (
+                release_key,
+                year,
+                product_id,
+                state,
+                item.lines,
+                item.repeated_lines,
+                len(item.agencies),
+                item.reported_offenses,
+            ),
         )
+
+
+def _loaded_since_published(cursor: Any, release_key: str) -> bool:
+    """Whether a year of the release was loaded after the release was published."""
+    cursor.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM control.fbi_return_a_year AS loaded
+             WHERE loaded.release_key = %s
+               AND loaded.loaded_at > (
+                   SELECT MIN(published_at)
+                     FROM silver_fbi.dim_ucr_dataset_release
+                    WHERE release_key = %s AND product_id = ANY(%s)))
+        """,
+        (release_key, release_key, [product.product_id for product in PRODUCTS]),
+    )
+    return bool(cursor.fetchone()[0])
 
 
 def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> None:
@@ -1377,6 +1486,14 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
                    refresh_date = GREATEST(
                        release.refresh_date,
                        COALESCE(%(refresh)s::date, release.refresh_date)),
+                   parser_contract_version = COALESCE((
+                       SELECT STRING_AGG(DISTINCT capture.payload_schema_version,
+                                         ',' ORDER BY capture.payload_schema_version)
+                         FROM control.fbi_return_a_year AS loaded
+                         JOIN raw_capture.response_capture AS capture
+                           ON capture.capture_id = loaded.capture_id
+                        WHERE loaded.release_key = %(release)s),
+                       release.parser_contract_version),
                    status = 'published', reconciled_at = NOW(),
                    published_at = NOW(), updated_at = NOW()
               FROM extent
@@ -1479,6 +1596,9 @@ def load(
             with database.cursor() as cursor:
                 standing = _standing_release(cursor)
                 ledger = _ledger(cursor, standing[0]) if standing else {}
+                unpublished_load = standing is not None and _loaded_since_published(
+                    cursor, standing[0]
+                )
                 newest_county = _newest_county_added(cursor)
             database.commit()
 
@@ -1558,7 +1678,7 @@ def load(
                             result,
                         )
                         _record_state_totals(
-                            cursor, release_key, fetched.data_year, records
+                            cursor, release_key, fetched.data_year, result.state_totals
                         )
                     database.commit()
                 except Exception as error:
@@ -1577,8 +1697,17 @@ def load(
                     raise
                 logger.info("Return A %s loaded: %s", fetched.data_year, result)
                 results.append(result)
+                earlier = ledger.get(fetched.data_year)
+                # A year read again under a new parser contract changes what
+                # the release says it was read with, even with no row changed.
                 changed = changed or bool(
-                    result.inserted or result.updated or result.deleted
+                    result.inserted
+                    or result.updated
+                    or result.deleted
+                    or (
+                        earlier is not None
+                        and earlier.parser_contract != PARSER_VERSION
+                    )
                 )
             # The release publishes only once every requested year is in, and
             # only when a row changed or it was not published yet: an
@@ -1587,6 +1716,10 @@ def load(
             # failed keeps its earlier rows and the rows that did change must
             # reach the county rates now; a first release waits for every year.
             serving = standing is not None and standing[2] == "published"
+            # A run that stopped after loading a year but before publishing
+            # left the county rates behind it; this run finds the year
+            # already loaded, so it must still publish.
+            changed = changed or unpublished_load
             if (
                 publish_release
                 and captured
@@ -1605,7 +1738,10 @@ def load(
                 status="failed",
                 error=YearsFailed(
                     "years not loaded: "
-                    + ", ".join(f"{r.data_year} ({r.status})" for r in failed)
+                    + ", ".join(
+                        f"{r.data_year} ({r.status}: {(r.error or '')[:2000]})"
+                        for r in failed
+                    )
                 ),
             )
         else:
@@ -1623,7 +1759,10 @@ def load(
         "run_id": str(run_id),
         "release_key": release_key,
         "published": published,
-        "years": [vars(result) for result in sorted(results + failed, key=_by_year)],
+        "years": [
+            {key: value for key, value in vars(result).items() if key != "state_totals"}
+            for result in sorted(results + failed, key=_by_year)
+        ],
         "failed_years": [result.data_year for result in failed],
     }
 

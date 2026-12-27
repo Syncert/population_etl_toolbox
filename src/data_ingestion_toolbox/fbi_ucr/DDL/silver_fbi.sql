@@ -472,18 +472,19 @@ CREATE TABLE IF NOT EXISTS control.fbi_return_a_year (
 );
 
 -- Per release, data year, product and state: how many lines the year's file
--- holds, how many agencies the load wrote from them, and the reported
--- offenses those agencies sum to. Written with the year, in the same
--- transaction. DQ-FBI-016 holds lines to agencies (no line dropped: up to
--- parser contract v1 a line sharing its code with another was) and compares
--- the offenses with the CDE's own state row, from these few rows rather than
--- by summing millions of agency facts.
+-- holds (of them, exact repeats of another line), how many agencies the
+-- year's written rows hold, and the reported offenses those rows sum to. Written with the
+-- year, in the same transaction. DQ-FBI-016 holds lines to agencies plus
+-- repeats (no line dropped: up to parser contract v1 a line sharing its code
+-- with another was) and compares the offenses with the CDE's own state row,
+-- from these few rows rather than by summing millions of agency facts.
 CREATE TABLE IF NOT EXISTS control.fbi_return_a_state_total (
     release_key TEXT NOT NULL CHECK (release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
     data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
     product_id TEXT NOT NULL,
     state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
     line_count INTEGER NOT NULL CHECK (line_count >= 0),
+    repeated_lines INTEGER NOT NULL CHECK (repeated_lines >= 0),
     agency_count INTEGER NOT NULL CHECK (agency_count >= 0),
     reported_offenses BIGINT NOT NULL,
     PRIMARY KEY (release_key, data_year, product_id, state_code),

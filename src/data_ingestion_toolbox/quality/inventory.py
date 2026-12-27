@@ -8358,10 +8358,12 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "DQ-FBI-016",
         "WARN",
         "completeness",
-        "Every line of a Return A master file loads as an agency (a line "
-        "sharing its seven-character code with another gets a marked code, "
-        "never dropped), and the reported offenses of a state's agencies "
-        "agree with the CDE's state row for that year: a gap beyond 25 "
+        "Every line of a Return A master file loads as an agency or is an "
+        "exact repeat of one (a line sharing its seven-character code with "
+        "another gets a marked code, never dropped), and the reported offenses of a state's agencies "
+        "agree with the CDE's state row in every year the CDE publishes "
+        "whole (a state-year with no Return A total, or summing to 0 "
+        "against more, fails): a gap beyond 25 "
         "offenses or 2 percent warns, beyond 10 percent fails, each "
         "state-year named; a shared code whose keeping agency's name "
         "differs between years warns.",

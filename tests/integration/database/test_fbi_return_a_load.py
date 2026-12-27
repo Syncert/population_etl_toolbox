@@ -1098,10 +1098,10 @@ def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
     # 49 lines, 49 agencies: every line of the file is one.
     assert _rows(
         return_a_warehouse,
-        "SELECT SUM(line_count), SUM(agency_count)"
+        "SELECT SUM(line_count), SUM(agency_count), SUM(repeated_lines)"
         " FROM control.fbi_return_a_state_total"
         " WHERE product_id = 'return_a_violent_crime'",
-    ) == [(49, 49)]
+    ) == [(49, 49, 0)]
 
     reader = return_a_warehouse()
     try:
@@ -1135,95 +1135,160 @@ def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
     finally:
         writer.close()
     assert lines.result == "fail"
-    assert lines.evidence == ["return_a_violent_crime TX 2023: 3 lines, 1 agencies"]
+    # The counter no longer matches the facts either (they still hold 49).
+    assert lines.evidence == [
+        "return_a_violent_crime TX 2023: 3 lines, 1 agencies, 0 repeated",
+        "return_a_violent_crime 2023: counted 47 agencies and 16218 offenses"
+        " when loaded, the facts now hold 49 and 16218",
+    ]
     assert keeper.result == "warn"
     assert keeper.evidence == ["WI0050200: GREEN BAY / UNIV OF WI: GREEN BAY"]
+
+
+#: The fixture's July to December 2023 Wisconsin months are on file as not
+#: reported; give each the value six months earlier.
+_SECOND_HALF = """
+    UPDATE silver_fbi.fact_crime_observation AS late
+       SET value = early.value, value_status = early.value_status
+      FROM silver_fbi.fact_crime_observation AS early
+     WHERE late.product_id = 'summarized_violent_crime'
+       AND late.measure_id = 'V:offense:absolute_total'
+       AND late.subject_type = 'state' AND late.subject_code = 'WI'
+       AND late.period_start BETWEEN DATE '2023-07-01' AND DATE '2023-12-31'
+       AND early.product_id = late.product_id
+       AND early.release_key = late.release_key
+       AND early.measure_id = late.measure_id
+       AND early.subject_type = late.subject_type
+       AND early.subject_code = late.subject_code
+       AND early.period_start = late.period_start - INTERVAL '6 months'
+"""
 
 
 def test_a_state_far_from_the_cde_row_is_named(
     return_a_warehouse: Callable[[], connection],
 ) -> None:
-    """Covers: ETL-107, DQ-FBI-016 — a state's agencies are held to the CDE's state row."""
+    """Covers: ETL-107, DQ-FBI-016 — a state's agencies are held to the CDE's whole-year state row."""
     from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
 
     captured = fbi_release.persist_fixture_release(return_a_warehouse)
     fbi_release.run_pipeline(return_a_warehouse, captured)
     load(return_a_warehouse, [2023], fetch=_fetch)
-    cde = _rows(
-        return_a_warehouse,
-        "SELECT SUM(value) FROM silver_fbi.fact_crime_observation"
-        " WHERE product_id = 'summarized_violent_crime' AND subject_type = 'state'"
-        " AND subject_code = 'WI' AND value_status = 'reported'"
-        " AND period_start BETWEEN DATE '2023-01-01' AND DATE '2023-12-31'",
-    )[0][0]
     ours = _rows(
         return_a_warehouse,
         "SELECT reported_offenses FROM control.fbi_return_a_state_total"
         " WHERE product_id = 'return_a_violent_crime' AND state_code = 'WI'",
     )[0][0]
-    reader = return_a_warehouse()
+    cde_sql = (
+        "SELECT COUNT(DISTINCT period_start), SUM(value)"
+        " FROM silver_fbi.fact_crime_observation"
+        " WHERE product_id = 'summarized_violent_crime'"
+        " AND measure_id = 'V:offense:absolute_total'"
+        " AND subject_type = 'state' AND subject_code = 'WI'"
+        " AND value_status = 'reported'"
+        " AND period_start BETWEEN DATE '2023-01-01' AND DATE '2023-12-31'"
+    )
+    session = return_a_warehouse()
     try:
-        with reader.cursor() as cursor:
+        with session.cursor() as cursor:
+            # The CDE fixture holds January to June 2023 only: a part year is
+            # not a total, so Wisconsin is not compared.
+            cursor.execute(cde_sql)
+            assert cursor.fetchone()[0] == 6
             _, sums, _ = fbi_return_a_agencies_add_up(cursor, {})
+            assert sums.result == "not_applicable"
+            # The same six months again as July to December make a whole year
+            # (in this transaction only).
+            cursor.execute(_SECOND_HALF)
+            assert cursor.rowcount == 6
+            cursor.execute(cde_sql)
+            months, cde = cursor.fetchone()
+            _, sums, _ = fbi_return_a_agencies_add_up(cursor, {})
+        session.rollback()
     finally:
-        reader.close()
-    # The CDE fixture's Wisconsin row runs into 2023; the sample holds three
-    # Wisconsin counties, not the whole state, so its agencies fall far short.
-    assert cde is not None and ours < cde * Decimal("0.9")
+        session.close()
+    assert months == 12
+    # The sample holds three Wisconsin counties, not the whole state, so its
+    # agencies fall far short of the state row.
+    assert ours < cde * Decimal("0.9")
     assert sums.result == "fail"
-    assert any(
-        line.startswith(f"return_a_violent_crime WI 2023: agencies sum to {ours},")
-        for line in sums.evidence
+    assert sums.evidence == [
+        f"return_a_violent_crime WI 2023: agencies sum to {ours}, the CDE state"
+        f" row to {cde:.0f} ({ours - cde:+.0f}, {100 * (cde - ours) / cde:.1f}%)"
+    ]
+
+
+def _v1_agencies(records):  # noqa: ANN001, ANN202
+    """``_agencies`` as parser contract v1 had it: the file's last line per code."""
+    return sorted(
+        {record.ori: record for record in records}.values(), key=lambda r: r.ori
     )
 
 
-def test_a_contract_change_rereads_the_stored_file_offline_and_corrects_names(
+def test_a_v1_warehouse_is_repaired_by_rereading_the_stored_file_offline(
     return_a_warehouse: Callable[[], connection],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Covers: ETL-107, ETL-122 — `--from-stored` rereads raw_capture, no download."""
+    """Covers: ETL-107, ETL-122 — a real v1 load, then `--from-stored`: no download, the dropped agency back."""
     from data_ingestion_toolbox.fbi_ucr.return_a import load as load_module
 
     contract = load_module.PARSER_VERSION
-    monkeypatch.setattr(load_module, "PARSER_VERSION", "fbi-return-a-v1")
-    load(
+    with monkeypatch.context() as v1:
+        v1.setattr(load_module, "PARSER_VERSION", "fbi-return-a-v1")
+        v1.setattr(load_module, "_agencies", _v1_agencies)
+        load(
+            return_a_warehouse,
+            [2023],
+            fetch=lambda year: _file(_shared_code_text(), year, RELEASE),
+        )
+    # As v1 left it: Green Bay's code holds the campus police, Green Bay is gone.
+    assert _rows(
         return_a_warehouse,
-        [2023],
-        fetch=lambda year: _file(_shared_code_text(), year, RELEASE),
-    )
-    monkeypatch.setattr(load_module, "PARSER_VERSION", contract)
-    # As a v1 load left it: the code named after the file's last line.
-    writer = return_a_warehouse()
-    try:
-        with writer.cursor() as cursor:
-            cursor.execute(
-                "UPDATE silver_fbi.dim_agency_version"
-                " SET agency_name = 'UNIV OF WI: GREEN BAY',"
-                " attribute_checksum = repeat('0', 64) WHERE ori = 'WI0050200'"
-            )
-        writer.commit()
-    finally:
-        writer.close()
-    facts = sorted(_rows(return_a_warehouse, _FACT_STATE))
+        "SELECT DISTINCT subject_code, subject_label"
+        " FROM silver_fbi.fact_crime_observation"
+        " WHERE product_id = 'return_a_property_crime'"
+        " AND subject_code LIKE 'WI00502%%'",
+    ) == [("WI0050200", "UNIV OF WI: GREEN BAY")]
+    assert _rows(
+        return_a_warehouse,
+        "SELECT agency_name FROM silver_fbi.dim_agency_version WHERE ori = %s",
+        "WI0050200",
+    ) == [("UNIV OF WI: GREEN BAY",)]
 
     stored = load_module.stored_files(return_a_warehouse)
     reread = load(return_a_warehouse, [2023], fetch=stored)
     (year,) = reread["years"]
-    # Read again because the contract changed; the facts were already right.
+    # Green Bay's 72 rows (2 products x 12 months x 2 measures, plus 24
+    # participation) replace the campus police's under its code; the campus
+    # police's 72 arrive under a marked code. Nothing else is written.
     assert (year["status"], year["inserted"], year["updated"], year["deleted"]) == (
         "loaded",
-        0,
-        0,
+        72,
+        72,
         0,
     )
-    assert sorted(_rows(return_a_warehouse, _FACT_STATE)) == facts
+    assert reread["published"] is True
+    agencies = _rows(
+        return_a_warehouse,
+        "SELECT DISTINCT subject_code, subject_label"
+        " FROM silver_fbi.fact_crime_observation"
+        " WHERE product_id = 'return_a_property_crime'"
+        " AND subject_code LIKE 'WI00502%%' ORDER BY 1",
+    )
+    assert agencies[0] == ("WI0050200", "GREEN BAY")
+    assert agencies[1][1] == "UNIV OF WI: GREEN BAY"
     assert _rows(
         return_a_warehouse,
         "SELECT agency_name FROM silver_fbi.dim_agency_version WHERE ori = %s",
         "WI0050200",
     ) == [("GREEN BAY",)]
-    # The reread is stored under the new contract with the same bytes, so the
-    # next run skips it unread.
+    assert _rows(
+        return_a_warehouse,
+        "SELECT DISTINCT parser_contract_version"
+        " FROM silver_fbi.dim_ucr_dataset_release"
+        " WHERE product_id LIKE 'return_a_%%'",
+    ) == [(contract,)]
+    # The reread is stored under the new contract with the same bytes and
+    # Last-Modified, so the next run skips it unread.
     assert _rows(
         return_a_warehouse,
         "SELECT capture.payload_schema_version, capture.source_revision"
@@ -1232,6 +1297,56 @@ def test_a_contract_change_rereads_the_stored_file_offline_and_corrects_names(
     ) == [(contract, RELEASE)]
     again = load(return_a_warehouse, [2023], fetch=stored)
     assert [item["status"] for item in again["years"]] == ["already_loaded"]
+    assert again["published"] is False
     # A year with nothing stored fails like a refused download.
     with pytest.raises(load_module.YearsFailed, match="no stored Return A file"):
         load(return_a_warehouse, [2022], fetch=stored)
+
+
+def test_a_year_loaded_after_the_release_was_published_is_published_on_retry(
+    return_a_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-122 — a run stopped between loading and publishing is finished by the next."""
+    load(return_a_warehouse, [2023], fetch=_fetch)
+    # As if the year had been loaded and the run stopped before publishing.
+    writer = return_a_warehouse()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute(
+                "UPDATE control.fbi_return_a_year"
+                " SET loaded_at = NOW() + INTERVAL '1 hour'"
+            )
+        writer.commit()
+    finally:
+        writer.close()
+    retry = load(return_a_warehouse, [2023], fetch=_fetch)
+    assert [item["status"] for item in retry["years"]] == ["already_loaded"]
+    assert retry["published"] is True
+
+
+def test_a_year_with_one_agency_twice_and_different_figures_is_stopped(
+    return_a_warehouse: Callable[[], connection],
+) -> None:
+    """Covers: ETL-107 — two versions of one agency stop the year; its earlier rows stay."""
+    load(return_a_warehouse, [2023], fetch=_fetch)
+    facts = sorted(_rows(return_a_warehouse, _FACT_STATE))
+    lines = SAMPLE.read_text(encoding="latin-1").split("\n")
+    green_bay = lines[2]
+    position = 305 + 17 + 2 * 28 * 5 + 3
+    digit = green_bay[position]
+    other = (
+        green_bay[:position]
+        + ("1" if digit != "1" else "2")
+        + green_bay[position + 1 :]
+    )
+    revised = "\n".join([*lines[:3], other, *lines[3:]])
+    stopped = load(
+        return_a_warehouse,
+        [2023],
+        fetch=lambda year: _file(revised, year, "2026-09-01"),
+    )
+    (year,) = stopped["years"]
+    assert (year["status"], stopped["failed_years"]) == ("load_failed", [2023])
+    assert "appear twice with different figures" in year["error"]
+    assert "WI00502 'GREEN BAY': line 3" in year["error"]
+    assert sorted(_rows(return_a_warehouse, _FACT_STATE)) == facts

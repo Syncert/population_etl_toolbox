@@ -15,6 +15,8 @@ is a month with no report, never a zero.
 
 from __future__ import annotations
 
+import hashlib
+
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -138,6 +140,23 @@ def property_total(card: tuple[int | None, ...]) -> int:
     )
 
 
+#: The layout's numeric state code (positions 2-3, pages I.1-I.2 of the
+#: record description) to the postal code the CDE and ``STATE_CODE_CONTRACT``
+#: use. The guide spells Nebraska ``NB``; the CDE spells it ``NE``.
+NUMERIC_STATE_CODES: dict[str, str] = {
+    "01": "AL", "02": "AZ", "03": "AR", "04": "CA", "05": "CO", "06": "CT",
+    "07": "DE", "08": "DC", "09": "FL", "10": "GA", "11": "ID", "12": "IL",
+    "13": "IN", "14": "IA", "15": "KS", "16": "KY", "17": "LA", "18": "ME",
+    "19": "MD", "20": "MA", "21": "MI", "22": "MN", "23": "MS", "24": "MO",
+    "25": "MT", "26": "NE", "27": "NV", "28": "NH", "29": "NJ", "30": "NM",
+    "31": "NY", "32": "NC", "33": "ND", "34": "OH", "35": "OK", "36": "OR",
+    "37": "PA", "38": "RI", "39": "SC", "40": "SD", "41": "TN", "42": "TX",
+    "43": "UT", "44": "VT", "45": "VA", "46": "WA", "47": "WV", "48": "WI",
+    "49": "WY", "50": "AK", "51": "HI", "52": "CZ", "53": "PR", "54": "AS",
+    "55": "GU", "62": "VI",
+}  # fmt: skip
+
+
 @dataclass(frozen=True)
 class ReturnARecord:
     """One agency's year, as the master file holds it."""
@@ -158,6 +177,11 @@ class ReturnARecord:
     #: agency; a second agency on the same seven characters gets a marked
     #: suffix from ``load._agencies`` (``SHARED_CODE_MARK``).
     ori_suffix: str = "00"
+    #: SHA-256 of the line as read (``load.line_checksums`` spells it the
+    #: same way): an exact repeat of a line has the same one.
+    line_sha256: str = ""
+    #: The file's numeric state code (positions 2-3), as read.
+    numeric_state: str = ""
 
     @property
     def ori(self) -> str:
@@ -167,6 +191,16 @@ class ReturnARecord:
     @property
     def state_code(self) -> str:
         return self.ori7[:2]
+
+    @property
+    def postal_state(self) -> str:
+        """The state as the CDE spells it, from the file's numeric state code.
+
+        The ORI's first two characters are the FBI's own spelling, which is
+        not always the postal one (the record description lists Nebraska as
+        ``NB``). An unknown numeric code falls back to the ORI's two.
+        """
+        return NUMERIC_STATE_CODES.get(self.numeric_state, self.state_code)
 
     @property
     def population(self) -> int:
@@ -275,6 +309,8 @@ def parse_record(line: str, line_number: int) -> ReturnARecord:
         county_slices=slices,
         months=months,
         countyless_population=countyless_population,
+        line_sha256=hashlib.sha256(line.encode("latin-1")).hexdigest(),
+        numeric_state=_at(line, 2, 3),
     )
 
 

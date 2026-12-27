@@ -1022,17 +1022,23 @@ def fbi_return_a_state_gap(
     return_a: int,
     cde: float,
 ) -> tuple[str, str] | None:
-    """``(result, evidence line)`` for one state-year, or ``None`` if it agrees."""
+    """``(result, evidence line)`` for one state-year, or ``None`` if it agrees.
+
+    Agencies summing to nothing where the CDE has offenses always fails,
+    however small the CDE's figure.
+    """
     gap = float(return_a) - float(cde)
-    if abs(gap) <= max(
-        FBI_RETURN_A_STATE_OFFENSES, FBI_RETURN_A_STATE_SHARE * abs(float(cde))
-    ):
-        return None
-    share = abs(gap) / abs(float(cde)) if cde else 1.0
+    share = abs(gap) / abs(float(cde)) if cde else (0.0 if not gap else 1.0)
     line = (
         f"{product_id} {state_code} {year}: agencies sum to {return_a}, "
         f"the CDE state row to {cde:.0f} ({gap:+.0f}, {100 * share:.1f}%)"
     )
+    if return_a == 0 and cde > 0:
+        return ("fail", line)
+    if abs(gap) <= max(
+        FBI_RETURN_A_STATE_OFFENSES, FBI_RETURN_A_STATE_SHARE * abs(float(cde))
+    ):
+        return None
     return ("fail" if share > FBI_RETURN_A_STATE_FAIL_SHARE else "warn", line)
 
 
@@ -1041,18 +1047,25 @@ def fbi_return_a_agencies_add_up(
 ) -> list[RuleOutcome]:
     """DQ-FBI-016 — every Return A line is an agency, and agencies add up to the state.
 
-    Two checks on ``control.fbi_return_a_state_total``, written by each year's
-    load. First, a year's file lines and the agencies loaded from them are
-    equal in every state: no line is dropped (up to parser contract v1 a line
-    sharing its seven-character code with another was, so Las Vegas Metro and
-    Boston vanished from 2017 and 2019). Second, the reported offenses those
-    agencies sum to in a state and year agree with the CDE's own state row of
-    the product the Return A product mirrors (newest published release): a
-    gap beyond ``FBI_RETURN_A_STATE_OFFENSES`` offenses or
-    ``FBI_RETURN_A_STATE_SHARE`` warns, and beyond
-    ``FBI_RETURN_A_STATE_FAIL_SHARE`` fails, each state-year named. A state
-    the CDE publishes no row for in that year is not compared. Third, a
-    shared code whose keeping agency's name differs between years warns.
+    Three checks over the newest published Return A release:
+
+    1. ``control.fbi_return_a_state_total``, written with each loaded year:
+       in every state, the file's lines equal the agencies the year's rows
+       hold plus exact repeats plus conflicting repeats (no line dropped: up
+       to parser contract v1 a line sharing its seven-character code with
+       another was, so Las Vegas Metro and Boston vanished). A loaded year
+       with no totals (loaded before contract v2) fails. (Two lines of one
+       agency with different figures never load: the year stops.)
+    2. Each state-year the CDE publishes for all twelve months, from 2015 and
+       within the loaded years, is compared with the reported offenses of
+       that state's agencies in the product the Return A product mirrors.
+       A state-year with no Return A total fails. A gap beyond
+       ``FBI_RETURN_A_STATE_OFFENSES`` offenses or ``FBI_RETURN_A_STATE_SHARE``
+       warns, beyond ``FBI_RETURN_A_STATE_FAIL_SHARE`` fails, and agencies
+       summing to 0 against a CDE figure above 0 fails.
+       The agencies and offenses of each product-year are counted again
+       from the agency facts, so a fact lost after the load fails too.
+    3. A shared code whose keeping agency's name differs between years warns.
     """
     from data_ingestion_toolbox.fbi_ucr.return_a.load import SHARED_CODE_MARK
     from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
@@ -1068,8 +1081,18 @@ def fbi_return_a_agencies_add_up(
         return [RuleOutcome(object_name, "not_applicable")]
     cursor.execute(
         """
-        SELECT product_id, state_code, data_year, line_count, agency_count,
-               reported_offenses
+        SELECT DISTINCT data_year FROM control.fbi_return_a_year
+         WHERE release_key = ANY(%s) ORDER BY 1
+        """,
+        (return_a_keys,),
+    )
+    loaded_years = [int(year) for (year,) in cursor.fetchall()]
+    if not loaded_years:
+        return [RuleOutcome(object_name, "not_applicable")]
+    cursor.execute(
+        """
+        SELECT product_id, state_code, data_year, line_count, repeated_lines,
+               agency_count, reported_offenses
           FROM control.fbi_return_a_state_total
          WHERE release_key = ANY(%s)
          ORDER BY data_year, product_id, state_code
@@ -1077,13 +1100,58 @@ def fbi_return_a_agencies_add_up(
         (return_a_keys,),
     )
     totals = cursor.fetchall()
-    if not totals:
-        return [RuleOutcome(object_name, "not_applicable")]
-    dropped = [
-        f"{product_id} {state} {year}: {lines} lines, {agencies} agencies"
-        for product_id, state, year, lines, agencies, _ in totals
-        if lines != agencies
-    ]
+
+    dropped: list[str] = []
+    with_totals = {int(row[2]) for row in totals}
+    for year in loaded_years:
+        if year not in with_totals:
+            dropped.append(f"{year}: no state totals (loaded before contract v2)")
+    for product_id, state, year, lines, repeats, agencies, _ in totals:
+        if lines != agencies + repeats:
+            dropped.append(
+                f"{product_id} {state} {year}: {lines} lines, {agencies} agencies,"
+                f" {repeats} repeated"
+            )
+    # The counters are written with the year, so a fact lost afterwards
+    # would not move them: each product-year's agencies and reported
+    # offenses are counted again from the agency facts that are there now
+    # (one grouped pass over the Return A offense measure).
+    stored: dict[tuple[str, int], list[int]] = {}
+    for product_id, _, year, _, _, agencies, offenses in totals:
+        entry = stored.setdefault((product_id, int(year)), [0, 0])
+        entry[0] += int(agencies)
+        entry[1] += int(offenses)
+    cursor.execute(
+        """
+        SELECT product_id, EXTRACT(YEAR FROM period_start)::int,
+               COUNT(DISTINCT subject_code),
+               COALESCE(SUM(value) FILTER (WHERE value_status = 'reported'), 0)
+          FROM silver_fbi.fact_crime_observation
+         WHERE product_id = ANY(%s) AND release_key = ANY(%s)
+           AND measure_id = ANY(%s) AND subject_type = 'agency'
+         GROUP BY 1, 2
+        """,
+        (
+            list(mirrors),
+            return_a_keys,
+            [
+                f"{item.offense_code}:offense:absolute_total"
+                for item in RETURN_A_PRODUCTS
+            ],
+        ),
+    )
+    present = {
+        (product_id, int(year)): (int(agencies), int(offenses))
+        for product_id, year, agencies, offenses in cursor.fetchall()
+    }
+    for (product_id, year), (agencies, offenses) in sorted(stored.items()):
+        found = present.get((product_id, year), (0, 0))
+        if found != (agencies, offenses):
+            dropped.append(
+                f"{product_id} {year}: counted {agencies} agencies and {offenses}"
+                f" offenses when loaded, the facts now hold {found[0]} and"
+                f" {found[1]}"
+            )
     lines_outcome = RuleOutcome(
         object_name,
         "fail" if dropped else "pass",
@@ -1092,6 +1160,10 @@ def fbi_return_a_agencies_add_up(
         evidence=dropped[:EVIDENCE_LIMIT],
     )
 
+    ours = {
+        (product_id, state, int(year)): int(offenses)
+        for product_id, state, year, *_, offenses in totals
+    }
     cde: dict[tuple[str, str, int], float] = {}
     for item in RETURN_A_PRODUCTS:
         cde_keys = newest.get(item.mirrors_product_id)
@@ -1099,6 +1171,7 @@ def fbi_return_a_agencies_add_up(
             continue
         # About 52 states x 12 months x 11 years per product: the state
         # subjects of fbi_fact_measure_subject_period_idx, never agency rows.
+        # Only whole years: a year the CDE publishes in part is not a total.
         cursor.execute(
             """
             SELECT subject_code, EXTRACT(YEAR FROM period_start)::int,
@@ -1108,30 +1181,38 @@ def fbi_return_a_agencies_add_up(
                AND measure_id = %s
                AND subject_type = 'state'
                AND value_status = 'reported'
-               AND period_start >= DATE '2015-01-01'
+               AND period_start >= MAKE_DATE(%s, 1, 1)
+               AND period_start < MAKE_DATE(%s, 1, 1)
              GROUP BY 1, 2
+            HAVING COUNT(DISTINCT period_start) = 12
             """,
             (
                 item.mirrors_product_id,
                 cde_keys,
                 f"{item.offense_code}:offense:absolute_total",
+                min(loaded_years),
+                max(loaded_years) + 1,
             ),
         )
         for state, year, value in cursor.fetchall():
-            cde[(item.product_id, str(state), int(year))] = float(value)
+            if int(year) in loaded_years:
+                cde[(item.product_id, str(state), int(year))] = float(value)
 
-    compared = 0
     failed: list[str] = []
     warned: list[str] = []
-    for product_id, state, year, _, _, offenses in totals:
-        published = cde.get((product_id, state, int(year)))
-        if published is None:
+    for (product_id, state, year), published in sorted(cde.items()):
+        offenses = ours.get((product_id, state, year))
+        if offenses is None:
+            if year in with_totals:
+                failed.append(
+                    f"{product_id} {state} {year}: no Return A agencies,"
+                    f" the CDE state row has {published:.0f}"
+                )
             continue
-        compared += 1
         found = fbi_return_a_state_gap(product_id, state, year, offenses, published)
         if found is not None:
             (failed if found[0] == "fail" else warned).append(found[1])
-    if compared == 0:
+    if not cde:
         sum_outcome = RuleOutcome("silver_fbi.fact_crime_observation", "not_applicable")
     else:
         evidence = failed + warned
@@ -1142,6 +1223,7 @@ def fbi_return_a_agencies_add_up(
             expected_count=0,
             evidence=evidence[:EVIDENCE_LIMIT],
         )
+
     # The line keeping a shared code is the one with the most residents that
     # year, so if the FBI gave the other agency more in some year, the code's
     # series would change agency without a gap in any sum. Every code with a

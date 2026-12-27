@@ -86,35 +86,36 @@ def test_a_marked_code_follows_the_agency_name_and_never_clashes() -> None:
     assert moved != suffix and moved.startswith(load.SHARED_CODE_MARK)
 
 
-def test_every_line_is_counted_as_an_agency_in_the_state_totals() -> None:
-    """Covers: ETL-107, DQ-FBI-016 — lines equal agencies; both agencies' crimes count."""
-    records = _shared(GREEN_BAY, CAMPUS)
-    totals = load._state_totals(records)
-    lines, agencies, offenses = totals[("return_a_violent_crime", "WI")]
-    assert (lines, agencies) == (2, 2)
-    expected = sum(
-        violent_total(month.actual)
-        for record in records
-        for month in record.months
-        if month.is_reported and not record.covered_by
-    )
-    assert offenses == expected
-    # The campus police report thefts, not violent crimes: under v1 these
-    # 12 property crimes replaced all of Green Bay's.
-    property_both = totals[("return_a_property_crime", "WI")][2]
-    green_bay_alone = load._state_totals(_shared(GREEN_BAY))[
-        ("return_a_property_crime", "WI")
-    ][2]
-    assert property_both == green_bay_alone + 12
-
-
 def test_a_line_repeated_exactly_is_one_agency_not_two() -> None:
-    """Covers: ETL-107 — an exact repeat is counted once, as before; lines equal agencies."""
+    """Covers: ETL-107 — an exact repeat counts once, and the later copy loads."""
     records = _shared(GREEN_BAY, GREEN_BAY)
-    agencies = load._agencies(records)
-    assert [agency.ori for agency in agencies] == ["WI0050200"]
-    lines, loaded, _ = load._state_totals(records)[("return_a_violent_crime", "WI")]
-    assert (lines, loaded) == (1, 1)
+    lines = load._distinct_lines(records)
+    assert [record.line_number for record in lines.kept] == [2]
+    assert [record.line_number for record in lines.repeats] == [1]
+    assert [agency.ori for agency in load._agencies(records)] == ["WI0050200"]
+
+
+def test_one_agency_with_two_sets_of_figures_stops_the_year() -> None:
+    """Covers: ETL-107 — same code and name, other figures: the year stops for a person."""
+    lines = _lines()
+    green_bay = lines[GREEN_BAY]
+    # One digit of January's first cleared-by-arrest count changed
+    # (month block at 305, cleared card at 17 + 2 x 28 x 5 within it).
+    position = 305 + 17 + 2 * 28 * 5 + 3
+    digit = green_bay[position]
+    other = (
+        green_bay[:position]
+        + ("1" if digit != "1" else "2")
+        + green_bay[position + 1 :]
+    )
+    records = list(iter_records(green_bay + "\n" + other))
+    assert records[0].line_sha256 != records[1].line_sha256
+    assert records[0].months[0].cleared != records[1].months[0].cleared
+    # Which of the two is right is for a person: the year stops, naming both.
+    with pytest.raises(load.ReturnAConflictingLines, match=r"line 1 \(.*line 2 \("):
+        load._distinct_lines(records)
+    with pytest.raises(load.ReturnAConflictingLines, match="WI00502 'GREEN BAY'"):
+        load._agencies(records)
 
 
 def test_the_line_with_more_residents_keeps_the_code() -> None:
@@ -143,6 +144,8 @@ def test_the_parser_contract_changed_so_stored_years_are_read_again() -> None:
         (9_700, 10_000, "warn"),  # 3 percent: Knoxville-sized
         (5_400, 13_000, "fail"),  # Las Vegas Metro missing from Nevada
         (10_400, 10_000, "warn"),  # too many is named as well
+        (0, 20, "fail"),  # nothing against something, however small
+        (0, 0, None),
     ],
 )
 def test_a_state_gap_is_named_by_its_size(

@@ -118,8 +118,20 @@ Which line keeps a shared code is decided each year by residents, so if the
 FBI ever gave the other agency more residents than the police department,
 the code's series would change agency that year without any sum showing it.
 DQ-FBI-016 therefore also warns on every shared code whose keeping agency's
-name differs between years (a rename warns too). A line repeating another
-line's agency and figures exactly is counted once, as before.
+name differs between years (a rename warns too).
+
+A line repeating another line's agency and figures byte for byte (the same
+checksum) is counted once. Two lines with the same code and name but
+different figures stop that year: the load records it `load_failed`, names
+both lines and their checksums, and leaves the year's facts as they were. A
+person decides which line is right; the loader never picks one.
+
+The state comparison uses only state-years the CDE publishes for all twelve
+months, and takes each agency's state from the file's numeric state code
+(positions 2-3), not from the ORI: the FBI's record description spells
+Nebraska `NB`, the CDE `NE`. DQ-FBI-016 also counts each product-year's
+agencies and reported offenses again from the agency facts, so a fact lost
+after the load fails it even though the stored counters still agree.
 
 To reread the stored files after a parser-contract change without asking
 the FBI, run the load with `--from-stored`. It reads each year's file from
