@@ -1545,3 +1545,46 @@ def test_american_canyon_reconciles_only_current_decisions(
     finally:
         writer.rollback()
         writer.close()
+
+
+def test_an_existing_nebraska_version_gets_its_state_on_reread(
+    return_a_warehouse: Callable[[], connection],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Covers: ETL-107, ETL-122 — rows written with the NB letters are corrected, not left stale."""
+    from data_ingestion_toolbox.fbi_ucr.return_a import load as load_module
+
+    # The sample's Brown County sheriff as a Nebraska line: numeric 26, ORI NB.
+    lines = SAMPLE.read_text(encoding="latin-1").split("\n")
+    text = "\n".join(
+        line[:1] + "26NB" + line[5:] if line[3:10] == "WI00500" else line
+        for line in lines
+    )
+    fetch = lambda year: _file(text, year, RELEASE)  # noqa: E731
+    version_sql = (
+        "SELECT v.state_name, a.state_code FROM silver_fbi.dim_agency_version v"
+        " JOIN silver_fbi.dim_agency a USING (ori) WHERE v.ori = 'NB0050000'"
+    )
+    # As the warehouse holds them today: looked up by the NB letters, which
+    # the state contract does not know, under the earlier contract.
+    with monkeypatch.context() as earlier:
+        earlier.setattr(load_module, "PARSER_VERSION", "fbi-return-a-v4-owners-1")
+        earlier.setattr(load_module, "contract_state", lambda record: record.state_code)
+        load(return_a_warehouse, [2023], fetch=fetch)
+    assert _rows(return_a_warehouse, version_sql) == [(None, "NB")]
+    stale = _rows(
+        return_a_warehouse,
+        "SELECT xmin::text FROM silver_fbi.dim_agency_version WHERE ori <> 'NB0050000'",
+    )
+
+    load(return_a_warehouse, [2023], fetch=load_module.stored_files(return_a_warehouse))
+    assert _rows(return_a_warehouse, version_sql) == [("Nebraska", "NE")]
+    # Only the version whose state changed was rewritten (CHURN RULE).
+    assert (
+        _rows(
+            return_a_warehouse,
+            "SELECT xmin::text FROM silver_fbi.dim_agency_version"
+            " WHERE ori <> 'NB0050000'",
+        )
+        == stale
+    )

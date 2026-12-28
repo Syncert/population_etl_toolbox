@@ -294,11 +294,64 @@ def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
             " pair rule in return_a/load.py (_resolve_pair) with a parser-contract"
             " bump, then rerun this year with --from-stored."
         )
+    _check_self_covered(kept)
     return _Lines(
         tuple(sorted(kept, key=lambda r: r.line_number)),
         tuple(sorted(repeats, key=lambda r: r.line_number)),
         tuple(sorted(dropped, key=lambda d: d.dropped.line_number)),
     )
+
+
+def _check_self_covered(kept: Sequence[ReturnARecord]) -> None:
+    """A kept line naming its own seven characters as the agency reporting for it.
+
+    Such a line is loaded as covered: its figures are not published, so they
+    cannot count twice. That is only believable when another agency in the
+    year's file has the same seven characters and could be the one reporting
+    (the real files hold 355 such lines a year or fewer, 354 with empty
+    cards). With no other agency on the code, nobody could be reporting for
+    it, so the year stops. Where another agency shares the code and the line
+    carries figures, each one is logged as a warning: the figures stay
+    unpublished, but a person should check that a sibling reports them (in
+    2023 Castro Valley, CA00199ZM, carries 22 property offenses while the
+    code's own CA0019900 line reports nothing that year).
+    """
+    names: dict[str, set[str]] = {}
+    for record in kept:
+        names.setdefault(record.ori7, set()).add(record.agency_name)
+    alone = []
+    for record in kept:
+        if not _self_covered(record):
+            continue
+        if len(names[record.ori7]) == 1:
+            alone.append(record)
+        elif not record.can_discard:
+            logger.warning(
+                "Return A %s line %s (%s) %s %r names its own code as the agency"
+                " reporting for it; %s other agencies share the code. Its figures"
+                " are not published (covered), so nothing counts twice; check that"
+                " one of them reports these months.",
+                record.data_year,
+                record.line_number,
+                record.line_sha256,
+                record.ori7,
+                record.agency_name,
+                len(names[record.ori7]) - 1,
+            )
+    if alone:
+        evidence = "; ".join(
+            f"{r.ori7} {r.agency_name!r}: line {r.line_number} ({r.line_sha256})"
+            for r in alone
+        )
+        raise ReturnAConflictingLines(
+            f"Return A {alone[0].data_year}: {len(alone)} lines name their own"
+            " seven characters as the agency reporting for them, and no other"
+            f" agency in the file has that code: {evidence}. {_STOPPED} What to"
+            " do: look at the line in the stored file and decide whether its"
+            " figures count; then add a rule for it in return_a/load.py"
+            " (_check_self_covered) with a parser-contract bump, and rerun this"
+            " year with --from-stored."
+        )
 
 
 _STOPPED = (
@@ -1057,12 +1110,15 @@ def _load_year(
                 + ",".join(f'"FBI county {code:03d}"' for code in record.county_codes)
                 + "}",
                 # Every attribute the row holds, so a corrected type alone
-                # (a new population group) is a change too.
+                # (a new population group) or a corrected state alone
+                # (Nebraska's NB lines, which had none) is a change too.
                 _record_id(
                     record.ori,
                     canonical.get(record.ori, record.agency_name),
                     _agency_type(record),
                     record.county_codes,
+                    contract_state(record),
+                    (STATE_CODE_CONTRACT.get(contract_state(record)) or (None,))[0],
                 ),
                 str(capture_id),
             )

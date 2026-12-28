@@ -167,13 +167,24 @@ On the 2015–2025 files the rule makes 540 `reporting`, 67
 `covered_by_sibling` (65 Pennsylvania "BF:" pairs in 2021, Cameron County
 BF in 2023, DC00137 in 2025) and two `population` decisions; no year stops.
 Against the earlier hash tie-break it keeps a different line in 29 pairs
-(none with residents or reports, so no sum or rate moves; a covered line
-gets no county link, so `mapped_agency_count` drops by one in those
-Pennsylvania counties that year).
+(none with residents or reports, so no sum or rate moves). The hash had
+kept the self-covered line, which gets no county link; the uncovered line
+kept now does, so `mapped_agency_count` is one higher in those Pennsylvania
+counties that year wherever the county resolves.
+
+A kept line that names its own seven characters as covering agency is
+loaded as covered (its figures are not published). With no other agency on
+that code in the year's file, nobody could be reporting for it, so the year
+stops. Beside other agencies on the code it loads covered, and a line that
+carries figures is logged as a warning naming its line and checksum: on the
+2015–2025 files that is one line, Castro Valley CHP (`CA00199ZM`) in 2023,
+22 property offenses, while `CA0019900` reports nothing that year.
 
 Nebraska's ORIs begin `NB` (all 3,847 Nebraska lines), the state contract
 has `NE`. The state link, county lookup, county crosswalk and
-`dim_agency.state_code` take the state from the file's numeric state code
+`dim_agency.state_code` and the agency version's state name (part of its
+checksum, so existing versions are corrected on reread) take the state from
+the file's numeric state code
 where that spelling is in the contract, and from the ORI letters otherwise
 (American Samoa `AM`, Guam `GM`, the Northern Marianas `MK` and federal
 offices are not in the contract either way, so nothing changes for them).
