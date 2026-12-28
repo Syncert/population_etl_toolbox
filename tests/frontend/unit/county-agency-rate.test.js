@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 // Covers: WEB-150 — a county crime rate computed from agency reports
@@ -14,6 +16,7 @@ import {
   viewChoices,
 } from "../../../apps/web/lib/derivedViews.ts";
 import { unitText } from "../../../apps/web/lib/explorerViewModel.ts";
+import { AgencyRateValue } from "../../../apps/web/components/DerivedView.tsx";
 
 const VIOLENT_COUNT = "FBI_UCR:summarized_violent_crime:V:offense:absolute_total";
 const VIOLENT_RATE = "FBI_UCR:summarized_violent_crime:V:offense:rate";
@@ -64,6 +67,20 @@ describe("county agency rate", () => {
     expect(derivedValueText({ ...base, value: null, unavailable_reason: "no_reporting_agency" })).toBe("No agency serving this county reported this month");
     expect(derivedValueText({ ...base, value: null, unavailable_reason: "only_multi_county_agencies" })).toBe("Only agencies that also serve other counties reported");
     expect(derivedValueText({ ...base, value: null, unavailable_reason: "agencies_not_loaded" })).toBe("Reports from some agencies serving this county are not loaded yet");
+  });
+
+  test("a month leaning on near-empty reports carries the note beside its rate", () => {
+    // ADR-0012 amendment (2026-12-28): the rate is unchanged; the note says what is known.
+    const NOTE = "Some police agencies reported far fewer crimes than usual this month, so this rate may be too low.";
+    const row = (extra) => ({
+      ratio_id: AGENCY.ratio_id, derived: true, pairing_status: "draft", pairing_version: 1, unit: AGENCY.unit, scale: 100000,
+      margin_of_error_method: "none", value: "11.24", unavailable_reason: null, period: "03-2022", coverage: coverage(extra),
+    });
+    const flagged = render(createElement(AgencyRateValue, { pairing: AGENCY, row: row({ low_report_agencies: ["MD0020200"], low_report_note: NOTE }), testId: "flagged" }));
+    expect(flagged.getByTestId("flagged-low-report").textContent).toBe(` · ${NOTE}`);
+    expect(flagged.getByTestId("flagged").textContent).toContain("11.24 per 100,000");
+    const plain = render(createElement(AgencyRateValue, { pairing: AGENCY, row: row({ low_report_agencies: [], low_report_note: null }), testId: "plain" }));
+    expect(plain.queryByTestId("plain-low-report")).toBeNull();
   });
 
   test("the FBI's unit code reads in words", () => {

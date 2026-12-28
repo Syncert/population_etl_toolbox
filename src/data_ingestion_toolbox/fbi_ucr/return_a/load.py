@@ -82,7 +82,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
 # Bump the crosswalk revision on every change to agency_codes.csv.
-PARSER_VERSION = "fbi-return-a-v4-owners-2"
+PARSER_VERSION = "fbi-return-a-v4-owners-3"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"
@@ -1397,7 +1397,11 @@ def _load_year(
         updated=updated,
         deleted=deleted,
         state_totals=_state_totals(
-            records, participation_rows, observation_rows, repeats=lines.repeats
+            records,
+            participation_rows,
+            observation_rows,
+            repeats=lines.repeats,
+            agencies=agencies,
         ),
     )
 
@@ -1537,6 +1541,7 @@ def _state_totals(
     observation_rows: Iterable[Sequence[Any]],
     *,
     repeats: Sequence[ReturnARecord],
+    agencies: Sequence[ReturnARecord] | None = None,
 ) -> dict[tuple[str, str], _StateTotal]:
     """(product, state) -> the file's lines and what the year's rows hold.
 
@@ -1548,10 +1553,16 @@ def _state_totals(
     totals: dict[tuple[str, str], _StateTotal] = {}
     # States as the CDE spells them, from the file's numeric state code: an
     # ORI's first two characters are the FBI's spelling (Nebraska ``NB``).
-    state_of = {record.ori7: record.postal_state for record in records}
+    # Keyed by the kept agency's full nine-character ORI: a federal agency
+    # (numeric 98, FS) and a local one can share the seven characters, as the
+    # Tennessee Valley Authority and Knoxville do in 2025, and each keeps its
+    # own state whichever line comes last (Codex, PR 449 review).
+    if agencies is None:
+        agencies = _agencies(records)
+    state_of = {agency.ori: agency.postal_state for agency in agencies}
 
     def state(subject_code: str) -> str:
-        return state_of.get(subject_code[:7], subject_code[:2])
+        return state_of.get(subject_code, subject_code[:2])
 
     def total(product_id: str, state: str) -> _StateTotal:
         return totals.setdefault((product_id, state), _StateTotal())
@@ -1639,6 +1650,9 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
     ``refresh_date`` (the newest file's ``Last-Modified``) moves the
     release's refresh date forward, never back.
     """
+    # Months far below an agency's usual (ADR-0012 amendment), read by each
+    # product's rate refresh below.
+    cursor.execute("SELECT gold_fbi.refresh_return_a_low_reports(%s)", (release_key,))
     for product in PRODUCTS:
         cursor.execute(
             """

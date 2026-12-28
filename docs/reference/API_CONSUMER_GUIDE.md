@@ -852,6 +852,13 @@ the nation is a `422`. Each row is `derived: true`, carries the offenses as
 - `contributing_agencies`, `excluded_multi_county_agencies`,
   `non_reporting_agencies`, `unknown_population_agencies` and
   `not_loaded_agencies`, as FBI ORIs.
+- `low_report_agencies` and `low_report_note`: when agencies behind the rate
+  reported a tenth or less of their usual month and together make up a tenth
+  or more of the county's usual offenses (ADR-0012, amendment of
+  2026-12-28), they are listed and the note reads "Some police agencies
+  reported far fewer crimes than usual this month, so this rate may be too
+  low." The value is unchanged; otherwise the list is empty and the note
+  `null`.
 
 A month with an agency serving only this county whose reports are not
 loaded, no reporting agency, only agencies that also serve other counties,

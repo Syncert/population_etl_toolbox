@@ -142,7 +142,11 @@ def property_total(card: tuple[int | None, ...]) -> int:
 
 #: The layout's numeric state code (positions 2-3, pages I.1-I.2 of the
 #: record description) to the postal code the CDE and ``STATE_CODE_CONTRACT``
-#: use. The guide spells Nebraska ``NB``; the CDE spells it ``NE``.
+#: use. The guide spells Nebraska ``NB``; the CDE spells it ``NE``. Federal
+#: agencies carry ``98`` (their name field reads "FEDERAL") and the ORI letters
+#: of the state they sit in; the CDE files them under ``FS``, outside every
+#: state's total (DC's and Virginia's agencies summed up to 24 % above the
+#: CDE's state rows while they were counted in, 12-28 reload).
 NUMERIC_STATE_CODES: dict[str, str] = {
     "01": "AL", "02": "AZ", "03": "AR", "04": "CA", "05": "CO", "06": "CT",
     "07": "DE", "08": "DC", "09": "FL", "10": "GA", "11": "ID", "12": "IL",
@@ -153,7 +157,7 @@ NUMERIC_STATE_CODES: dict[str, str] = {
     "37": "PA", "38": "RI", "39": "SC", "40": "SD", "41": "TN", "42": "TX",
     "43": "UT", "44": "VT", "45": "VA", "46": "WA", "47": "WV", "48": "WI",
     "49": "WY", "50": "AK", "51": "HI", "52": "CZ", "53": "PR", "54": "AS",
-    "55": "GU", "62": "VI",
+    "55": "GU", "62": "VI", "98": "FS",
 }  # fmt: skip
 
 

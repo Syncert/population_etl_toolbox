@@ -692,6 +692,267 @@ BEGIN
 END
 $count$;
 
+-- Months an agency reported far fewer offenses than usual (ADR-0012
+-- amendment, 2026-12-28). The FBI's file can mark a month as a normal return
+-- that holds almost nothing: Anne Arundel County PD's property counts for
+-- January to October 2022 are 3, 591, 6, 2, 0, 3, 3, 2, 3, 2, against about
+-- 800 a month in 2023. Values and rates stay as published; a county month
+-- whose rate leans on such months carries a flag instead.
+--
+-- An agency's usual month is the median of its reported months (violent plus
+-- property offenses) in the other years within three of this one, its own
+-- year left out so its bad months do not lower the bar. Fewer than six such
+-- months (a new agency, one that never reported in the years around, the
+-- ends of the loaded years with nothing near them) and the year is not
+-- judged; its own median then stands in for the county's usual total. A month
+-- is flagged at or below a tenth of a usual month of 20 or more. The tenth
+-- and the 20 are a judgment call: the ratio has no clean break (12-28 run over
+-- the 2015-2025 files, NEAR_EMPTY_MONTHS_PROPOSAL.md in the project files).
+CREATE TABLE IF NOT EXISTS gold_fbi.return_a_agency_usual (
+    release_key TEXT NOT NULL,
+    ori TEXT NOT NULL,
+    data_year INTEGER NOT NULL,
+    usual_offenses NUMERIC NOT NULL,
+    reference_months INTEGER NOT NULL,
+    judged BOOLEAN NOT NULL,
+    refreshed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (release_key, ori, data_year),
+    CONSTRAINT return_a_agency_usual_judged_check
+        CHECK (judged = (reference_months >= 6))
+);
+
+CREATE TABLE IF NOT EXISTS gold_fbi.return_a_low_report_month (
+    release_key TEXT NOT NULL,
+    ori TEXT NOT NULL,
+    period TEXT NOT NULL,
+    period_start DATE NOT NULL,
+    reported_offenses NUMERIC NOT NULL,
+    usual_offenses NUMERIC NOT NULL,
+    refreshed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (release_key, ori, period),
+    CONSTRAINT return_a_low_report_month_threshold_check
+        CHECK (usual_offenses >= 20 AND reported_offenses <= 0.1 * usual_offenses)
+);
+
+-- The county refresh asks for a release's flagged months by period.
+CREATE INDEX IF NOT EXISTS fbi_return_a_low_report_period_idx
+    ON gold_fbi.return_a_low_report_month (release_key, period);
+
+-- A county month is flagged when the flagged agencies' usual months add up
+-- to a tenth or more of the usual months of all the agencies behind its rate.
+CREATE TABLE IF NOT EXISTS gold_fbi.county_low_report_month (
+    product_id TEXT NOT NULL,
+    release_key TEXT NOT NULL,
+    geo_id TEXT NOT NULL,
+    period TEXT NOT NULL,
+    low_report_oris TEXT[] NOT NULL,
+    low_report_usual NUMERIC NOT NULL,
+    county_usual NUMERIC NOT NULL,
+    refreshed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (product_id, release_key, geo_id, period),
+    CONSTRAINT county_low_report_month_threshold_check
+        CHECK (county_usual > 0 AND low_report_usual >= 0.1 * county_usual
+               AND cardinality(low_report_oris) > 0)
+);
+
+-- Recompute one Return A release's usual months and flagged agency months
+-- from the facts already stored; run before its products' rates refresh.
+CREATE OR REPLACE FUNCTION gold_fbi.refresh_return_a_low_reports(p_release_key TEXT)
+RETURNS BIGINT
+LANGUAGE plpgsql AS $low$
+BEGIN
+    DROP TABLE IF EXISTS pg_temp.low_month_total;
+    CREATE TEMP TABLE low_month_total ON COMMIT DROP AS
+    SELECT fact.subject_code AS ori, fact.period, fact.period_start,
+           EXTRACT(YEAR FROM fact.period_start)::INTEGER AS data_year,
+           SUM(fact.value) AS offenses
+      FROM silver_fbi.fact_crime_observation AS fact
+     WHERE fact.release_key = p_release_key
+       AND fact.product_id IN ('return_a_violent_crime', 'return_a_property_crime')
+       -- Each Return A product has one offense, so this is its total.
+       AND fact.measure_id LIKE '%:offense:absolute_total'
+       AND fact.subject_type = 'agency'
+       AND fact.value_status = 'reported'
+     GROUP BY 1, 2, 3, 4;
+    RETURN gold_fbi.judge_return_a_low_months(p_release_key);
+END
+$low$;
+
+-- The rule itself, over pg_temp.low_month_total (ori, period, period_start,
+-- data_year, offenses): one row per reported agency month. Kept apart so the
+-- tests can judge the real months of the named agencies.
+CREATE OR REPLACE FUNCTION gold_fbi.judge_return_a_low_months(p_release_key TEXT)
+RETURNS BIGINT
+LANGUAGE plpgsql AS $judge$
+DECLARE
+    flagged BIGINT;
+BEGIN
+    CREATE INDEX ON pg_temp.low_month_total (ori, data_year);
+    ANALYZE pg_temp.low_month_total;
+
+    DROP TABLE IF EXISTS pg_temp.low_usual_candidate;
+    CREATE TEMP TABLE low_usual_candidate ON COMMIT DROP AS
+    WITH agency_year AS (
+        SELECT ori, data_year,
+               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY offenses) AS own_median
+          FROM pg_temp.low_month_total
+         GROUP BY 1, 2
+    ), reference AS (
+        SELECT agency_year.ori, agency_year.data_year,
+               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY other.offenses) AS median,
+               COUNT(*) AS months
+          FROM agency_year
+          JOIN pg_temp.low_month_total AS other
+            ON other.ori = agency_year.ori
+           AND other.data_year BETWEEN agency_year.data_year - 3
+                                   AND agency_year.data_year + 3
+           AND other.data_year <> agency_year.data_year
+         GROUP BY 1, 2
+    )
+    SELECT p_release_key AS release_key, agency_year.ori, agency_year.data_year,
+           (CASE WHEN COALESCE(reference.months, 0) >= 6 THEN reference.median
+                 ELSE agency_year.own_median END)::NUMERIC AS usual_offenses,
+           COALESCE(reference.months, 0)::INTEGER AS reference_months,
+           COALESCE(reference.months, 0) >= 6 AS judged
+      FROM agency_year
+      LEFT JOIN reference USING (ori, data_year);
+
+    -- Compared, so unchanged rows keep their stamps (the churn rule).
+    DELETE FROM gold_fbi.return_a_agency_usual AS kept
+     WHERE kept.release_key = p_release_key
+       AND NOT EXISTS (
+           SELECT 1 FROM pg_temp.low_usual_candidate AS staged
+            WHERE staged.ori = kept.ori AND staged.data_year = kept.data_year
+              AND (staged.usual_offenses, staged.reference_months, staged.judged)
+                  IS NOT DISTINCT FROM (kept.usual_offenses, kept.reference_months, kept.judged)
+       );
+    INSERT INTO gold_fbi.return_a_agency_usual (
+        release_key, ori, data_year, usual_offenses, reference_months, judged
+    )
+    SELECT staged.release_key, staged.ori, staged.data_year, staged.usual_offenses,
+           staged.reference_months, staged.judged
+      FROM pg_temp.low_usual_candidate AS staged
+     WHERE NOT EXISTS (
+           SELECT 1 FROM gold_fbi.return_a_agency_usual AS kept
+            WHERE kept.release_key = staged.release_key AND kept.ori = staged.ori
+              AND kept.data_year = staged.data_year
+       );
+
+    DROP TABLE IF EXISTS pg_temp.low_month_candidate;
+    CREATE TEMP TABLE low_month_candidate ON COMMIT DROP AS
+    SELECT p_release_key AS release_key, month.ori, month.period, month.period_start,
+           month.offenses AS reported_offenses, usual.usual_offenses
+      FROM pg_temp.low_month_total AS month
+      JOIN pg_temp.low_usual_candidate AS usual
+        ON usual.ori = month.ori AND usual.data_year = month.data_year
+     WHERE usual.judged
+       AND usual.usual_offenses >= 20
+       AND month.offenses <= 0.1 * usual.usual_offenses;
+    GET DIAGNOSTICS flagged = ROW_COUNT;
+
+    DELETE FROM gold_fbi.return_a_low_report_month AS kept
+     WHERE kept.release_key = p_release_key
+       AND NOT EXISTS (
+           SELECT 1 FROM pg_temp.low_month_candidate AS staged
+            WHERE staged.ori = kept.ori AND staged.period = kept.period
+              AND (staged.reported_offenses, staged.usual_offenses)
+                  IS NOT DISTINCT FROM (kept.reported_offenses, kept.usual_offenses)
+       );
+    INSERT INTO gold_fbi.return_a_low_report_month (
+        release_key, ori, period, period_start, reported_offenses, usual_offenses
+    )
+    SELECT staged.release_key, staged.ori, staged.period, staged.period_start,
+           staged.reported_offenses, staged.usual_offenses
+      FROM pg_temp.low_month_candidate AS staged
+     WHERE NOT EXISTS (
+           SELECT 1 FROM gold_fbi.return_a_low_report_month AS kept
+            WHERE kept.release_key = staged.release_key AND kept.ori = staged.ori
+              AND kept.period = staged.period
+       );
+    RETURN flagged;
+END
+$judge$;
+
+-- One product's flagged county months, from its served rate rows (the total
+-- measure's contributing agencies) and the release's usual and flagged
+-- agency months. Called by refresh_county_agency_rate after the rate rows.
+CREATE OR REPLACE FUNCTION gold_fbi.refresh_county_low_reports(p_product_id TEXT)
+RETURNS BIGINT
+LANGUAGE plpgsql AS $county_low$
+DECLARE
+    flagged BIGINT;
+BEGIN
+    -- Only the Return A products: their agency months are what was judged.
+    -- A summarized product's release key and contributors could otherwise
+    -- match a Return A month by accident (PR 449 review).
+    IF p_product_id NOT IN ('return_a_violent_crime', 'return_a_property_crime') THEN
+        DELETE FROM gold_fbi.county_low_report_month WHERE product_id = p_product_id;
+        RETURN 0;
+    END IF;
+    DROP TABLE IF EXISTS pg_temp.county_low_candidate;
+    CREATE TEMP TABLE county_low_candidate ON COMMIT DROP AS
+    WITH served AS (
+        SELECT served.product_id, served.release_key, served.geo_id, served.period,
+               EXTRACT(YEAR FROM served.period_start)::INTEGER AS data_year,
+               served.contributing_oris
+          FROM gold_fbi.county_agency_rate_month AS served
+         WHERE served.product_id = p_product_id
+           AND served.measure_id LIKE '%:offense:absolute_total'
+           AND served.rate IS NOT NULL
+           AND EXISTS (SELECT 1 FROM gold_fbi.return_a_low_report_month AS low
+                        WHERE low.release_key = served.release_key
+                          AND low.period = served.period)
+    ), agencies AS (
+        SELECT served.product_id, served.release_key, served.geo_id, served.period,
+               agency.ori, usual.usual_offenses,
+               (low.ori IS NOT NULL) AS low_month
+          FROM served
+          CROSS JOIN LATERAL UNNEST(served.contributing_oris) AS agency(ori)
+          LEFT JOIN gold_fbi.return_a_agency_usual AS usual
+            ON usual.release_key = served.release_key AND usual.ori = agency.ori
+           AND usual.data_year = served.data_year
+          LEFT JOIN gold_fbi.return_a_low_report_month AS low
+            ON low.release_key = served.release_key AND low.ori = agency.ori
+           AND low.period = served.period
+    )
+    SELECT product_id, release_key, geo_id, period,
+           ARRAY_AGG(ori ORDER BY ori) FILTER (WHERE low_month) AS low_report_oris,
+           COALESCE(SUM(usual_offenses) FILTER (WHERE low_month), 0) AS low_report_usual,
+           COALESCE(SUM(usual_offenses), 0) AS county_usual
+      FROM agencies
+     GROUP BY 1, 2, 3, 4
+    HAVING BOOL_OR(low_month)
+       AND COALESCE(SUM(usual_offenses) FILTER (WHERE low_month), 0)
+           >= 0.1 * COALESCE(SUM(usual_offenses), 0)
+       AND COALESCE(SUM(usual_offenses), 0) > 0;
+    GET DIAGNOSTICS flagged = ROW_COUNT;
+
+    DELETE FROM gold_fbi.county_low_report_month AS kept
+     WHERE kept.product_id = p_product_id
+       AND NOT EXISTS (
+           SELECT 1 FROM pg_temp.county_low_candidate AS staged
+            WHERE staged.release_key = kept.release_key AND staged.geo_id = kept.geo_id
+              AND staged.period = kept.period
+              AND (staged.low_report_oris, staged.low_report_usual, staged.county_usual)
+                  IS NOT DISTINCT FROM (kept.low_report_oris, kept.low_report_usual, kept.county_usual)
+       );
+    INSERT INTO gold_fbi.county_low_report_month (
+        product_id, release_key, geo_id, period, low_report_oris, low_report_usual,
+        county_usual
+    )
+    SELECT staged.product_id, staged.release_key, staged.geo_id, staged.period,
+           staged.low_report_oris, staged.low_report_usual, staged.county_usual
+      FROM pg_temp.county_low_candidate AS staged
+     WHERE NOT EXISTS (
+           SELECT 1 FROM gold_fbi.county_low_report_month AS kept
+            WHERE kept.product_id = staged.product_id
+              AND kept.release_key = staged.release_key
+              AND kept.geo_id = staged.geo_id AND kept.period = staged.period
+       );
+    RETURN flagged;
+END
+$county_low$;
+
 -- When each product's precomputed reads (rate rows, fact counts, county
 -- roll-up) were last recomputed. Those tables keep unchanged rows as they are
 -- (the churn rule), so their own stamps say when a row last changed, not
@@ -740,6 +1001,7 @@ BEGIN
     -- publish paths and the one-time fill after a deploy refresh all of them.
     PERFORM gold_fbi.refresh_release_fact_count(p_product_id);
     PERFORM gold_fbi.refresh_county_rollup(p_product_id);
+    PERFORM gold_fbi.refresh_county_low_reports(p_product_id);
     INSERT INTO gold_fbi.product_refresh AS marker (product_id, refreshed_at)
     VALUES (p_product_id, NOW())
     ON CONFLICT (product_id) DO UPDATE
@@ -759,6 +1021,17 @@ DECLARE
     started TIMESTAMPTZ;
     filled BIGINT;
 BEGIN
+    -- The Return A releases' flagged agency months first: the rate refresh
+    -- reads them (ADR-0012 amendment, 2026-12-28).
+    FOR product IN
+        SELECT DISTINCT published.release_key AS release_key
+          FROM silver_fbi.dim_ucr_dataset_release AS published
+         WHERE published.status = 'published'
+           AND published.product_id IN ('return_a_violent_crime', 'return_a_property_crime')
+    LOOP
+        PERFORM gold_fbi.refresh_return_a_low_reports(product.release_key);
+        COMMIT;
+    END LOOP;
     FOR product IN
         SELECT DISTINCT published.product_id
           FROM silver_fbi.dim_ucr_dataset_release AS published
@@ -805,8 +1078,17 @@ SELECT served.product_id, served.release_key, release.refresh_date,
        release.counted_entity_note, release.methodology_url,
        release.documentation_url,
        -- Appended: `CREATE OR REPLACE VIEW` can only add columns at the end.
-       served.not_loaded_oris
+       served.not_loaded_oris,
+       -- Flagged months (ADR-0012 amendment, 2026-12-28): one primary-key
+       -- lookup per row in a table of a few thousand rows.
+       (low.geo_id IS NOT NULL) AS low_report,
+       COALESCE(low.low_report_oris, ARRAY[]::TEXT[]) AS low_report_oris
 FROM gold_fbi.county_agency_rate_month AS served
+LEFT JOIN gold_fbi.county_low_report_month AS low
+  ON low.product_id = served.product_id
+ AND low.release_key = served.release_key
+ AND low.geo_id = served.geo_id
+ AND low.period = served.period
 JOIN silver_fbi.dim_offense_measure AS measure
   ON measure.product_id = served.product_id
  AND measure.measure_id = served.measure_id

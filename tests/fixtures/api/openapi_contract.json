@@ -4607,6 +4607,8 @@
         "covered_population": "string | null",
         "excluded_multi_county_agencies": "array<string>",
         "linked_population": "string | null",
+        "low_report_agencies": "array<string>",
+        "low_report_note": "string | null",
         "non_reporting_agencies": "array<string>",
         "not_loaded_agencies": "array<string>",
         "unknown_population_agencies": "array<string>"

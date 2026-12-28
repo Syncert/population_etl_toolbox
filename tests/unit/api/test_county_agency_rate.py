@@ -56,6 +56,8 @@ def _row(**overrides: Any) -> dict[str, Any]:
         "non_reporting_oris": [],
         "unknown_population_oris": [],
         "not_loaded_oris": [],
+        "low_report": False,
+        "low_report_oris": [],
         "group_total": 1,
     }
     row.update(overrides)
@@ -159,6 +161,26 @@ def test_an_unloaded_agency_refuses_the_month_and_is_named() -> None:
     assert row.coverage.coverage_share is None
     assert row.coverage.not_loaded_agencies == ["WI0130100"]
     assert _row().get("not_loaded_oris") == []
+
+
+def test_a_month_leaning_on_near_empty_reports_carries_the_note() -> None:
+    """Covers: API-181 — a county month whose agencies reported far fewer
+    crimes than usual keeps its rate and carries the agreed note and the
+    agencies (ADR-0012 amendment, 2026-12-28)."""
+    flagged = agency_rate_row(
+        pairing_for(RATIO),
+        _row(low_report=True, low_report_oris=["MD0020200"]),
+    )
+    plain = agency_rate_row(pairing_for(RATIO), _row())
+
+    assert flagged.value == plain.value and flagged.value is not None
+    assert flagged.coverage.low_report_agencies == ["MD0020200"]
+    assert flagged.coverage.low_report_note == (
+        "Some police agencies reported far fewer crimes than usual this month, "
+        "so this rate may be too low."
+    )
+    assert plain.coverage.low_report_note is None
+    assert plain.coverage.low_report_agencies == []
 
 
 def test_the_read_is_the_gold_view_bound_and_reduced(drafts) -> None:

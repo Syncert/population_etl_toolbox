@@ -82,6 +82,10 @@ export interface DerivedRatioCoverage {
   unknown_population_agencies: string[];
   /** Agencies serving only this county whose reports are not loaded; any refuses the month. */
   not_loaded_agencies?: string[];
+  /** Agencies that reported far fewer offenses than usual this month (ADR-0012 amendment). */
+  low_report_agencies?: string[];
+  /** Shown beside the rate when those agencies weigh on it; the rate itself is unchanged. */
+  low_report_note?: string | null;
 }
 
 /** One row of `GET /api/v1/observations/derived`. */
