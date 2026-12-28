@@ -99,7 +99,7 @@ Across 2015–2025, 204 prefixes were shared and 1,285 of 1,728 shared
 prefix-years tied at zero residents. One year's population cannot establish
 ownership.
 
-`fbi-return-a-v4-owners-2` uses the packaged
+`fbi-return-a-v4-owners-3` (v4-owners-2 plus federal agencies under `FS`, below) uses the packaged
 [agency crosswalk](../../src/data_ingestion_toolbox/fbi_ucr/return_a/agency_codes.csv).
 It holds 514 permanent identities and four additional spellings. An
 independent review (2026-12-28) checked all 514 rows and 518 spellings
@@ -179,6 +179,17 @@ stops. Beside other agencies on the code it loads covered, and a line that
 carries figures is logged as a warning naming its line and checksum: on the
 2015–2025 files that is one line, Castro Valley CHP (`CA00199ZM`) in 2023,
 22 property offenses, while `CA0019900` reports nothing that year.
+
+Federal agencies carry numeric state code `98` (their state-name field
+reads "FEDERAL") and the ORI letters of the place they sit in, mostly DC and
+Virginia. From `v4-owners-3` their state totals and dropped lines are filed
+under `FS`, the CDE's federal code, which no state's CDE row includes; their
+state link and county lookup still use the ORI letters (they have no
+residents, so they never enter a county rate). Counted into DC and Virginia,
+they had put those states' agency sums up to 24 % above the CDE's rows on the
+12-28 reload. DQ-FBI-016's evidence for the newest year now leads with the
+year's file download date and the CDE's refresh date: the newest master file
+is cut before late reports arrive, which the CDE then holds alone.
 
 Nebraska's ORIs begin `NB` (all 3,847 Nebraska lines), the state contract
 has `NE`. The state link, county lookup, county crosswalk and

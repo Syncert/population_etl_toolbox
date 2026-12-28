@@ -82,7 +82,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
 # Bump the crosswalk revision on every change to agency_codes.csv.
-PARSER_VERSION = "fbi-return-a-v4-owners-2"
+PARSER_VERSION = "fbi-return-a-v4-owners-3"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"

@@ -1239,7 +1239,10 @@ def test_a_state_far_from_the_cde_row_is_named(
     # agencies fall far short of the state row.
     assert ours < cde * Decimal("0.9")
     assert sums.result == "fail"
-    assert sums.evidence == [
+    # 2023 is the newest loaded year: its file and CDE dates lead (12-28).
+    assert sums.evidence[0].startswith("newest year 2023: master file downloaded 2")
+    assert ", CDE refreshed 2026-08-15; " in sums.evidence[0]
+    assert sums.evidence[1:] == [
         f"return_a_violent_crime WI 2023: agencies sum to {ours}, the CDE state"
         f" row to {cde:.0f} ({ours - cde:+.0f}, {100 * (cde - ours) / cde:.1f}%)"
     ]

@@ -20,7 +20,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
@@ -1042,6 +1042,53 @@ def fbi_return_a_state_gap(
     return ("fail" if share > FBI_RETURN_A_STATE_FAIL_SHARE else "warn", line)
 
 
+def _fbi_newest_year_dates(
+    cursor: Any,
+    return_a_keys: Sequence[str],
+    newest: Mapping[str, Sequence[str]],
+    year: int,
+) -> str:
+    """The newest year's file date beside the CDE's refresh date.
+
+    The newest year's master file is cut before agencies send their late
+    reports, which the CDE takes in afterwards (2025 on the 12-28 reload:
+    51 of 54 flagged states below the CDE, the gap twice as large in July to
+    December). The dates say how far apart the two are.
+    """
+    from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
+
+    cursor.execute(
+        """
+        SELECT MAX(capture.retrieved_at)::date
+          FROM control.fbi_return_a_year AS year
+          JOIN raw_capture.response_capture AS capture USING (capture_id)
+         WHERE year.release_key = ANY(%s) AND year.data_year = %s
+        """,
+        (list(return_a_keys), year),
+    )
+    file_date = cursor.fetchone()[0]
+    cde_keys = sorted(
+        {
+            key
+            for item in RETURN_A_PRODUCTS
+            for key in newest.get(item.mirrors_product_id, [])
+        }
+    )
+    cursor.execute(
+        """
+        SELECT MAX(refresh_date) FROM silver_fbi.dim_ucr_dataset_release
+         WHERE release_key = ANY(%s) AND product_id = ANY(%s)
+        """,
+        (cde_keys, [item.mirrors_product_id for item in RETURN_A_PRODUCTS]),
+    )
+    cde_date = cursor.fetchone()[0]
+    return (
+        f"newest year {year}: master file downloaded {file_date or 'unknown'},"
+        f" CDE refreshed {cde_date or 'unknown'}; reports sent after the file"
+        " was cut are in the CDE only"
+    )
+
+
 def fbi_return_a_agencies_add_up(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
@@ -1218,6 +1265,11 @@ def fbi_return_a_agencies_add_up(
         sum_outcome = RuleOutcome("silver_fbi.fact_crime_observation", "not_applicable")
     else:
         evidence = failed + warned
+        newest_year = max(loaded_years)
+        if any(f" {newest_year}: " in line for line in evidence):
+            evidence.insert(
+                0, _fbi_newest_year_dates(cursor, return_a_keys, newest, newest_year)
+            )
         sum_outcome = RuleOutcome(
             "silver_fbi.fact_crime_observation",
             "fail" if failed else "warn" if warned else "pass",
