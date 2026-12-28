@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import tempfile
 from pathlib import Path
 
 from data_ingestion_toolbox.analytics_export.guide import (
@@ -72,17 +74,21 @@ def _alternate_list(directory: Path) -> dict[str, str]:
     one that was held open. A file is removed only while it is on this list
     with these bytes, so an analyst's database, a backup or an edited copy
     is never taken for one, whatever its name."""
-    try:
-        listed = json.loads((directory / ALTERNATES_LIST).read_text("utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return listed if isinstance(listed, dict) else {}
+    target = DirectoryTarget(directory.parent)
+    listed = json.loads(
+        target.read_text(f"{CATALOG_DIRECTORY}/{ALTERNATES_LIST}") or "{}"
+    )
+    return {
+        name: digest
+        for name, digest in listed.items()
+        if re.fullmatch(r"warehouse-[0-9]{8}T[0-9]{6}Z\.duckdb", name)
+    }
 
 
 def _write_alternate_list(directory: Path, listed: dict[str, str]) -> None:
-    writing = directory / (ALTERNATES_LIST + ".writing")
-    writing.write_text(json.dumps(listed, sort_keys=True), "utf-8")
-    os.replace(writing, directory / ALTERNATES_LIST)
+    DirectoryTarget(directory.parent).write_text(
+        f"{CATALOG_DIRECTORY}/{ALTERNATES_LIST}", json.dumps(listed, sort_keys=True)
+    )
 
 
 def alternates(root: Path) -> list[Path]:
@@ -91,8 +97,8 @@ def alternates(root: Path) -> list[Path]:
     directory = root / CATALOG_DIRECTORY
     return [
         directory / name
-        for name, digest in _alternate_list(directory).items()
-        if _is_alternate(directory / name, digest)
+        for name in _alternate_list(directory)
+        if DirectoryTarget(root).exists(f"{CATALOG_DIRECTORY}/{name}")
     ]
 
 
@@ -107,9 +113,12 @@ def _retire_alternates(directory: Path) -> None:
     listed = _alternate_list(directory)
     kept = {}
     for name, digest in listed.items():
-        path = directory / name
+        path = DirectoryTarget(directory.parent)._resolve(f"{CATALOG_DIRECTORY}/{name}")
+        if not path.exists():
+            continue
         if not _is_alternate(path, digest):
-            continue  # gone, or no longer the file this export wrote
+            kept[name] = digest  # not ours to delete, still a possible reader
+            continue
         try:
             os.remove(path)
         except OSError as error:
@@ -155,7 +164,7 @@ def build_catalog(
     absolute paths instead; that only works where those paths exist, because
     DuckDB checks a view's files when it is created.
 
-    The new catalog is built as `catalog/warehouse.duckdb.building` and swapped in. If the
+    The new catalog is built in a private directory under `catalog/`. If the
     old one is held open (Windows), the new one is left as
     `warehouse-<snapshot>.duckdb` and its path returned. That file is
     temporary: the next build that is put in place removes it, and nothing
@@ -169,30 +178,64 @@ def build_catalog(
     (`--rebuild-catalog`, the end of a run) it always rebuilds, which also
     picks up changed metric definitions.
     """
-    import duckdb
 
     reuse = manifest is not None
-    manifest = manifest or read_current_manifest(DirectoryTarget(root))
+    files = DirectoryTarget(root)
+    manifest = manifest or read_current_manifest(files)
     if manifest is None:
         raise FileNotFoundError(f"no snapshot has been published under {root}")
     base = reader_root.replace("\\", "/").rstrip("/") + "/" if reader_root else ""
-    directory = root / CATALOG_DIRECTORY
+    # Reject aliases and redirected paths before opening a view or clearing
+    # the way for retirement, even for an unselected dataset on a skip.
+    for state in manifest.datasets.values():
+        for item in state.files:
+            files._resolve(item.path)
+    target = files._resolve(f"{CATALOG_DIRECTORY}/{CATALOG_NAME}")
+    directory = target.parent
     directory.mkdir(parents=True, exist_ok=True)
     digest = manifest_digest(manifest)
-    target = directory / CATALOG_NAME
     if reuse and installed_build(root) == (digest, base):
         _retire_alternates(directory)
         return target  # already built from exactly this manifest
-    # Under a name of the export's own, so a half-built file from a run
-    # that stopped is known to be ours to replace. Unlinking a name in this
-    # folder cannot reach a file outside it, even through a link.
-    built = directory / BUILDING_NAME
-    for leftover in (built, built.with_name(built.name + ".wal")):
-        leftover.unlink(missing_ok=True)
+    # DuckDB creates both the database and its WAL. Reserve their namespace
+    # exclusively instead of deleting either name left by another run.
+    with tempfile.TemporaryDirectory(dir=directory) as work:
+        built = Path(work) / BUILDING_NAME
+        _populate(built, root, manifest, digest, base)
+        try:
+            os.replace(built, target)
+        except PermissionError:
+            name = f"warehouse-{manifest.snapshot_id}.duckdb"
+            alternate = files._resolve(f"{CATALOG_DIRECTORY}/{name}")
+            listed = _alternate_list(directory)
+            known = listed.get(name)
+            if alternate.exists() and not (known and _is_alternate(alternate, known)):
+                raise FileExistsError(
+                    f"{target} is open in another program and {alternate} is "
+                    "not a catalog this export built; it was left as it is"
+                ) from None
+            checksum = sha256_of(built)
+            os.replace(built, alternate)
+            _write_alternate_list(directory, {**listed, name: checksum})
+            LOGGER.warning(
+                "%s is open in another program; the new catalog is %s. It is "
+                "temporary: the next export that puts a catalog in place removes it",
+                target,
+                alternate,
+            )
+            return alternate
+    _retire_alternates(directory)
+    return target
+
+
+def _populate(
+    built: Path, root: Path, manifest: Manifest, digest: str, base: str
+) -> None:
+    import duckdb
 
     catalog = duckdb.connect(str(built))
     try:
-        if not reader_root:
+        if not base:
             catalog.execute(f"SET file_search_path = '{root.as_posix()}'")
         catalog.execute("CREATE SCHEMA meta")
         catalog.execute(FRESHNESS_DDL)
@@ -252,30 +295,3 @@ def build_catalog(
             catalog.execute(f'CREATE VIEW "{state.source}"."{state.dataset}" AS {body}')
     finally:
         catalog.close()
-
-    try:
-        os.replace(built, target)
-    except PermissionError:
-        alternate = directory / f"warehouse-{manifest.snapshot_id}.duckdb"
-        listed = _alternate_list(directory)
-        known = listed.get(alternate.name)
-        if (alternate.exists() or alternate.is_symlink()) and not (
-            known and _is_alternate(alternate, known)
-        ):
-            raise FileExistsError(
-                f"{target} is open in another program and {alternate} is "
-                "not a catalog this export built; it was left as it is"
-            ) from None
-        # Listed before it has the name, so it is never there unlisted.
-        _write_alternate_list(directory, {**listed, alternate.name: sha256_of(built)})
-        os.replace(built, alternate)
-        built = alternate
-        LOGGER.warning(
-            "%s is open in another program; the new catalog is %s. It is "
-            "temporary: the next export that puts a catalog in place removes it",
-            target,
-            built,
-        )
-        return built
-    _retire_alternates(directory)
-    return target

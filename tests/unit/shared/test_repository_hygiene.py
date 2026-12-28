@@ -74,6 +74,12 @@ OPERATIONAL_SCRIPTS = {
     "provision_api_readonly.py",
     # Provisions API-owned application storage and issues/revokes the
     # operator-gated access tokens ADR-0003 requires.
+    # Reports which ways of placing a file without replacing one a mounted
+    # export root supports (hard link, renameat2, check and rename). Run
+    # where the export runs before its no-replace placing is relied on
+    # there; it works only in a scratch folder it creates and removes
+    # (ADR-0016, ETL-141).
+    "probe_export_mount.py",
     "provision_app_api.py",
 }
 

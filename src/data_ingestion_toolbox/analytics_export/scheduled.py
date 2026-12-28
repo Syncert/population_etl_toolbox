@@ -53,6 +53,7 @@ from data_ingestion_toolbox.analytics_export.export import (
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import DATASETS, Dataset
+from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 
 #: Datasets the schedule does not read, with why. Each is still exported by
 #: `scripts/analytics_export.py --dataset <key>`.
@@ -119,11 +120,9 @@ def full_pass_due(root: Path, now: datetime) -> bool:
 
 
 def _record_full_pass(root: Path, now: datetime) -> None:
-    temporary = root / f"{FULL_RECORD}.writing"
-    temporary.write_text(
-        json.dumps({"finished_at": now.isoformat()}) + "\n", encoding="utf-8"
+    DirectoryTarget(root).write_text(
+        FULL_RECORD, json.dumps({"finished_at": now.isoformat()}) + "\n"
     )
-    temporary.replace(root / FULL_RECORD)
 
 
 def run_scheduled_export(
