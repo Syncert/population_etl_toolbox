@@ -20127,9 +20127,8 @@ r silver_fbi.return_a_source_row
     column run_id uuid NOT NULL
     column release_key text NOT NULL
     column data_year integer NOT NULL
-    column ori text NOT NULL
+    column ori7 text NOT NULL
     column line_checksum text NOT NULL
-    column parser_contract_version text NOT NULL
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     constraint return_a_source_row_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint return_a_source_row_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))

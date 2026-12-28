@@ -636,7 +636,7 @@ def test_every_return_a_fact_names_the_line_it_was_read_from(
     summary = load(return_a_warehouse, [2023], fetch=_fetch)
     rows = _rows(
         return_a_warehouse,
-        "SELECT source_row_index, ori, line_checksum, data_year, release_key, "
+        "SELECT source_row_index, ori7, line_checksum, data_year, release_key, "
         "run_id::text FROM silver_fbi.return_a_source_row ORDER BY 1",
     )
     # One row per agency line, never one per fact.
@@ -644,7 +644,7 @@ def test_every_return_a_fact_names_the_line_it_was_read_from(
     lines = SAMPLE.read_text(encoding="latin-1").split("\n")
     for index, ori, checksum, year, release, run_id in rows:
         line = lines[index - 1].rstrip("\r")
-        assert ori.startswith(line[3:10])
+        assert ori == line[3:10]
         assert checksum == hashlib.sha256(line.encode("latin-1")).hexdigest()
         assert (year, release, run_id) == (2023, RELEASE, summary["run_id"])
     for fact_table in (
@@ -697,8 +697,8 @@ def test_the_scheduled_backfill_rebuilds_missing_source_rows_once(
     )
     expected = _rows(
         return_a_warehouse,
-        "SELECT capture_id, source_row_index, run_id, release_key, data_year, ori, "
-        "line_checksum, parser_contract_version "
+        "SELECT capture_id, source_row_index, run_id, release_key, data_year, ori7, "
+        "line_checksum "
         "FROM silver_fbi.return_a_source_row ORDER BY 1, 2",
     )
     facts = "SELECT observation_sk, xmin::text FROM silver_fbi.fact_crime_observation"
@@ -734,7 +734,7 @@ def test_the_scheduled_backfill_rebuilds_missing_source_rows_once(
         _rows(
             return_a_warehouse,
             "SELECT capture_id, source_row_index, run_id, release_key, data_year, "
-            "ori, line_checksum, parser_contract_version "
+            "ori7, line_checksum "
             "FROM silver_fbi.return_a_source_row ORDER BY 1, 2",
         )
         == expected
@@ -938,17 +938,17 @@ def test_a_revised_file_writes_only_its_changed_rows_into_the_same_release(
         (capture_id, index): (ori, checksum)
         for capture_id, index, ori, checksum in _rows(
             return_a_warehouse,
-            "SELECT capture_id::text, source_row_index, ori, line_checksum"
+            "SELECT capture_id::text, source_row_index, ori7, line_checksum"
             " FROM silver_fbi.return_a_source_row",
         )
     }
     assert len(source_rows) == 48
     revised_line = revised.split("\n")[15]
     assert source_rows[(revised_capture, 16)] == (
-        stoughton,
+        stoughton[:7],
         hashlib.sha256(revised_line.encode("latin-1")).hexdigest(),
     )
-    assert ridgetop not in {ori for ori, _ in source_rows.values()}
+    assert ridgetop[:7] not in {ori for ori, _ in source_rows.values()}
     assert {capture for capture, _ in source_rows} == {
         revised_capture,
         _rows(
@@ -958,6 +958,30 @@ def test_a_revised_file_writes_only_its_changed_rows_into_the_same_release(
             first["run_id"],
         )[0][0],
     }
+    # A revised ledger points elsewhere. One missing OLD physical row
+    # must be recovered even though that capture still has other rows.
+    from data_ingestion_toolbox.fbi_ucr.return_a.lineage import backfill_source_rows
+
+    earlier = next(key for key in source_rows if key[0] != revised_capture)
+    writer = return_a_warehouse()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM silver_fbi.return_a_source_row "
+                "WHERE capture_id = %s AND source_row_index = %s",
+                earlier,
+            )
+            assert cursor.rowcount == 1
+        writer.commit()
+    finally:
+        writer.close()
+    assert backfill_source_rows(return_a_warehouse)["inserted"] == 1
+    assert _rows(
+        return_a_warehouse,
+        "SELECT ori7, line_checksum FROM silver_fbi.return_a_source_row "
+        "WHERE capture_id = %s AND source_row_index = %s",
+        *earlier,
+    ) == [source_rows[earlier]]
     outcomes = _source_row_outcomes(return_a_warehouse)
     assert outcomes["silver_fbi.fact_crime_observation"][:2] == ("pass", 0)
     assert outcomes["silver_fbi.fact_reporting_participation"][:2] == ("pass", 0)

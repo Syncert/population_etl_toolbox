@@ -542,7 +542,7 @@ CREATE TABLE IF NOT EXISTS silver_fbi.return_a_county_crosswalk (
 -- and that one line yields up to 48 offense facts and 24 participation facts
 -- (two products, twelve months, two cards), all naming the same
 -- (capture_id, source_row_index = line number). So the line is the source
--- row, stored once: which capture, which line, which agency, and the line's
+-- row, stored once: which capture, which line, which ori7, and the line's
 -- SHA-256, so the exact bytes can be checked against raw_capture. A per-fact
 -- revision copy would have been ~20 million rows repeating the facts
 -- themselves. DQ-FBI-015 holds every fact to a source row of either kind.
@@ -552,9 +552,24 @@ CREATE TABLE IF NOT EXISTS silver_fbi.return_a_source_row (
     run_id UUID NOT NULL REFERENCES control.ingestion_run(run_id),
     release_key TEXT NOT NULL CHECK (release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
     data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
-    ori TEXT NOT NULL,
+    ori7 TEXT NOT NULL,
     line_checksum TEXT NOT NULL CHECK (line_checksum ~ '^[0-9a-f]{64}$'),
-    parser_contract_version TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (capture_id, source_row_index)
 );
+
+-- Upgrade the v1/v2 representation in place. Both assignments appended
+-- exactly two characters. Keep capture IDs, physical indices and hashes.
+DO $physical$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'silver_fbi' AND table_name = 'return_a_source_row'
+           AND column_name = 'ori'
+    ) THEN
+        ALTER TABLE silver_fbi.return_a_source_row RENAME COLUMN ori TO ori7;
+        UPDATE silver_fbi.return_a_source_row SET ori7 = LEFT(ori7, 7);
+        ALTER TABLE silver_fbi.return_a_source_row DROP COLUMN IF EXISTS parser_contract_version;
+    END IF;
+END;
+$physical$;

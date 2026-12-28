@@ -177,8 +177,7 @@ class ReturnARecord:
     #: agency; a second agency on the same seven characters gets a marked
     #: suffix from the permanent identity crosswalk.
     ori_suffix: str = "00"
-    #: SHA-256 of the line as read (``load.line_checksums`` spells it the
-    #: same way): an exact repeat of a line has the same one.
+    #: SHA-256 of the original fixed-width bytes without a line terminator.
     line_sha256: str = ""
     #: The file's numeric state code (positions 2-3), as read.
     numeric_state: str = ""

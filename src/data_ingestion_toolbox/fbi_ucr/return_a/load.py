@@ -288,17 +288,6 @@ def _agencies(
     return [agencies[ori] for ori in sorted(agencies)]
 
 
-def line_checksums(text: str, line_numbers: Iterable[int]) -> dict[int, str]:
-    """SHA-256 of each named line of a year's file, as ``iter_records`` read it."""
-    lines = text.split("\n")
-    return {
-        number: hashlib.sha256(
-            lines[number - 1].rstrip("\r").encode("latin-1")
-        ).hexdigest()
-        for number in line_numbers
-    }
-
-
 def _write_source_rows(
     cursor: Any,
     *,
@@ -307,7 +296,6 @@ def _write_source_rows(
     year: int,
     capture_id: UUID,
     agencies: Sequence[ReturnARecord],
-    checksums: Mapping[int, str],
     only_written: bool = False,
 ) -> int:
     """Record the line every fact of these agencies was built from.
@@ -333,9 +321,8 @@ def _write_source_rows(
             "run_id",
             "release_key",
             "data_year",
-            "ori",
+            "ori7",
             "line_checksum",
-            "parser_contract_version",
         ),
         (
             (
@@ -344,9 +331,8 @@ def _write_source_rows(
                 str(run_id),
                 release_key,
                 year,
-                record.ori,
-                checksums[record.line_number],
-                PARSER_VERSION,
+                record.ori7,
+                record.line_sha256,
             )
             for record in agencies
         ),
@@ -370,6 +356,18 @@ def _write_source_rows(
         """
     )
     inserted = cursor.rowcount
+    cursor.execute("""
+        SELECT stage.source_row_index
+          FROM return_a_source_row_stage AS stage
+          JOIN silver_fbi.return_a_source_row AS stored USING (capture_id, source_row_index)
+         WHERE (stage.ori7, stage.line_checksum, stage.data_year)
+            IS DISTINCT FROM (stored.ori7, stored.line_checksum, stored.data_year)
+         LIMIT 1
+    """)
+    if mismatch := cursor.fetchone():
+        raise ValueError(
+            f"Return A capture {capture_id} line {mismatch[0]} changed evidence"
+        )
     cursor.execute("DROP TABLE return_a_source_row_stage")
     return inserted
 
@@ -827,7 +825,6 @@ def _load_year(
     capture_id: UUID,
     records: list[ReturnARecord],
     counties: list[CountyRef],
-    checksums: Mapping[int, str],
 ) -> YearResult:
     cursor.execute(
         "CREATE TEMP TABLE return_a_written_line (source_row_index BIGINT) "
@@ -1201,7 +1198,6 @@ def _load_year(
         year=year,
         capture_id=capture_id,
         agencies=agencies,
-        checksums=checksums,
         only_written=True,
     )
     if updated or deleted:
@@ -1652,10 +1648,6 @@ def load(
                             capture_id=capture_id,
                             records=records,
                             counties=counties,
-                            # Every line is an agency (``_agencies``).
-                            checksums=line_checksums(
-                                text, (r.line_number for r in records)
-                            ),
                         )
                         _record_ledger(
                             cursor,

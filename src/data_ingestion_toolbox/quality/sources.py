@@ -1322,7 +1322,8 @@ def fbi_fact_source_rows(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutc
                    AND NOT EXISTS (
                        SELECT 1 FROM silver_fbi.return_a_source_row AS source_row
                         WHERE source_row.capture_id = fact.capture_id
-                          AND source_row.source_row_index = fact.source_row_index)
+                          AND source_row.source_row_index = fact.source_row_index
+                          AND source_row.ori7 = LEFT(fact.subject_code, 7))
                  GROUP BY fact.capture_id
                  ORDER BY 1, 2
                 """,
