@@ -28,6 +28,10 @@ from data_ingestion_toolbox.analytics_export.decimals import (
     sized_decimal,
     widest_decimal,
 )
+from data_ingestion_toolbox.analytics_export.export import (
+    WRITTEN_LIST,
+    unrecorded_files,
+)
 from data_ingestion_toolbox.analytics_export.manifest import MANIFEST_DIRECTORY
 from data_ingestion_toolbox.analytics_export.registry import (
     DATASETS,
@@ -465,21 +469,30 @@ def test_a_stray_file_of_the_exports_own_is_moved_aside_at_the_next_start(
     gold, tmp_path
 ):
     """Covers: ETL-141 — at the start of a run, even one that reads nothing, a
-    file named as the export names its files and absent from the snapshot is
-    moved aside; a file with any other name is not the export's to move."""
+    file the export wrote that the snapshot does not name is moved aside. A
+    file it has no record of writing is left, whatever its name."""
     _run(gold, tmp_path)
     folder = "fixture/observations/year=1980/state_fips=55"
     stray = tmp_path / "data" / folder / f"{'0' * 32}.parquet"
     stray.write_bytes(b"left by a run that stopped")
-    other = tmp_path / "data" / folder / "notes.parquet"
-    other.write_bytes(b"an analyst's own file")
+    with open(tmp_path / WRITTEN_LIST, "a", encoding="utf-8") as written:
+        written.write(stray.relative_to(tmp_path).as_posix() + "\n")
+    others = [
+        tmp_path / "data" / folder / "notes.parquet",
+        tmp_path / "data" / folder / f"{'1' * 32}.parquet",  # named like ours
+    ]
+    for other in others:
+        other.write_bytes(b"an analyst's own file")
 
     assert _run(gold, tmp_path).outcomes[0].status == "skipped"
 
-    assert not stray.exists() and other.exists()
+    assert not stray.exists() and all(other.exists() for other in others)
     kept = tmp_path / "superseded" / folder / stray.name
     assert kept.read_bytes() == b"left by a run that stopped"
-    other.unlink()
+    # The one a folder reader would count is reported; the other is no Parquet name of ours.
+    assert unrecorded_files(tmp_path) == [others[1].relative_to(tmp_path).as_posix()]
+    for other in others:
+        other.unlink()
     state = read_current_manifest(tmp_path).datasets["fixture.observations"]
     assert {item.path for item in state.files} == set(_files(tmp_path))
 

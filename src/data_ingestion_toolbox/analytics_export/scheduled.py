@@ -47,7 +47,9 @@ from data_ingestion_toolbox.analytics_export.export import (
     THREADS_SETTING,
     AnalyticsExportError,
     export_datasets,
+    install_catalog,
     resolve_export_root,
+    unrecorded_files,
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import DATASETS, Dataset
@@ -171,7 +173,8 @@ def run_scheduled_export(
         # weekly pass is not repeated for it.
         _record_full_pass(root, now())
     if summary.snapshot_id:
-        catalog(root)
+        install_catalog(root, catalog)
+    unrecorded_files(root)  # logged: a folder read counts them
     if summary.failures:
         # After the record and the catalog, so what finished is usable; the
         # task still fails, so the failure is seen in Airflow.

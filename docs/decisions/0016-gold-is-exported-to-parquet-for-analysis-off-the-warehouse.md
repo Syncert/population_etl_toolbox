@@ -93,10 +93,12 @@ out.
   unpublished/<same relative path>         (rule 10: written, in no manifest yet)
   superseded/<same relative path>          (rule 10)
   progress/<source>.<dataset>.json         (checkpoint of an unfinished pass)
+  progress/files_written.txt               (rule 10: every data file the export wrote)
   manifests/<snapshot_id>.json
   current.json                 -> names the current snapshot's manifest
   catalog/warehouse.duckdb     -> views over the current snapshot's files
-  catalog/building/            -> the catalog while it is being built
+  catalog/warehouse.duckdb.building -> the catalog while it is being built
+  catalog/alternates.json      -> rule 10: catalogs left beside one held open
   README.txt
 ```
 
@@ -273,29 +275,62 @@ keep it so:
   the catalog ever names a file that is gone. While the catalog is held
   open by another program, the replaced files wait in `data/`.
 
-For the seconds between the pointer change and the move, a folder read can
-see both files of a changed partition; a reader that needs exactness at
-every moment uses the manifest's file list or the catalog.
+A folder read is exact only between exports. From the moment a changed
+dataset's first new file moves into `data/` until its replaced files have
+moved out, a folder read sees both files of a changed partition. That is
+seconds in a run that finishes, and lasts until the next run when one is
+stopped in between. A run over several datasets publishes them one at a
+time, so readers also see some datasets new and others not yet. A reader
+that needs exactness at every moment uses the catalog or the manifest's
+file list.
 
 **Every run starts by putting the folder right, whatever it then exports.**
 It needs no record of what an earlier run was doing: it compares the files
 on disk with the current manifest. It rebuilds the catalog if the one in
-place was not built from that manifest. Then every file under `data/` that
-the manifest does not name moves out: back to `unpublished/` if an
-unfinished pass wrote it (the run stopped between moving it in and
+place was not built from that manifest. Then every file of its own under
+`data/` that the manifest does not name moves out: back to `unpublished/`
+if an unfinished pass wrote it (the run stopped between moving it in and
 publishing), otherwise to `superseded/`. A checkpoint whose files are
-exactly the snapshot's belongs to a pass that was published, and is marked
-finished so that no later pass resumes from it. If the catalog cannot be
+exactly the snapshot's belongs to a pass that was published. It is marked
+finished first, whether or not the catalog can be built, so that no later
+pass resumes from it. A file a checkpoint records is taken up again only
+if it still has the size and SHA-256 the checkpoint recorded; otherwise
+it is moved aside and its partition read again. If the catalog cannot be
 built, no file moves and the run exits non-zero, even when it skipped every
-dataset.
+dataset. The command and the hourly run end with the same step, so a
+catalog that could only be put in place at the last try still leaves the
+folder settled.
 
-**The export moves only files it can show are its own**: under `data/`, a
-file named `<32 hex digits>.parquet`; under `catalog/`, a file named
-`warehouse-<snapshot>.duckdb` that records that snapshot inside. Any other
-file in those folders (an analyst's database, a backup, a note) is left
-where it is. Nothing is deleted except the export's own out-of-date
-catalogs. Older manifests remain as a record of what was exported when;
+**The export moves only files it has a record of writing.** Before it
+writes a data file it adds the path to `progress/files_written.txt`; for a
+root older than that list, the manifests name what was exported. A file
+under `data/` or `unpublished/` is moved only if one of those records names
+its exact path, and never if the current manifest names the same path in
+another case (a Windows drive lists a folder as it was first spelled). A
+file with a name like the export's that no record names is left where it
+is, and every run prints its path, because a read of the folder counts its
+rows. Under `catalog/` the export removes only an alternate catalog whose
+name and SHA-256 are on its own list, `catalog/alternates.json`; while one
+cannot be removed (a reader holds it open), the files it names wait in
+`data/`. Anything else (an analyst's database, a backup, an edited copy, a
+note, a link) is left where it is. Nothing is deleted except those
+alternates. Older manifests remain as a record of what was exported when;
 only the current one is promised to be readable.
+
+Not supported, and not guarded against: a link or junction placed inside
+the root at a path the export itself uses, and a folder under `data/`
+moved by hand.
+
+**One export at a time per root.** Nothing in the code enforces it. A
+second export, even one that skips every dataset, started while another is
+writing can move the first one's unpublished files or publish a pointer
+that drops the other's dataset; the next single run repairs the folder but
+not a lost publication. The hourly task runs one at a time by itself; before
+a command-line export, pause that task and wait for its run to end. A lock
+file was considered and left out: a run that is killed leaves it behind, so
+every later run would refuse until a person removed it, and an
+operating-system lock is not shared between the export's container and the
+host.
 
 A `--full` run resumes an unfinished pass of the same publication, so a
 long pass survives a stop. The cost: rows that pass read before the stop

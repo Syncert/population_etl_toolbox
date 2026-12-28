@@ -26,10 +26,12 @@ from typing import Any, Protocol
 from data_ingestion_toolbox.analytics_export.catalog import (
     CATALOG_DIRECTORY,
     CATALOG_NAME,
+    alternates,
     build_catalog,
 )
 from data_ingestion_toolbox.analytics_export.decimals import widest_decimal
 from data_ingestion_toolbox.analytics_export.manifest import (
+    MANIFEST_DIRECTORY,
     DatasetState,
     Manifest,
     PartitionFile,
@@ -70,9 +72,12 @@ _MEMORY_LIMIT = re.compile(
 #: dataset resumes at the next partition instead of reading it all again.
 PROGRESS_DIRECTORY = "progress"
 _CHECKPOINT_EVERY = 10
-#: A data file's name: the fingerprint of its rows. Only files so named are
-#: the export's to move; anything else under the root is left where it is.
-_OWN_FILE = re.compile(r"[0-9a-f]{32}\.parquet(\.writing)?")
+#: Every data file the export has written, one path a line, never rewritten.
+WRITTEN_LIST = f"{PROGRESS_DIRECTORY}/files_written.txt"
+#: A data file's name: the fingerprint of its rows. Only a file so named,
+#: at a path a manifest of this root or the export's list of written files records, is the
+#: export's to move (`_recorded`); anything else is left where it is.
+_OWN_FILE = re.compile(r"[0-9a-f]{32}\.parquet")
 #: The folder name Hive readers (DuckDB, Polars, pyarrow) take as a null key.
 NULL_PARTITION = "__HIVE_DEFAULT_PARTITION__"
 
@@ -321,16 +326,36 @@ def _settle(
     still name a file this would move. Repeating this is harmless.
     """
     error = None
+    # Before the catalog, and whether or not it can be built: a pass that
+    # was published must not be resumed by a later one.
+    unfinished = set() if state else _unfinished_files(target, manifest)
     try:
         in_place = manifest is None or _catalog_in_place(catalog, target, manifest)
     except Exception as failure:  # the files and manifest stand without it
         LOGGER.error("the catalog could not be built: %s", failure)
         in_place, error = False, f"{type(failure).__name__}: {failure}"
     if in_place:
-        _move_replaced_aside(target, manifest, state)
+        _move_replaced_aside(target, manifest, state, unfinished)
     else:
         LOGGER.warning("no file leaves data/ until the catalog is in place")
     return in_place, error
+
+
+def install_catalog(
+    root: str | Path, catalog: Callable[..., Path] = build_catalog
+) -> Any:
+    """Rebuild the catalog for the current snapshot, as a caller does at the
+    end of a run, and settle `data/` if that put it in place: an earlier
+    try in the same run may have failed and left replaced files waiting."""
+    target = open_target(root)
+    built = catalog(target.root)
+    main = target.root / CATALOG_DIRECTORY / CATALOG_NAME
+    if built is not None and Path(built) == main and not alternates(target.root):
+        manifest = read_current_manifest(target)
+        _move_replaced_aside(
+            target, manifest, None, _unfinished_files(target, manifest)
+        )
+    return built
 
 
 def check_memory_limit(value: str) -> str:
@@ -361,22 +386,61 @@ def _catalog_in_place(
     place, False when the old one is held open and the new one was left
     beside it. A build that fails raises."""
     built = catalog(target.root, manifest=manifest)
-    return Path(built) == target.root / CATALOG_DIRECTORY / CATALOG_NAME
+    if Path(built) != target.root / CATALOG_DIRECTORY / CATALOG_NAME:
+        return False
+    # An older catalog a reader still holds open names the replaced files.
+    return not alternates(target.root)
 
 
 def _stray_files(
     target: DirectoryTarget, manifest: Manifest | None, state: DatasetState | None
 ) -> list[str]:
-    """The export's own files under `data/` (one dataset's, given `state`)
-    that `manifest` does not name."""
+    """Files under `data/` (one dataset's, given `state`) named as the
+    export names its files that `manifest` does not name. A path that
+    differs from a named one only by case is the named file itself on a
+    Windows drive, so it is never one of these."""
     states = manifest.datasets.values() if manifest else ()
-    named = {item.path for each in states for item in each.files}
+    named = {item.path.casefold() for each in states for item in each.files}
     folder = f"{DATA_DIRECTORY}/{state.source}/{state.dataset}" if state else ""
     return [
         path
         for path in target.files(folder or DATA_DIRECTORY)
-        if path not in named and _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
+        if path.casefold() not in named and _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
     ]
+
+
+def unrecorded_files(root: str | Path) -> list[str]:
+    """Files under `data/` named like the export's that the snapshot does
+    not name and no record of this root says the export wrote. They are
+    left where they are, so a reader of the folder (not of the catalog or
+    the manifest) counts their rows; the caller reports them."""
+    target = open_target(root)
+    strays = _stray_files(target, read_current_manifest(target), None)
+    unknown = sorted(set(strays) - _recorded(target, strays)) if strays else []
+    for path in unknown:
+        LOGGER.warning("%s is not a file this export wrote; left in data/", path)
+    return unknown
+
+
+def _recorded(target: DirectoryTarget, paths: Sequence[str]) -> set[str]:
+    """Those of `paths` (under `data/`) that this root's own records name:
+    the list of files the export has written (`WRITTEN_LIST`, added to
+    before each file is), or a manifest, for a root older than that list.
+    Only such a file is the export's; one that merely has a name like its
+    files is not. Read only when there is something to prove, the newest
+    manifest first."""
+    wanted = set(paths)
+    found = wanted & set((target.read_text(WRITTEN_LIST) or "").splitlines())
+    for name in reversed(target.files(MANIFEST_DIRECTORY)):
+        if found == wanted:
+            break
+        try:
+            datasets = json.loads(target.read_text(name) or "{}")["datasets"]
+            for state in datasets.values():
+                found |= wanted & {item["path"] for item in state["files"]}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # not a manifest
+    return found
 
 
 def skip_decision(
@@ -519,7 +583,7 @@ def _export_dataset(
         if not chosen(keys):
             continue
         resumed = done.get(_keys_id(keys))
-        if resumed is not None and _where(target, resumed.path):
+        if resumed is not None and _intact(target, resumed):
             files.append(resumed)
             continue
         csv_path = scratch / "partition.csv"
@@ -562,6 +626,7 @@ def _export_dataset(
         if placed is None:
             # Not into data/: a reader of the folder would see these rows
             # beside the ones they replace until the manifest is published.
+            target.append_line(WRITTEN_LIST, relative)  # before it exists
             target.put_file(built, _staged(relative), sha256=checksum)
             outcome.files_written += 1
             outcome.bytes_written += size
@@ -622,6 +687,27 @@ def _where(target: DirectoryTarget, path: str) -> str | None:
         if target.exists(place):
             return place
     return None
+
+
+def _intact(target: DirectoryTarget, item: PartitionFile) -> bool:
+    """True when the file a checkpoint records is there with the bytes it
+    recorded. One that differs is moved to `superseded/` and its partition
+    is read again: it would otherwise be published under a checksum it
+    does not have."""
+    place = _where(target, item.path)
+    if place is None:
+        return False
+    if (
+        target.size(place) == item.bytes
+        and sha256_of(target.root / place) == item.sha256
+    ):
+        return True
+    LOGGER.warning(
+        "%s is not the file its checkpoint recorded; moved to %s",
+        place,
+        target.move(place, SUPERSEDED_DIRECTORY),
+    )
+    return False
 
 
 def _older(published: tuple[str | None, str | None], prior: DatasetState) -> bool:
@@ -807,21 +893,39 @@ def _exact_sum(engine: Any, name: str) -> Decimal | None:
 
 
 def _move_replaced_aside(
-    target: DirectoryTarget, manifest: Manifest | None, state: DatasetState | None
+    target: DirectoryTarget,
+    manifest: Manifest | None,
+    state: DatasetState | None,
+    unfinished: set[str],
 ) -> None:
     """Make `data/` equal the snapshot. A file the manifest does not name
     goes back to `unpublished/` when an unfinished pass wrote it (a run stopped
     between moving it in and publishing), and to `superseded/` otherwise.
     At the start of a run (`state` is None) the whole root is checked, and
-    staged files no unfinished pass names go to `superseded/` too. Only
-    files named as the export names them are moved, and none is deleted."""
-    unpublished = set() if state else _unfinished_files(target, manifest)
-    for path in _stray_files(target, manifest, state):
-        to = UNPUBLISHED_DIRECTORY if path in unpublished else SUPERSEDED_DIRECTORY
-        LOGGER.info("%s moved to %s", path, target.move(path, to))
-    for path in () if state else target.files(UNPUBLISHED_DIRECTORY):
-        if DATA_DIRECTORY + path[len(UNPUBLISHED_DIRECTORY) :] not in unpublished:
-            target.move(path, SUPERSEDED_DIRECTORY)
+    staged files no unfinished pass names go to `superseded/` too. Only a
+    file the root's records name is moved (`_recorded`), and none is deleted."""
+    strays = _stray_files(target, manifest, state)
+    waiting = {
+        DATA_DIRECTORY + path[len(UNPUBLISHED_DIRECTORY) :]: path
+        for path in (() if state else target.files(UNPUBLISHED_DIRECTORY))
+        if _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
+    }
+    idle = [path for path in waiting if path not in unfinished]
+    ours = _recorded(target, [*strays, *idle]) if strays or idle else set()
+    for path in strays:
+        if path in ours:
+            to = UNPUBLISHED_DIRECTORY if path in unfinished else SUPERSEDED_DIRECTORY
+            LOGGER.info("%s moved to %s", path, target.move(path, to))
+    for path in idle:
+        if path in ours:
+            target.move(waiting[path], SUPERSEDED_DIRECTORY)
+    left = len(strays) + len(idle) - len(ours)
+    if left:
+        LOGGER.warning(
+            "%d file(s) under data/ or unpublished/ that this export has no "
+            "record of writing were left where they are",
+            left,
+        )
 
 
 def _unfinished_files(target: DirectoryTarget, manifest: Manifest | None) -> set[str]:

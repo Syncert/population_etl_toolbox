@@ -9,8 +9,12 @@ import duckdb
 import pytest
 
 from data_ingestion_toolbox.analytics_export import read_current_manifest, scheduled
-from data_ingestion_toolbox.analytics_export.export import AnalyticsExportError
+from data_ingestion_toolbox.analytics_export.export import (
+    WRITTEN_LIST,
+    AnalyticsExportError,
+)
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
+from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 from scripts import analytics_export as cli
 from tests.unit.analytics_export.test_export import FACTS, _clock
 from tests.unit.analytics_export.test_export_faults_20261228 import (
@@ -112,6 +116,79 @@ def test_a_cut_at_every_step_is_put_right_by_one_ordinary_run(window, monkeypatc
     reached = {where.split()[0] for where in cuts}
     assert reached == set(STEPS), f"never reached: {set(STEPS) - reached}"
     assert len(cuts) >= 19, cuts
+
+
+def _parquet(root, folder):
+    return sorted(path.name for path in (root / folder).rglob("*.parquet"))
+
+
+def test_a_file_written_but_not_yet_in_a_checkpoint_is_still_known_as_ours(
+    window, monkeypatch
+):
+    """Covers: ETL-141. Cut between writing a file and recording it in the
+    checkpoint, then gold publishes other rows, so nothing takes the file
+    up again. It is on the list of written files, so it is moved aside."""
+    root, gold, run = window
+    with monkeypatch.context() as patch:
+        interrupt(patch, root, ("unpublished", 1))
+        with pytest.raises(PowerCut):
+            run()
+    (orphan,) = _parquet(root, "unpublished")
+    gold.db.execute("UPDATE gold SET value = value + 100")
+    gold.state = ("2023", "t3")
+    run()
+    assert not _parquet(root, "unpublished")
+    assert orphan in _parquet(root, "superseded")
+    assert rows(root, MAIN) == folder_rows(root) == LATER
+
+
+def test_a_file_the_export_did_not_write_is_left_and_named_every_run(window, capsys):
+    """Covers: ETL-141. Named like the export's files, in a dataset's folder,
+    and in no record of this root: it stays, and the run says so, because a
+    read of the folder counts it."""
+    root, gold, run = window
+    theirs = "data/fixture/observations/year=1980/state_fips=55/" + "ab" * 16
+    (root / f"{theirs}.parquet").write_bytes(b"an analyst's")
+    for state in (("2023", "t2"), ("2023", "t2")):  # a change, then a skip
+        gold.state = state
+        capsys.readouterr()
+        run()
+        output = capsys.readouterr().out
+        assert "this export did not write" in output and theirs in output
+        assert (root / f"{theirs}.parquet").read_bytes() == b"an analyst's"
+    assert rows(root, MAIN) == NEW
+
+
+def test_a_root_from_before_the_list_of_written_files_is_settled_from_its_manifests(
+    window,
+):
+    """Covers: ETL-141. The files of a root exported before the list existed
+    are known from the manifests that named them."""
+    root, _, run = window
+    (root / WRITTEN_LIST).unlink()
+    run()
+    assert rows(root, MAIN) == folder_rows(root) == NEW
+    assert len(_parquet(root, "superseded")) == 2
+
+
+def test_a_folder_spelled_in_another_case_is_the_snapshots_own(window, monkeypatch):
+    """Covers: ETL-141. A Windows drive lists a folder as it was first
+    spelled, which need not be how the manifest spells it. Such a path is
+    the published file, not a stray, and stays."""
+    root, gold, run = window
+    gold.state = ("2023", "t1")
+    files = DirectoryTarget.files
+
+    def as_windows_lists_it(self, directory):
+        return [
+            path.replace("observations", "Observations")
+            for path in files(self, directory)
+        ]
+
+    monkeypatch.setattr(DirectoryTarget, "files", as_windows_lists_it)
+    run()  # skips; the start of the run compares data/ with the manifest
+    assert not _parquet(root, "superseded")
+    assert rows(root, MAIN) == folder_rows(root) == OLD
 
 
 def test_only_files_the_export_built_are_removed_or_moved(window, monkeypatch):

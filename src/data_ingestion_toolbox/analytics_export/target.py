@@ -94,6 +94,15 @@ class DirectoryTarget:
             os.fsync(handle.fileno())
         os.replace(writing, path)
 
+    def append_line(self, relative: str, line: str) -> None:
+        """Add a line to a text file and have it on disk before returning."""
+        path = self._resolve(relative)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="\n") as handle:
+            handle.write(line + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
     def files(self, directory: str) -> list[str]:
         """Every file under `directory`, as paths relative to the root."""
         base = self._resolve(directory)

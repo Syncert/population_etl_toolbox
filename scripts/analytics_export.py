@@ -33,7 +33,9 @@ from data_ingestion_toolbox.analytics_export.export import (
     DEFAULT_THREADS,
     MEMORY_LIMIT_SETTING,
     THREADS_SETTING,
+    install_catalog,
     skip_decision,
+    unrecorded_files,
 )
 from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
@@ -226,7 +228,9 @@ def main() -> int:
         )
     failed = False
     if summary.snapshot_id:
-        print(f"snapshot {summary.snapshot_id}; catalog {build_catalog(root)}")
+        print(
+            f"snapshot {summary.snapshot_id}; catalog {install_catalog(root, build_catalog)}"
+        )
     else:
         print("nothing had been published since the current snapshot")
         if summary.catalog_error:
@@ -234,6 +238,14 @@ def main() -> int:
             # name the current snapshot and could not be rebuilt.
             print(f"the catalog is out of date: {summary.catalog_error}")
             failed = True
+    unknown = unrecorded_files(root)
+    if unknown:
+        # Left alone on purpose; said every run, because a read of the
+        # folder (not of the catalog) counts these rows.
+        print(
+            f"{len(unknown)} file(s) under data/ that this export did not "
+            "write were left there:\n  " + "\n  ".join(unknown)
+        )
     if summary.failures:
         print(
             f"{len(summary.failures)} dataset(s) failed: "

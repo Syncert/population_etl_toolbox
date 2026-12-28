@@ -653,6 +653,26 @@ needed for the prototype:
      fails). A catalog only held open by another program still exits 0.
    - A glossary copy with no publication time no longer clears a known one.
 
+7. Found in the third review (2026-12-28), in the fix for item 6:
+   - The start-of-run check took any file named like the export's as its
+     own, and compared paths case-sensitively, so on Windows a folder
+     spelled in another case had its published files moved. The export now
+     moves only a file it has a record of writing
+     (`progress/files_written.txt`, or a manifest), and never one the
+     current manifest names in any case.
+   - A copy of a catalog named `warehouse-<snapshot>.duckdb` was removed.
+     Only an alternate on the export's own list, with the same SHA-256, is.
+   - After one failed catalog install, a later `--full` could resume a pass
+     that had been published. Such a checkpoint is now retired before the
+     catalog is tried.
+   - A catalog put in place only by the command's last try left replaced
+     files in `data/`. The command and the hourly run now end with the same
+     settling step as the export.
+   - A file put in place of an unpublished one was published under a
+     checksum it did not have. A resumed file is now checked against its
+     checkpoint.
+   - Not built: a lock for one export per root (ADR-0016 rule 10).
+
 ## Acceptance criteria
 
 - An export of unchanged gold writes no data file and publishes no new

@@ -9,9 +9,9 @@ without it: any Parquet reader can open `data/<source>/<dataset>`.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
-import re
 from pathlib import Path
 
 from data_ingestion_toolbox.analytics_export.guide import (
@@ -24,14 +24,16 @@ from data_ingestion_toolbox.analytics_export.manifest import (
     manifest_digest,
     read_current_manifest,
 )
-from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
+from data_ingestion_toolbox.analytics_export.target import DirectoryTarget, sha256_of
 
 LOGGER = logging.getLogger(__name__)
 
 CATALOG_DIRECTORY = "catalog"
 CATALOG_NAME = "warehouse.duckdb"
-BUILD_DIRECTORY = "building"
-_ALTERNATE = re.compile(r"warehouse-(\d{8}T\d{6}Z)\.duckdb")
+#: The export's own names in `catalog/`: the catalog while it is built,
+#: and the list of the alternates it left.
+BUILDING_NAME = CATALOG_NAME + ".building"
+ALTERNATES_LIST = "alternates.json"
 #: What a catalog was built from, so a run can tell whether the catalog in
 #: place names the current manifest: one row.
 BUILD_DDL = (
@@ -65,28 +67,58 @@ def installed_build(root: Path) -> tuple[str, str] | None:
     return record and record[1:]
 
 
-def _is_alternate(path: Path) -> bool:
-    """True for a catalog this export left beside the main one while that
-    was held open: named `warehouse-<snapshot>.duckdb` and recording that
-    snapshot inside. An analyst's own database or a backup is neither."""
-    named = _ALTERNATE.fullmatch(path.name)
-    record = _build_record(path) if named else None
-    return record is not None and record[0] == named.group(1)  # type: ignore[union-attr]
+def _alternate_list(directory: Path) -> dict[str, str]:
+    """{file name: sha256} of the catalogs this export left beside a main
+    one that was held open. A file is removed only while it is on this list
+    with these bytes, so an analyst's database, a backup or an edited copy
+    is never taken for one, whatever its name."""
+    try:
+        listed = json.loads((directory / ALTERNATES_LIST).read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return listed if isinstance(listed, dict) else {}
+
+
+def _write_alternate_list(directory: Path, listed: dict[str, str]) -> None:
+    writing = directory / (ALTERNATES_LIST + ".writing")
+    writing.write_text(json.dumps(listed, sort_keys=True), "utf-8")
+    os.replace(writing, directory / ALTERNATES_LIST)
+
+
+def alternates(root: Path) -> list[Path]:
+    """The alternates still there. While one is (a reader holds it open),
+    it names files of an older snapshot, so those are not moved."""
+    directory = root / CATALOG_DIRECTORY
+    return [
+        directory / name
+        for name, digest in _alternate_list(directory).items()
+        if _is_alternate(directory / name, digest)
+    ]
+
+
+def _is_alternate(path: Path, digest: str) -> bool:
+    return path.is_file() and not path.is_symlink() and sha256_of(path) == digest
 
 
 def _retire_alternates(directory: Path) -> None:
     """Remove the alternates: they name a snapshot whose replaced files are
-    about to move. One still open stays, with a warning. No other file in
-    the folder is touched."""
-    for path in directory.glob("warehouse-*.duckdb"):
-        if not _is_alternate(path):
-            continue
+    about to move. One still open stays, with a warning, and so do those
+    files. No other file in the folder is touched."""
+    listed = _alternate_list(directory)
+    kept = {}
+    for name, digest in listed.items():
+        path = directory / name
+        if not _is_alternate(path, digest):
+            continue  # gone, or no longer the file this export wrote
         try:
             os.remove(path)
         except OSError as error:
+            kept[name] = digest
             LOGGER.warning(
                 "%s is out of date and could not be removed: %s", path, error
             )
+    if kept != listed:
+        _write_alternate_list(directory, kept)
 
 
 def _load_metric_definitions(catalog: object) -> None:
@@ -123,11 +155,11 @@ def build_catalog(
     absolute paths instead; that only works where those paths exist, because
     DuckDB checks a view's files when it is created.
 
-    The new catalog is built in `catalog/building/` and swapped in. If the
+    The new catalog is built as `catalog/warehouse.duckdb.building` and swapped in. If the
     old one is held open (Windows), the new one is left as
     `warehouse-<snapshot>.duckdb` and its path returned. That file is
     temporary: the next build that is put in place removes it, and nothing
-    else in the folder (`_is_alternate`).
+    else in the folder (`_alternate_list`).
 
     A catalog records the manifest it was built from (`meta.catalog_build`).
     When a `manifest` is passed (the export does, at the start of every run
@@ -151,10 +183,10 @@ def build_catalog(
     if reuse and installed_build(root) == (digest, base):
         _retire_alternates(directory)
         return target  # already built from exactly this manifest
-    # Built in a folder of the export's own, so a half-built file from a run
-    # that stopped is known to be ours to replace.
-    built = directory / BUILD_DIRECTORY / CATALOG_NAME
-    built.parent.mkdir(exist_ok=True)
+    # Under a name of the export's own, so a half-built file from a run
+    # that stopped is known to be ours to replace. Unlinking a name in this
+    # folder cannot reach a file outside it, even through a link.
+    built = directory / BUILDING_NAME
     for leftover in (built, built.with_name(built.name + ".wal")):
         leftover.unlink(missing_ok=True)
 
@@ -225,11 +257,17 @@ def build_catalog(
         os.replace(built, target)
     except PermissionError:
         alternate = directory / f"warehouse-{manifest.snapshot_id}.duckdb"
-        if alternate.exists() and not _is_alternate(alternate):
+        listed = _alternate_list(directory)
+        known = listed.get(alternate.name)
+        if (alternate.exists() or alternate.is_symlink()) and not (
+            known and _is_alternate(alternate, known)
+        ):
             raise FileExistsError(
                 f"{target} is open in another program and {alternate} is "
                 "not a catalog this export built; it was left as it is"
             ) from None
+        # Listed before it has the name, so it is never there unlisted.
+        _write_alternate_list(directory, {**listed, alternate.name: sha256_of(built)})
         os.replace(built, alternate)
         built = alternate
         LOGGER.warning(
