@@ -38,3 +38,17 @@ def test_package_artifact_contract_rejects_manifest_drift() -> None:
     ]
     with pytest.raises(ValueError, match="runtime SQL manifest mismatch"):
         validate_artifact_names(names, wheel=True)
+
+
+def test_return_a_identity_seed_is_a_required_wheel_asset() -> None:
+    """Covers: ENV-005, ETL-107 — prevent a loader wheel without its crosswalk."""
+    manifest = _manifest()
+    names = [
+        *list(manifest["required_wheel_modules"]),
+        *list(manifest["runtime_sql"]),
+    ]
+    with pytest.raises(ValueError, match="agency_codes.csv"):
+        validate_artifact_names(
+            [name for name in names if not name.endswith("/agency_codes.csv")],
+            wheel=True,
+        )
