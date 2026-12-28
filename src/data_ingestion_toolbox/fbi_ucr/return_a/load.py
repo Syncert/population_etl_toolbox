@@ -63,7 +63,7 @@ from data_ingestion_toolbox.capture import (
 )
 
 from ..registry import STATE_CODE_CONTRACT
-from .crosswalk import CountyRef, CrosswalkRow, build_crosswalk
+from .crosswalk import CountyRef, CrosswalkRow, build_crosswalk, contract_state
 from data_ingestion_toolbox.fbi_ucr.gold_fbi.publisher import refresh_county_agency_rate
 
 from .fetch import (
@@ -82,7 +82,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
 # Bump the crosswalk revision on every change to agency_codes.csv.
-PARSER_VERSION = "fbi-return-a-v4-owners-1"
+PARSER_VERSION = "fbi-return-a-v4-owners-2"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"
@@ -194,12 +194,26 @@ class _Decision:
     reason: str
 
 
-def _resolve_pair(a: ReturnARecord, b: ReturnARecord) -> _Decision | None:
-    """Proposed policy for two different lines of one exact name and prefix.
+def _self_covered(record: ReturnARecord) -> bool:
+    """The line names its own seven characters as the agency reporting for it."""
+    return record.covered_by == record.ori7
 
-    Only a zero-month, cardless line is blank. A positive months header is
-    reporting evidence even if all cards are unavailable. Never take the
-    higher months count over figures or discard a suspect zero-month line.
+
+def _resolve_pair(a: ReturnARecord, b: ReturnARecord) -> _Decision | None:
+    """Keep one of two different lines with one exact name and prefix, or None.
+
+    Only a line whose five cards hold nothing may be dropped (``can_discard``).
+    In order:
+
+    * ``reporting``: one line has a months header above zero, the other zero.
+    * ``population``: both headers zero, only one line has residents.
+    * ``covered_by_sibling``: both lines hold no figures and exactly one names
+      its own code as covering agency, so it says "the other line reports for
+      me"; that one is dropped. (The months header is the last month
+      reported, not a count, so 12 against 10 proves nothing by itself.)
+
+    Anything else, or a kept line that is itself self-covered, returns None
+    and the year stops for a person. Never a hash, never a sum.
     """
     if a.data_year != b.data_year or a.numeric_state != b.numeric_state:
         return None
@@ -207,22 +221,27 @@ def _resolve_pair(a: ReturnARecord, b: ReturnARecord) -> _Decision | None:
         a, b = b, a
     if not b.can_discard or a.months_reported > 12:
         return None
+    decision: _Decision | None = None
     if a.months_reported and not b.months_reported:
-        return _Decision(a, b, "reporting")
-    if not a.can_discard:
+        decision = _Decision(a, b, "reporting")
+    elif not a.can_discard:
         return None
-    if a.months_reported > b.months_reported:
-        return _Decision(a, b, "more_months")
-    if a.months_reported:
-        return None
-    if bool(a.population) != bool(b.population):
-        return (
+    elif not a.months_reported and bool(a.population) != bool(b.population):
+        decision = (
             _Decision(a, b, "population")
             if a.population
             else _Decision(b, a, "population")
         )
-    first, second = sorted((a, b), key=lambda r: r.line_sha256)
-    return _Decision(first, second, "sha256")
+    else:
+        covered = [r for r in (a, b) if _self_covered(r)]
+        if len(covered) == 1:
+            dropped = covered[0]
+            decision = _Decision(
+                b if dropped is a else a, dropped, "covered_by_sibling"
+            )
+    if decision is None or _self_covered(decision.kept):
+        return None
+    return decision
 
 
 @dataclass(frozen=True)
@@ -269,13 +288,29 @@ def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
     if conflicts:
         raise ReturnAConflictingLines(
             f"Return A {record.data_year}: {len(conflicts)} agencies appear twice with"
-            f" different figures or require review: {'; '.join(conflicts)}"
+            f" different figures or require review: {'; '.join(conflicts)}."
+            f" {_STOPPED} What to do: compare the lines in the stored file"
+            " (analyse_return_a_files.py lists both); if one is right, change the"
+            " pair rule in return_a/load.py (_resolve_pair) with a parser-contract"
+            " bump, then rerun this year with --from-stored."
         )
     return _Lines(
         tuple(sorted(kept, key=lambda r: r.line_number)),
         tuple(sorted(repeats, key=lambda r: r.line_number)),
         tuple(sorted(dropped, key=lambda d: d.dropped.line_number)),
     )
+
+
+_STOPPED = (
+    "This year stopped and keeps the rows it had; the other years load and publish."
+)
+_ADD_TO_LIST = (
+    "What to do: add the agency to fbi_ucr/return_a/agency_codes.csv (a new row"
+    " for a new agency, or the name in `aliases` if it is a respelling of an"
+    " owner already listed), change PARSER_VERSION in return_a/load.py, merge,"
+    " then rerun this year with --from-stored. The weekly run fails on this year"
+    " until then."
+)
 
 
 def _agencies(
@@ -301,7 +336,10 @@ def _agencies(
             ori = aliases.get((prefix, identity.normalize(record.agency_name)))
             if ori is None:
                 raise ValueError(
-                    f"unreviewed Return A name {prefix} {record.agency_name!r} on line {record.line_number}"
+                    f"unreviewed Return A name {prefix} {record.agency_name!r} on line"
+                    f" {record.line_number} ({record.line_sha256}) of"
+                    f" {record.data_year}: a name the shared-code list does not know."
+                    f" {_STOPPED} {_ADD_TO_LIST}"
                 )
         else:
             ori = prefix + "00"
@@ -309,7 +347,8 @@ def _agencies(
             raise ReturnAConflictingLines(
                 f"Return A {record.data_year} {ori}: {earlier.agency_name!r} line "
                 f"{earlier.line_number} ({earlier.line_sha256}) and {record.agency_name!r} "
-                f"line {record.line_number} ({record.line_sha256}) require review"
+                f"line {record.line_number} ({record.line_sha256}) share a code the"
+                f" shared-code list does not hold. {_STOPPED} {_ADD_TO_LIST}"
             )
         agencies[ori] = dataclasses.replace(record, ori_suffix=ori[7:])
     present = {r.ori7 for r in lines}
@@ -969,7 +1008,7 @@ def _load_year(
         cursor,
         "return_a_agency",
         ("ori", "state_code"),
-        ((record.ori, record.state_code) for record in agencies),
+        ((record.ori, contract_state(record)) for record in agencies),
     )
     cursor.execute(
         """
@@ -977,9 +1016,13 @@ def _load_year(
                                            last_seen_release)
         SELECT ori, state_code, %s, %s FROM return_a_agency ORDER BY ori
         ON CONFLICT (ori) DO UPDATE
-           SET last_seen_release = EXCLUDED.last_seen_release,
+           SET last_seen_release = GREATEST(
+                   silver_fbi.dim_agency.last_seen_release,
+                   EXCLUDED.last_seen_release),
+               state_code = EXCLUDED.state_code,
                updated_at = NOW()
          WHERE silver_fbi.dim_agency.last_seen_release < EXCLUDED.last_seen_release
+            OR silver_fbi.dim_agency.state_code IS DISTINCT FROM EXCLUDED.state_code
         """,
         (release_key, release_key),
     )
@@ -1009,7 +1052,7 @@ def _load_year(
                 release_key,
                 canonical.get(record.ori, record.agency_name),
                 _agency_type(record),
-                (STATE_CODE_CONTRACT.get(record.state_code) or (None,))[0],
+                (STATE_CODE_CONTRACT.get(contract_state(record)) or (None,))[0],
                 "{"
                 + ",".join(f'"FBI county {code:03d}"' for code in record.county_codes)
                 + "}",
@@ -1060,9 +1103,9 @@ def _load_year(
     geography: dict[str, tuple[str | None, str]] = {}
     relationships: list[tuple[Any, ...]] = []
     for record in agencies:
-        state = STATE_CODE_CONTRACT.get(record.state_code)
+        state = STATE_CODE_CONTRACT.get(contract_state(record))
         resolved = [
-            by_code.get((record.state_code, code)) for code in record.county_codes
+            by_code.get((contract_state(record), code)) for code in record.county_codes
         ]
         # An agency in two counties with one unresolved must not read as a
         # single-county agency of the other: none of its counties resolve.
@@ -1075,7 +1118,7 @@ def _load_year(
                     (
                         record.ori,
                         "state",
-                        record.state_code,
+                        contract_state(record),
                         f"state:{state[1]}",
                         None,
                         "exact_state_code",

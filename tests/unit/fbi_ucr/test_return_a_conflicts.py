@@ -93,10 +93,20 @@ TEN = _field(BLANK, 42, "10")
         (REPORT, BLANK, "reporting"),
         (REPORT, POPULATED, "reporting"),
         (TWELVE, POPULATED, "reporting"),
-        (POPULATED, NO_COVER, "population"),
-        (TWELVE, TEN, "more_months"),
+        (_field(NO_COVER, 45, "000019992"), BLANK, "population"),
+        (TWELVE, TEN, "covered_by_sibling"),
+        (NO_COVER, BLANK, "covered_by_sibling"),
+        (TWELVE, _field(BLANK, 42, "12"), "covered_by_sibling"),
     ],
-    ids=["real", "reports-beat-population", "header-only", "population", "more-months"],
+    ids=[
+        "real",
+        "reports-beat-population",
+        "header-only",
+        "population",
+        "self-covered-months-differ",
+        "self-covered-both-zero",
+        "self-covered-equal-headers",
+    ],
 )
 def test_keep_one_whole_record_in_either_order(kept, dropped, reason):
     """Covers: ETL-107 — no sums, no header transfer and no order-dependent ties."""
@@ -111,20 +121,36 @@ def test_keep_one_whole_record_in_either_order(kept, dropped, reason):
         assert load._agencies(records) == [winner]
 
 
-@pytest.mark.parametrize("first", [BLANK, POPULATED], ids=["neither", "both"])
-def test_population_presence_ties_use_lowest_sha256(first):
-    """Covers: ETL-107 — two blanks keep a reproducible line and both coverage values."""
-    second = _field(first, 24, "       ")
-    if first == POPULATED:
-        second = _field(second, 45, "000000001")
-    for records in _orders(first, second):
-        (decision,) = load._distinct_lines(records).dropped
-        assert decision.reason == "sha256"
-        assert decision.kept.line_sha256 < decision.dropped.line_sha256
-        assert {decision.kept.covered_by, decision.dropped.covered_by} == {
-            None,
-            "CA02809",
-        }
+@pytest.mark.parametrize(
+    "pair",
+    [
+        (NO_COVER, _field(NO_COVER, 323, "0000{")),
+        (BLANK, _field(BLANK, 323, "0000{")),
+        (POPULATED, _field(POPULATED, 45, "000000001")),
+        (_field(NO_COVER, 42, "12"), _field(NO_COVER, 42, "10")),
+    ],
+    ids=[
+        "neither-covered",
+        "both-covered",
+        "both-populated",
+        "months-differ-uncovered",
+    ],
+)
+def test_a_pair_no_rule_settles_stops_the_year(pair):
+    """Covers: ETL-107 — no hash tie-break: two blanks that cover neither or both stop."""
+    for records in _orders(*pair):
+        assert records[0].line_sha256 != records[1].line_sha256
+        with pytest.raises(load.ReturnAConflictingLines) as error:
+            load._distinct_lines(records)
+        assert all(r.line_sha256 in str(error.value) for r in records)
+
+
+def test_a_kept_line_that_is_self_covered_stops_the_year():
+    """Covers: ETL-107 — the line kept must never say another line reports for it."""
+    reporting_but_covered = _field(REPORT, 24, "CA02809")
+    for records in _orders(reporting_but_covered, NO_COVER):
+        with pytest.raises(load.ReturnAConflictingLines):
+            load._distinct_lines(records)
 
 
 @pytest.mark.parametrize(
@@ -166,7 +192,7 @@ def test_no_automatic_choice_for_unreviewed_shapes():
     """Covers: ETL-107 — no silent reduction of triples or equal positive headers."""
     for raw in [
         (BLANK, POPULATED, REPORT),
-        (TWELVE, _field(BLANK, 42, "12")),
+        (TWELVE, _field(TWELVE, 45, "000000001")),
         (BLANK, _field(BLANK, 603, "00001")),
     ]:
         for records in _orders(*raw):
@@ -205,7 +231,7 @@ def test_write_one_decision_per_capture_contract_and_reject_drift():
         None,
         "reporting",
     )
-    cursor.fetchall.side_effect = [[], [row], [(*row[:-1], "sha256")]]
+    cursor.fetchall.side_effect = [[], [row], [(*row[:-1], "population")]]
     load._write_dropped_lines(cursor, capture, lines.dropped)
     assert cursor.executemany.call_args.args[1] == [
         (str(capture), load.PARSER_VERSION, *row)

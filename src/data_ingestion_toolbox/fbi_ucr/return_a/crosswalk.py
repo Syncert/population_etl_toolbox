@@ -31,6 +31,21 @@ from dataclasses import dataclass
 from ..registry import STATE_CODE_CONTRACT
 from .layout import ReturnARecord
 
+
+def contract_state(record: ReturnARecord) -> str:
+    """The state code to look up in ``STATE_CODE_CONTRACT`` for one line.
+
+    The ORI's first two letters are the FBI's own spelling, which is not
+    always the postal one: Nebraska's ORIs begin ``NB`` (all 3,847 Nebraska
+    lines of the 2015-2025 files), the contract has ``NE``. The file's
+    numeric state code (positions 2-3) gives the postal spelling; where that
+    spelling is not in the contract (territories, federal agencies), the ORI
+    letters are kept as before, so nothing but such a respelling changes.
+    """
+    postal = record.postal_state
+    return postal if postal in STATE_CODE_CONTRACT else record.state_code
+
+
 _SUFFIX = re.compile(
     r"\s+(CITY AND BOROUGH|CENSUS AREA|MUNICIPALITY|MUNICIPIO|BOROUGH|PARISH"
     r"|COUNTY|CITY)$"
@@ -100,12 +115,12 @@ def build_crosswalk(
     named: dict[tuple[str, int], set[str]] = defaultdict(set)
     for record in records:
         for item in record.county_slices:
-            codes[record.state_code].add(item.fbi_county_code)
+            codes[contract_state(record)].add(item.fbi_county_code)
         name = _agency_county_name(record)
         if name is not None:
-            named[(record.state_code, record.county_slices[0].fbi_county_code)].add(
-                name
-            )
+            named[
+                (contract_state(record), record.county_slices[0].fbi_county_code)
+            ].add(name)
 
     rows: list[CrosswalkRow] = []
     for state_code in sorted(codes):

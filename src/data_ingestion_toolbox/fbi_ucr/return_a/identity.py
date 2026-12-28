@@ -197,4 +197,14 @@ def check_directory(cursor: Any, scope: dict) -> None:
         scope,
     )
     if collision := cursor.fetchone():
-        raise ValueError(f"CDE ORI {collision[0]} already allocated to Return A")
+        raise ValueError(
+            f"CDE ORI {collision[0]} already allocated to Return A: the FBI's"
+            " directory now holds a real agency under a code this warehouse gave a"
+            " Return A agency that shares a seven-character code"
+            " (control.fbi_return_a_agency_code). The CDE directory load stopped"
+            " and wrote nothing for this run, so the two agencies are not merged."
+            " What to do: move the Return A agency to a free marked code (its row"
+            " in fbi_ucr/return_a/agency_codes.csv and in"
+            " control.fbi_return_a_agency_code, with a parser-contract bump and a"
+            " --from-stored rerun of its years), then run the CDE load again."
+        )

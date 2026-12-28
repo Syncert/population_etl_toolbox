@@ -509,7 +509,8 @@ CREATE TABLE IF NOT EXISTS control.fbi_return_a_dropped_line (
     kept_row_index BIGINT NOT NULL CHECK (kept_row_index > 0),
     kept_checksum TEXT NOT NULL CHECK (kept_checksum ~ '^[0-9a-f]{64}$'),
     kept_covered_by TEXT,
-    reason TEXT NOT NULL CHECK (reason IN ('reporting', 'population', 'sha256', 'more_months')),
+    reason TEXT NOT NULL
+        CHECK (reason IN ('reporting', 'population', 'covered_by_sibling')),
     PRIMARY KEY (capture_id, parser_contract, source_row_index),
     CONSTRAINT return_a_distinct_lines CHECK (
         source_row_index <> kept_row_index AND line_checksum <> kept_checksum

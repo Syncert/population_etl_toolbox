@@ -99,11 +99,11 @@ Across 2015–2025, 204 prefixes were shared and 1,285 of 1,728 shared
 prefix-years tied at zero residents. One year's population cannot establish
 ownership.
 
-`fbi-return-a-v4-owners-1` uses the packaged
+`fbi-return-a-v4-owners-2` uses the packaged
 [agency crosswalk](../../src/data_ingestion_toolbox/fbi_ucr/return_a/agency_codes.csv).
-It proposes 514 permanent identities and four additional spellings. Review
-these assignments against existing verified warehouse and directory evidence
-before deployment. Use the first year, physical line and SHA-256 to trace
+It holds 514 permanent identities and four additional spellings. An
+independent review (2026-12-28) checked all 514 rows and 518 spellings
+against the 11 files; the FBI's own nine-character ORIs were not checked. Use the first year, physical line and SHA-256 to trace
 each proposal. The group and county list support review. Different agencies
 often share both.
 
@@ -114,8 +114,10 @@ often share both.
 - The 199 prefixes with a prior sole name reserve `00` for that owner.
   Las Vegas Metro keeps `NV0020100` and Boston keeps `MA0130100`. An absent
   agency has no facts or links that year. Its sibling keeps its own code.
-  Five prefixes first appeared with multiple tied labels. Leave `00` unused
-  on `AR02815`, `AZ00799`, `FDLK240`, `TX22728` and `VADI001` pending review.
+  Five prefixes first appeared with several names at once, so the files name
+  no first owner: `00` stays unused on `AR02815`, `AZ00799`, `FDLK240`,
+  `TX22728` and `VADI001` (decided 2026-12-28); their agencies load under
+  marked codes with their county links.
 - The year transaction seeds `control.fbi_return_a_agency_code` for all
   known owners, including those absent from that file. Synthetic preferences
   use `Z` or `Y` and a digit or letter. A directory collision at allocation
@@ -150,18 +152,33 @@ officer card, malformed count or nonzero field disqualifies a blank.
 |---|---|---|
 | One blank and one reporting header (1–12 months) | Reporting line, even if it has no active cards | `reporting` |
 | Both blank and only one with positive population | Populated line | `population` |
-| Both blank and tied on population presence | Lower SHA-256 of the original bytes excluding the line ending | `sha256` |
-| Both headers positive and unequal with all cards empty | More months | `more_months` |
+| Both cards empty and exactly one line names its own seven characters as covering agency | The other line (the self-covered line says "the other line reports for me") | `covered_by_sibling` |
 
-The header alone never establishes a reported count. Unavailable months stay
+A pair no rule settles stops the year, as does a kept line that names its
+own code as covering agency. There is no hash tie-break: a hash makes a
+choice repeatable but is no reason. The months header is the last month
+reported, not a count, so 12 against 10 settles nothing by itself. The
+header alone never establishes a reported count. Unavailable months stay
 unreported. Other distinct pairs, three or more distinct versions and
 different names resolving to one owner stop the year. Inspect the logged
 capture, year, line indices and checksums. Earlier facts survive rollback.
 
-The offline 2015–2025 review found 540 reporting decisions, two population
-decisions, 66 population ties resolved by hash and one decision based on
-months (DC00137 in 2025). All 66 ties differ in coverage. The rule keeps
-the covered record in 29 of them. Review those choices independently of agency ownership.
+On the 2015–2025 files the rule makes 540 `reporting`, 67
+`covered_by_sibling` (65 Pennsylvania "BF:" pairs in 2021, Cameron County
+BF in 2023, DC00137 in 2025) and two `population` decisions; no year stops.
+Against the earlier hash tie-break it keeps a different line in 29 pairs
+(none with residents or reports, so no sum or rate moves; a covered line
+gets no county link, so `mapped_agency_count` drops by one in those
+Pennsylvania counties that year).
+
+Nebraska's ORIs begin `NB` (all 3,847 Nebraska lines), the state contract
+has `NE`. The state link, county lookup, county crosswalk and
+`dim_agency.state_code` take the state from the file's numeric state code
+where that spelling is in the contract, and from the ORI letters otherwise
+(American Samoa `AM`, Guam `GM`, the Northern Marianas `MK` and federal
+offices are not in the contract either way, so nothing changes for them).
+Up to `v4-owners-1` about 355 Nebraska agencies a year, on 93 county codes,
+had no state or county link.
 
 `control.fbi_return_a_dropped_line` retains both physical indices, hashes,
 covered-by values and a reason per dropped index, capture and parser
