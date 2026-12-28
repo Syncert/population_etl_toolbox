@@ -11,11 +11,15 @@ operations and is refused until it is built.
 
 Temporary writes use fresh names in the destination folder. Metadata can
 be replaced atomically. Installing immutable data requires a no-replace
-rename on Windows or same-filesystem hard links on POSIX.
+rename: `os.rename` on Windows; elsewhere a hard link, or where the
+filesystem has none `renameat2(RENAME_NOREPLACE)`, or where it has neither
+a check followed by a rename (see `_rename_data`).
 """
 
 from __future__ import annotations
 
+import ctypes
+import errno
 import hashlib
 import logging
 import os
@@ -61,15 +65,87 @@ def _temporary(path: Path) -> Path:
     return path.with_name(f"{label}.{uuid4().hex}.writing")
 
 
+#: What a filesystem answers when it has no hard links or no
+#: `renameat2(RENAME_NOREPLACE)`: a share, FAT, or a Windows drive seen from a
+#: Linux container. Anything else (no space, a read-only mount) is a failure.
+_NOT_SUPPORTED = frozenset(
+    {
+        errno.EPERM,
+        errno.EACCES,
+        errno.ENOSYS,
+        errno.ENOTSUP,
+        errno.EOPNOTSUPP,
+        errno.EINVAL,
+        errno.EMLINK,
+        errno.EXDEV,
+    }
+)
+_warned_no_atomic_install = False
+
+
+def _rename_noreplace(source: Path, destination: Path) -> None:
+    """Linux `renameat2(RENAME_NOREPLACE)`: one step, refuses a taken name."""
+    renameat2 = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if renameat2 is None:
+        raise OSError(errno.ENOSYS, "renameat2 is not available")
+    at_cwd, noreplace = -100, 1
+    if renameat2(
+        at_cwd, os.fsencode(source), at_cwd, os.fsencode(destination), noreplace
+    ):
+        number = ctypes.get_errno()
+        raise OSError(number, os.strerror(number), str(destination))
+
+
 def _rename_data(source: Path, destination: Path) -> None:
-    """Let the filesystem refuse an occupied destination at installation."""
+    """Give a finished file its name, never replacing a file that has it.
+
+    Windows: `os.rename` refuses a taken name. Elsewhere, the first of
+    these the filesystem supports:
+
+    1. hard link, then remove the old name. A cut between the two leaves
+       two complete names, never a partial file.
+    2. `renameat2(RENAME_NOREPLACE)`, one step.
+    3. look, then rename. Not one step: a file that appears between the
+       look and the rename would be replaced. Only a second writer can do
+       that, and one writer per root is the rule (ADR-0016 rule 10). Used
+       only where 1 and 2 are refused as unsupported, and said once in the
+       log, so that it is known which roots rely on it.
+
+    A taken name raises `FileExistsError` in all three.
+    """
+    global _warned_no_atomic_install
     if os.name == "nt":
         os.rename(source, destination)
-    else:
-        # POSIX rename replaces an existing file. Link first so a cut can
-        # leave two complete names, never a zero-byte reservation.
+        return
+    try:
         os.link(source, destination)
+    except FileExistsError:
+        raise
+    except OSError as error:
+        if error.errno not in _NOT_SUPPORTED:
+            raise
+    else:
         source.unlink()
+        return
+    try:
+        _rename_noreplace(source, destination)
+        return
+    except FileExistsError:
+        raise
+    except OSError as error:
+        if error.errno not in _NOT_SUPPORTED:
+            raise
+    if os.path.lexists(destination):
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(destination))
+    if not _warned_no_atomic_install:
+        _warned_no_atomic_install = True
+        LOGGER.warning(
+            "%s supports neither hard links nor a no-replace rename; files "
+            "are placed by a check and a rename, which relies on this being "
+            "the only export writing to the root",
+            destination.parent,
+        )
+    os.rename(source, destination)
 
 
 class DirectoryTarget:

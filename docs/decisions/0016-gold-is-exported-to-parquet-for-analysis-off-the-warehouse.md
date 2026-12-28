@@ -318,7 +318,12 @@ only the current one is promised to be readable.
 
 Scans skip symlinks and junctions. Do not move folders by hand. Each copy
 or JSON update uses a fresh, exclusively created `.writing` file. A retry
-reports matching leftovers and leaves them in place. Only metadata uses
+reports matching leftovers and leaves them in place: every run logs one
+warning line per `*.<32 hex>.writing` file under `unpublished/`, the root,
+`progress/`, `manifests/` and `catalog/`. A name never proves who wrote a
+file, so the export never deletes one; a person removes them after looking,
+while no export is running. They hold no published rows and no reader
+sees them. Only metadata uses
 atomic replacement. Staging and publishing refuse to overwrite a file,
 adopt identical bytes and fail the dataset on a mismatch.
 
@@ -441,9 +446,13 @@ pilot records the peak. Scratch stays local because converting a partition
 is many small writes, which a share does slowly, and so that the database
 is never read at network speed.
 
-Before phase 1, verify no-replace installation on the mount. Windows uses
-rename. The POSIX writer requires hard links within the same filesystem
-and unlinks the source only after the destination exists.
+Before phase 1, verify no-replace installation on the mount
+(`scripts/probe_export_mount.py`, which writes only inside a scratch folder
+it creates and removes). Windows uses rename. Elsewhere the writer uses the
+first of these the filesystem supports: a hard link, removing the old name
+only after the new one exists; `renameat2(RENAME_NOREPLACE)`; a check
+followed by a rename. The last is not one step and relies on one writer per
+root; a root that needs it says so once in the log of every run.
 
 | It does | It never relies on |
 |---|---|
