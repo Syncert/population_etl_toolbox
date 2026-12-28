@@ -180,7 +180,7 @@ describe("minutes of work", () => {
 
   it("states the wage once, and says when it is the newest year rather than the price's", () => {
     const row = { value: "6.00", wage_geo_name: "Dane County", wage_year: "newest_published_year", denominator: { value: "1234.4", period_start: "2024-01-01" } };
-    expect(wageText(row, "x")).toBe("Dane County's average wage, $1,234 a week in 2024, the newest year published, over a 40-hour week. Source: Bureau of Labor Statistics, QCEW, all jobs.");
+    expect(wageText(row, "x")).toBe("Dane County's average wage, $1,234 a week in 2024, the newest year published, over a 40-hour week. Source: Bureau of Labor Statistics, QCEW, all jobs. Minutes of work is this site's own calculation: each price, as its source publishes it, divided by that hourly wage.");
     expect(wageText({ ...row, denominator: null }, "x")).toBe("");
   });
 
