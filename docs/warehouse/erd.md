@@ -2357,7 +2357,15 @@ FBI: schemas silver_fbi, gold_fbi. Run ledgers in control.fbi_ucr_release (Crime
 
 ```mermaid
 erDiagram
+    control__fbi_return_a_agency_code {
+        text ori7 PK
+        text agency_key PK
+        text ori UK
+        text canonical_name
+        int first_data_year
+    }
     control__fbi_return_a_year {
+        text parser_contract
         text release_key PK
         int data_year PK
         uuid capture_id FK
@@ -2552,6 +2560,8 @@ erDiagram
         text geo_id
     }
     silver_fbi__return_a_source_row {
+        text ori7
+        text line_checksum
         uuid capture_id PK
         int8 source_row_index PK
         uuid run_id FK

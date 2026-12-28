@@ -27,6 +27,7 @@ def record(prefix, name, line=1, year=2023):
 
 
 def test_national_seed_and_reset():
+    """Covers: ETL-107 — national seed and reset."""
     rows = identity.seed()
     owners = identity.allocate(rows)
     assert len(owners) == 514
@@ -39,6 +40,7 @@ def test_national_seed_and_reset():
 
 
 def test_real_owners_are_independent_of_year_order_and_presence():
+    """Covers: ETL-107 — real owners are independent of year order and presence."""
     metro = record("NV00201", "LAS VEGAS METRO PD", year=2016)
     city = record("NV00201", "CITY OF LAS VEGAS DEPT O", 2)
     for order in ([metro, city], [city, metro]):
@@ -50,6 +52,7 @@ def test_real_owners_are_independent_of_year_order_and_presence():
 
 
 def test_alias_keeps_source_spelling_and_rejects_two_reports():
+    """Covers: ETL-107 — alias keeps source spelling and rejects two reports."""
     old = record("CA04099", "HP: COSTAL DIVISION")
     new = record("CA04099", "hp:   coastal division", 2)
     (a,), (b,) = load._agencies([old]), load._agencies([new])
@@ -60,6 +63,7 @@ def test_alias_keeps_source_spelling_and_rejects_two_reports():
 
 
 def test_unknown_shared_names_stop_unshared_renames_keep_00():
+    """Covers: ETL-107 — unknown shared names stop unshared renames keep 00."""
     with pytest.raises(ValueError, match="NV00201"):
         load._agencies([record("NV00201", "UNREVIEWED")])
     previous = record("WI99999", "OLD")
@@ -74,6 +78,7 @@ def test_unknown_shared_names_stop_unshared_renames_keep_00():
 
 
 def test_reservations_survive_directory_changes_and_exhaustion_fails():
+    """Covers: ETL-107 — reservations survive directory changes and exhaustion fails."""
     seed = [r for r in identity.seed() if r.ori7 == "NV00201"]
     taken = {"NV00201Z" + c for c in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
     allocated = identity.allocate(seed, occupied=taken)
@@ -95,6 +100,7 @@ def test_reservations_survive_directory_changes_and_exhaustion_fails():
 
 
 def test_directory_reservations_in_both_writers(monkeypatch):
+    """Covers: ETL-107 — directory reservations in both writers."""
     from unittest.mock import Mock
     from tests.support.return_a_identity import green_bay_owners
     from data_ingestion_toolbox.fbi_ucr.silver_fbi.transform import _load_agencies

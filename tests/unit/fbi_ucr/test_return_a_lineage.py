@@ -12,6 +12,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_rebuild_reads_only_referenced_lines_without_assigning_codes(monkeypatch):
+    """Covers: ETL-121 — rebuild reads only referenced lines without assigning codes."""
     sample = (
         Path(__file__).parents[2] / "fixtures/fbi_ucr/return_a/reta-2023-sample.txt"
     )
@@ -60,6 +61,7 @@ def test_rebuild_reads_only_referenced_lines_without_assigning_codes(monkeypatch
 
 
 def test_missing_evidence_comes_from_both_fact_tables_including_old_captures():
+    """Covers: ETL-121 — missing evidence comes from both fact tables including old captures."""
     capture, run = uuid4(), uuid4()
     cursor = Mock()
     cursor.fetchall.return_value = [(capture, "2026-08-01", 2023, run, [3, 8])]

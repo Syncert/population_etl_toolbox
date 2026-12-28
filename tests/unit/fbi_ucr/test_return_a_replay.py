@@ -16,6 +16,7 @@ pytestmark = pytest.mark.unit
 def test_stored_replay_uses_original_id_and_skips_bytes_when_current(
     monkeypatch, prior
 ):
+    """Covers: ETL-122 — stored replay uses original id and skips bytes when current."""
     factory = MagicMock()
     capture = uuid4()
     control = MagicMock()
@@ -70,6 +71,7 @@ def test_stored_replay_uses_original_id_and_skips_bytes_when_current(
 
 
 def test_failed_run_creation_releases_lock(monkeypatch):
+    """Covers: ETL-122 — failed run creation releases lock."""
     factory = MagicMock()
     control = MagicMock()
     control.start_run.side_effect = ValueError("run start")

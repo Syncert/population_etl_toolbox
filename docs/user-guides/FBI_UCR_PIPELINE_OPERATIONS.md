@@ -91,53 +91,70 @@ arson, and the rape definition changed in 2013.
   `silver_fbi.slice_quarantine` as `negative_measure_value`; they are never
   published, and never rewritten to zero.
 
-## Return A agencies that share a code (parser contract v2)
+## Return A agencies that share a code (parser contract v3)
 
-The Return A file names an agency by seven characters. From 2017 some small
-agencies (a prosecutor, a university, a state hospital) share them with a
-city police department: `NV00201` is Las Vegas Metro and the City of Las
-Vegas Department of Public Safety, `MA01301` is Boston and Suffolk
-University. Up to parser contract `fbi-return-a-v1` the loader kept the
-file's last line per code, so about 50 police departments vanished from
-2017 and the county rates of about 41 counties were too low.
+The seven-character agency field can name more than one organization.
+Version 1 kept the last line. Version 2 elected a keeper in each file.
+Across 2015–2025, 204 prefixes were shared and 1,285 of 1,728 shared
+prefix-years tied at zero residents. One year's population cannot establish
+ownership.
 
-From `fbi-return-a-v2` every line loads. The line serving the most residents
-keeps the code (`NV0020100` is Las Vegas Metro again); each other line gets a
-marked code, the seven characters plus `Z` and one character chosen from its
-name (for example `NV00201Z7`), the same every year. A `Z` in the last two
-places of an ORI is therefore ours, never the FBI's.
+`fbi-return-a-v3-owners-1` uses the packaged
+[agency crosswalk](../../src/data_ingestion_toolbox/fbi_ucr/return_a/agency_codes.csv).
+It proposes 514 permanent identities and four additional spellings. Review
+these assignments against existing verified warehouse and directory evidence
+before deployment. Use the first year, physical line and SHA-256 to trace
+each proposal. The group and county list support review. Different agencies
+often share both.
 
-`control.fbi_return_a_state_total` records, per year and state, the file's
-lines, the agencies loaded and their reported offenses. DQ-FBI-016 fails a
-state-year whose lines and agencies differ, and compares the offenses with
-the CDE's state row: beyond 25 offenses or 2 percent it warns, beyond 10
-percent it fails, naming each state-year. Its thresholds were set before
-the first full v2 load and may need adjusting after it.
+- An ordinary single agency keeps its seven characters plus `00` through a
+  spelling change. For a known shared prefix, every source name must match a
+  recorded spelling after case and whitespace normalization. Unknown sharing
+  or a new spelling stops the year for review. Facts retain the original name.
+- The 199 prefixes with a prior sole name reserve `00` for that owner.
+  Las Vegas Metro keeps `NV0020100` and Boston keeps `MA0130100`. An absent
+  agency has no facts or links that year. Its sibling keeps its own code.
+  Five prefixes first appeared with multiple tied labels. Leave `00` unused
+  on `AR02815`, `AZ00799`, `FDLK240`, `TX22728` and `VADI001` pending review.
+- The year transaction seeds `control.fbi_return_a_agency_code` for all
+  known owners, including those absent from that file. Synthetic preferences
+  use `Z` or `Y` and a digit or letter. A directory collision at allocation
+  takes the first free slot after reserving the other preferences. Exhaustion
+  or a later CDE claim stops the writer. Check the mapping to identify a
+  synthetic ORI. No suffix range is guaranteed free.
+- Preserve all existing keys, assignments, first evidence and aliases.
+  Add reviewed names in the pipe-separated aliases field. For a new agency,
+  append a new key and unused preference. On newly shared prefixes include
+  the previous owner and historical spellings. Bump `PARSER_VERSION` for
+  every seed revision and replay the affected years. Before a reset, compare
+  actual allocations to the CSV and carry any directory-driven overrides
+  into the reviewed seed. Capture export omits the control table.
 
-Which line keeps a shared code is decided each year by residents, so if the
-FBI ever gave the other agency more residents than the police department,
-the code's series would change agency that year without any sum showing it.
-DQ-FBI-016 therefore also warns on every shared code whose keeping agency's
-name differs between years (a rename warns too).
+Byte-identical repeats count once at the final physical occurrence. Distinct
+lines for the same name or resolved owner stop the year. The log gives
+capture, year, lines and checksums. Earlier accepted facts survive rollback.
+The 2015–2025 archive review found 609 such conflicting pairs across all nine
+years from 2017 through 2025. These years require separate adjudication.
+The identity crosswalk does not choose winning figures.
 
-A line repeating another line's agency and figures byte for byte (the same
-checksum) is counted once. Two lines with the same code and name but
-different figures stop that year: the load records it `load_failed`, names
-both lines and their checksums, and leaves the year's facts as they were. A
-person decides which line is right; the loader never picks one.
+DQ-FBI-016 reconciles lines to agencies plus exact repeats, recounts agencies
+and reported offenses from the facts and compares only whole CDE years.
+A state gap beyond 25 offenses or 2 percent warns and beyond 10 percent
+fails. Use numeric state 26 for Nebraska (`NB` in the file, `NE` at CDE).
+A missing keeper on a present prefix or a label outside its aliases warns.
 
-The state comparison uses only state-years the CDE publishes for all twelve
-months, and takes each agency's state from the file's numeric state code
-(positions 2-3), not from the ORI: the FBI's record description spells
-Nebraska `NB`, the CDE `NE`. DQ-FBI-016 also counts each product-year's
-agencies and reported offenses again from the agency facts, so a fact lost
-after the load fails it even though the stored counters still agree.
+The rerunnable FBI schema upgrades existing source rows to physical
+`ori7` and line checksum under the original capture and index. Assigned
+`subject_code` and `transformation_version` remain on the facts. DQ-FBI-015
+checks the physical reference and prefix. Backfill follows missing references
+in both fact tables, including earlier captures for unchanged facts.
 
-To reread the stored files after a parser-contract change without asking
-the FBI, run the load with `--from-stored`. It reads each year's file from
-`raw_capture` (the capture the ledger last loaded), stores it again under
-the new contract with the same bytes, and diffs it like any revised file:
-only rows that change are written.
+Use `--from-stored` only when the standing release's year ledger points
+to the desired captures. A raw export or restored blob alone is insufficient.
+Replay keeps the capture ID, retrieval time, revision and original payload
+contract. The year ledger records the new interpretation. An up-to-date
+year skips payload reads. A missing ledger link, wrong endpoint or checksum
+error fails without downloading.
 
 ```bash
 docker exec docker-airflow-scheduler-1 \

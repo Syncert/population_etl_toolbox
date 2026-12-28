@@ -1250,11 +1250,13 @@ docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.cens
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1980
 
 # FBI Return A master files: every agency's monthly offenses, one national
-# file a year. Apply migration 040 first. Resumes by year; a rerun skips a
-# year already loaded from the same file. Then back to 1985 the same way.
+# file a year. Apply the current FBI schema and review agency_codes.csv
+# before reset, preserving any local collision overrides. The first load
+# seeds owners. See the FBI operations guide for unresolved 2017–2025
+# conflicts. A disputed year rolls back even with a valid identity seed.
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015
-# After a parser-contract change, reread the stored files instead of
-# downloading them again (no request to the FBI):
+# After a contract change, reuse ledger-linked captures without downloading.
+# Restoring raw captures alone does not restore the standing year ledger.
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015 --from-stored
 
 # LEHD LODES history: every state, 2002 onwards. Optional: the DAG's
