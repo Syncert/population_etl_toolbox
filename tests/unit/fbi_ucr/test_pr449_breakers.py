@@ -90,7 +90,8 @@ def test_start_stop_six_references_at_three_years_and_both_cutoffs(year, directi
 
 @pytest.mark.parametrize("reference", [0, 19])
 def test_small_median_is_never_flagged_but_sql_uses_it_for_the_county(reference):
-    # ADR-0012 calls this unjudged. SQL's judged check counts months only.
+    # Judged on six reference months even under 20: never flagged itself,
+    # but its reference median counts towards the county (ADR-0012, as amended).
     """Covers: ETL-107 — small median is never flagged but sql uses it for the county (Codex, PR 449 review)."""
     small = judge({2021: _months(*([reference] * 6)), 2022: _months(0, 220, 220)})
     assert small[2022] == Usual(reference, 6, True, ())
