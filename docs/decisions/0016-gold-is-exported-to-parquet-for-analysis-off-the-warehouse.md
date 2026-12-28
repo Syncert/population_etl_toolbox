@@ -293,20 +293,19 @@ if an unfinished pass wrote it (the run stopped between moving it in and
 publishing), otherwise to `superseded/`. A checkpoint whose files are
 exactly the snapshot's belongs to a pass that was published. It is marked
 finished first, whether or not the catalog can be built, so that no later
-pass resumes from it. A file a checkpoint records is taken up again only
-if it still has the size and SHA-256 the checkpoint recorded; otherwise
-it is moved aside and its partition read again. If the catalog cannot be
+pass resumes from it. A missing checkpointed file is rebuilt. A different
+occupant stays in place and fails the dataset. If the catalog cannot be
 built, no file moves and the run exits non-zero, even when it skipped every
 dataset. The command and the hourly run end with the same step, so a
 catalog that could only be put in place at the last try still leaves the
 folder settled.
 
-**The export moves only files it has a record of writing.** Before it
-writes a data file it adds the path to `progress/files_written.txt`; for a
-root older than that list, the manifests name what was exported. A file
-under `data/` or `unpublished/` is moved only if one of those records names
-its exact path, and never if the current manifest names the same path in
-another case (a Windows drive lists a folder as it was first spelled). A
+**The export moves only files it can verify.** After checking a temporary
+copy and before staging it, the writer appends the data path, byte count
+and SHA-256 separated by tabs to `progress/files_written.txt`. Old path-only
+lines can stay. Retirement requires an exact path and matching bytes from
+a verified entry, an unfinished checkpoint or a snapshot manifest. Live
+paths are protected even in another case (Windows preserves spelling). A
 file with a name like the export's that no record names is left where it
 is, and every run prints its path, because a read of the folder counts its
 rows. Under `catalog/` the export removes only an alternate catalog whose
@@ -317,9 +316,11 @@ note, a link) is left where it is. Nothing is deleted except those
 alternates. Older manifests remain as a record of what was exported when;
 only the current one is promised to be readable.
 
-Not supported, and not guarded against: a link or junction placed inside
-the root at a path the export itself uses, and a folder under `data/`
-moved by hand.
+Scans skip symlinks and junctions. Do not move folders by hand. Each copy
+or JSON update uses a fresh, exclusively created `.writing` file. A retry
+reports matching leftovers and leaves them in place. Only metadata uses
+atomic replacement. Staging and publishing refuse to overwrite a file,
+adopt identical bytes and fail the dataset on a mismatch.
 
 **One export at a time per root.** Nothing in the code enforces it. A
 second export, even one that skips every dataset, started while another is
@@ -440,12 +441,13 @@ pilot records the peak. Scratch stays local because converting a partition
 is many small writes, which a share does slowly, and so that the database
 is never read at network speed.
 
-How writes to the share stay correct, in A and in B. It uses only operations SMB does
-reliably, and relies on none it does not:
+Before phase 1, verify no-replace installation on the mount. Windows uses
+rename. The POSIX writer requires hard links within the same filesystem
+and unlinks the source only after the destination exists.
 
 | It does | It never relies on |
 |---|---|
-| Create a new file under a temporary name, then rename it within the same folder | File locks, hard links or symlinks |
+| Create a new file under a unique temporary name and install it within the same folder | File locks or symlinks |
 | Write data files to `unpublished/`, move them into `data/`, then write the manifest and replace `current.json`; build the catalog after it, and move replaced files aside only once that catalog is in place (rule 10) | Timestamps to detect change (it compares the manifest's size and SHA-256) |
 | Skip a file already present with the manifest's size and hash | Overwriting a data file: names are fingerprints, so a name is written once |
 | Verify every copy (size and SHA-256) before it is listed in a manifest | Case-sensitive names, characters Windows forbids, or paths over 240 characters |

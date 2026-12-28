@@ -19,6 +19,7 @@ from data_ingestion_toolbox.analytics_export import (
     export_datasets,
     read_current_manifest,
     scheduled,
+    target,
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from scripts import analytics_export as cli
@@ -124,13 +125,11 @@ def interrupt(patch, root, stop):
         if (name, counts[name]) == stop:
             raise PowerCut
 
-    replace = os.replace
-
-    def swap(src, dst):
+    def swap(install, src, dst):
         path = Path(dst)
         if path == root / MAIN:
             point("built")
-        replace(src, dst)
+        install(src, dst)
         if not path.is_relative_to(root):
             return
         part = path.relative_to(root).parts[0]
@@ -138,7 +137,8 @@ def interrupt(patch, root, stop):
             part = "finished"
         point(part)
 
-    patch.setattr(os, "replace", swap)
+    patch.setattr(os, "replace", partial(swap, os.replace))
+    patch.setattr(target, "_rename_data", partial(swap, target._rename_data))
 
     def after(module, name):
         original = getattr(module, name)

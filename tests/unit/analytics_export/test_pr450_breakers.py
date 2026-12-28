@@ -11,7 +11,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from data_ingestion_toolbox.analytics_export import read_current_manifest
+from data_ingestion_toolbox.analytics_export import read_current_manifest, target
 from data_ingestion_toolbox.analytics_export.export import AnalyticsExportError
 from data_ingestion_toolbox.analytics_export.target import sha256_of
 from scripts import analytics_export as cli
@@ -301,6 +301,10 @@ def test_corrupted_stage_must_not_publish_in_place_of_verified_data(
     (waiting,) = (root / "unpublished").rglob("*.parquet")
     old = read_current_manifest(root).datasets[FACTS.key].files[0]
     shutil.copyfile(root / old.path, waiting)
+    assert cli.main() == 1
+    assert sha256_of(waiting) == old.sha256
+    assert rows(root, MAIN) == manifest_rows(root) == OLD
+    waiting.rename(root / "saved-copy.parquet")
     run()
     actual = rows(root, MAIN)
     item = read_current_manifest(root).datasets[FACTS.key].files[0]
@@ -418,7 +422,7 @@ def test_interleaved_skip_takes_the_writers_file(window, monkeypatch, request, p
     """Covers: ETL-141. Run B starts with A paused at a precise rename in an equal-stamp full."""
     root, gold, run = window
     gold.state = ("2023", "t1")
-    real_replace = os.replace
+    rename_data = target._rename_data
     observed = {}
 
     def skip(path):
@@ -437,13 +441,13 @@ def test_interleaved_skip_takes_the_writers_file(window, monkeypatch, request, p
             if phase == "writing" and area == "unpublished":
                 skip(Path(src))  # closed, verified, immediately before the last rename
             elif area == phase:
-                real_replace(src, dst)
+                rename_data(src, dst)
                 skip(path)
                 return
-        real_replace(src, dst)
+        rename_data(src, dst)
 
     with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", interleave)
+        patch.setattr(target, "_rename_data", interleave)
         if phase == "writing":
             # Changed from the review's original, which recorded exit 1 here:
             # a file still under its temporary name is no longer moved, so
