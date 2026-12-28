@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -29,6 +29,11 @@ MONTHS = (
     / "return_a"
     / "low_report_months.csv"
 )
+#: Every reported month of the agencies behind three county months whose
+#: flag turns on how an agency with a usual month under 20 counts (PR 449
+#: review): Lake County, Ohio, July 2017; Prince George's, Maryland,
+#: September 2022; Benton County, Oregon, April 2022.
+COUNTY_MONTHS = MONTHS.with_name("low_report_county_months.csv")
 RELEASE = "test-low-report"
 PRODUCT = "return_a_violent_crime"
 ANNE_ARUNDEL = "MD0020200"
@@ -44,16 +49,18 @@ def _judge(cursor, extra: tuple[tuple[str, int, int, int], ...] = ()) -> None:
         "CREATE TEMP TABLE low_month_total (ori TEXT, period TEXT,"
         " period_start DATE, data_year INTEGER, offenses NUMERIC) ON COMMIT DROP"
     )
-    with MONTHS.open(newline="") as handle:
-        rows = [
-            (
-                row["ori"],
-                int(row["year"]),
-                int(row["month"]),
-                int(float(row["offenses"])),
+    rows = []
+    for path in (MONTHS, COUNTY_MONTHS):
+        with path.open(newline="") as handle:
+            rows.extend(
+                (
+                    row["ori"],
+                    int(row["year"]),
+                    int(row["month"]),
+                    int(float(row["offenses"])),
+                )
+                for row in csv.DictReader(handle)
             )
-            for row in csv.DictReader(handle)
-        ]
     for ori, year, month, offenses in (*rows, *extra):
         cursor.execute(
             "INSERT INTO low_month_total VALUES (%s, %s, %s, %s, %s)",
@@ -129,7 +136,7 @@ def test_harfords_misses_are_recorded_not_tuned_away(judged: connection) -> None
         ("LA0100200", 2020, 9),  # Lake Charles, Hurricane Laura
         ("LA0550100", 2021, 9),  # Houma, Hurricane Ida
         ("FL0360100", 2022, 10),  # Fort Myers, Hurricane Ian
-        ("HI0050000", 2023, 8),  # Maui, the Lahaina fire
+        ("HI0050000", 2023, 9),  # Maui after the Lahaina fire (0.70 of usual)
     ],
 )
 def test_a_real_fall_in_crime_is_not_flagged(
@@ -171,7 +178,9 @@ def test_an_agency_with_too_few_months_is_not_judged(judged: connection) -> None
         assert cursor.fetchall() == [(Decimal("400"), 0, False)]
 
 
-def _rate_row(cursor, geo_id: str, period: str, oris: list[str]) -> None:
+def _rate_row(
+    cursor, geo_id: str, period: str, oris: list[str], product: str = PRODUCT
+) -> None:
     month, year = (int(part) for part in period.split("-"))
     cursor.execute(
         """
@@ -184,7 +193,7 @@ def _rate_row(cursor, geo_id: str, period: str, oris: list[str]) -> None:
                   '{}', '{}', '{}', '{}')
         """,
         (
-            PRODUCT,
+            product,
             RELEASE,
             geo_id,
             period,
@@ -223,17 +232,115 @@ def test_a_county_month_is_flagged_when_its_thin_agencies_weigh_a_tenth(
             (anne_arundel, "03-2022", [ANNE_ARUNDEL], Decimal("1")),
             (diluted, "03-2022", None, Decimal("1")),
         ]
-        # A second refresh with nothing changed rewrites nothing.
+        # A second refresh with nothing changed rewrites nothing: the stamp
+        # is set back first, since NOW() is the same all transaction long.
         cursor.execute(
-            "SELECT refreshed_at FROM gold_fbi.county_low_report_month"
+            "UPDATE gold_fbi.county_low_report_month"
+            " SET refreshed_at = TIMESTAMPTZ '2000-01-01'"
             " WHERE release_key = %s",
             (RELEASE,),
         )
-        before = cursor.fetchall()
         cursor.execute("SELECT gold_fbi.refresh_county_low_reports(%s)", (PRODUCT,))
         cursor.execute(
             "SELECT refreshed_at FROM gold_fbi.county_low_report_month"
             " WHERE release_key = %s",
             (RELEASE,),
         )
-        assert cursor.fetchall() == before
+        assert cursor.fetchall() == [(datetime(2000, 1, 1, tzinfo=timezone.utc),)]
+
+
+def test_a_corrected_month_takes_its_flag_away(judged: connection) -> None:
+    """Covers: ETL-107 — when a reread corrects a month, the refresh removes
+    the agency month's and the county month's flags; nothing is kept."""
+    anne_arundel = "state:24|county:003"
+    with judged.cursor() as cursor:
+        _rate_row(cursor, anne_arundel, "03-2022", [ANNE_ARUNDEL])
+        cursor.execute("SELECT gold_fbi.refresh_county_low_reports(%s)", (PRODUCT,))
+        assert 3 in _flagged(cursor, ANNE_ARUNDEL, 2022)
+        cursor.execute(
+            "UPDATE low_month_total SET offenses = 900"
+            " WHERE ori = %s AND period = '03-2022'",
+            (ANNE_ARUNDEL,),
+        )
+        cursor.execute("SELECT gold_fbi.judge_return_a_low_months(%s)", (RELEASE,))
+        cursor.execute("SELECT gold_fbi.refresh_county_low_reports(%s)", (PRODUCT,))
+        assert 3 not in _flagged(cursor, ANNE_ARUNDEL, 2022)
+        cursor.execute(
+            "SELECT COUNT(*) FROM gold_fbi.county_low_report_month"
+            " WHERE release_key = %s",
+            (RELEASE,),
+        )
+        assert cursor.fetchone() == (0,)
+
+
+@pytest.mark.parametrize(
+    ("geo_id", "period", "oris", "expected"),
+    [
+        # An agency with six or more reference months counts its reference
+        # median towards the county's usual total even when it is under 20.
+        (
+            "state:39|county:085",
+            "07-2017",
+            "OH0430000 OH0430100 OH0430600 OH0430700 OH0430800 OH0431000"
+            " OH0431100 OH0431200 OH0431800 OH0432100 OH0432200",
+            None,  # 25 of 252: clear (own-year medians would give 238.5, flagged)
+        ),
+        (
+            "state:24|county:033",
+            "09-2022",
+            "MD0170400 MD0170800 MD0170900 MD0171000 MD0171100 MD0171400"
+            " MD0171500 MD0171600 MD0171700 MD0171800 MD0172100 MD0172200"
+            " MD0172300 MD0172600 MD0172700 MD0172800 MD0173100 MD0173900"
+            " MD0174100 MDMSP0300",
+            None,  # 172 of 1,729.5: clear (own-year: 1,717, flagged)
+        ),
+        (
+            "state:41|county:003",
+            "04-2022",
+            "OR0020000 OR0020100 OR0020200 OR0020400 OR002SP00",
+            (["OR002SP00"], Decimal("21"), Decimal("210")),  # exactly a tenth
+        ),
+    ],
+)
+def test_the_county_total_uses_every_judged_agencys_reference_median(
+    judged: connection,
+    geo_id: str,
+    period: str,
+    oris: str,
+    expected: tuple[list[str], Decimal, Decimal] | None,
+) -> None:
+    """Covers: ETL-107 — the county's usual total is each agency's reference
+    median whenever it has six reference months, the same "usual" the agency
+    flag uses; its own year's median stands in only with fewer (PR 449)."""
+    with judged.cursor() as cursor:
+        _rate_row(cursor, geo_id, period, oris.split())
+        cursor.execute("SELECT gold_fbi.refresh_county_low_reports(%s)", (PRODUCT,))
+        cursor.execute(
+            "SELECT low_report_oris, low_report_usual, county_usual"
+            " FROM gold_fbi.county_low_report_month"
+            " WHERE release_key = %s AND geo_id = %s AND period = %s",
+            (RELEASE, geo_id, period),
+        )
+        row = cursor.fetchone()
+    if expected is None:
+        assert row is None
+    else:
+        assert row is not None
+        assert (row[0], Decimal(row[1]), Decimal(row[2])) == expected
+
+
+def test_a_summarized_product_is_never_flagged(judged: connection) -> None:
+    """Covers: ETL-107 — only the Return A products are judged, even when a
+    summarized product's release key and agencies match a flagged month."""
+    with judged.cursor() as cursor:
+        _rate_row(
+            cursor,
+            "state:24|county:003",
+            "03-2022",
+            [ANNE_ARUNDEL],
+            product="summarized_violent_crime",
+        )
+        cursor.execute(
+            "SELECT gold_fbi.refresh_county_low_reports('summarized_violent_crime')"
+        )
+        assert cursor.fetchone() == (0,)

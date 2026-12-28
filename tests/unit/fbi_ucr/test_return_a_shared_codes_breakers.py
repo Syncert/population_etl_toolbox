@@ -388,6 +388,8 @@ def test_q6_nebraska_discrepancy_is_not_silently_skipped(lines, prefix):
     records = _records(2023, line)
     sums = _state_check(records, "NE", _summary("NE", 2023, [100] * 12))
     assert sums.result == "fail"
+    # One gap; the dates line is not counted as one (PR 449 review).
+    assert sums.observed_count == 1
     assert sums.evidence == [
         # 2023 is the newest loaded year here, so its dates lead (12-28).
         "newest year 2023: master file downloaded unknown, CDE refreshed"

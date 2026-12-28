@@ -882,6 +882,13 @@ LANGUAGE plpgsql AS $county_low$
 DECLARE
     flagged BIGINT;
 BEGIN
+    -- Only the Return A products: their agency months are what was judged.
+    -- A summarized product's release key and contributors could otherwise
+    -- match a Return A month by accident (PR 449 review).
+    IF p_product_id NOT IN ('return_a_violent_crime', 'return_a_property_crime') THEN
+        DELETE FROM gold_fbi.county_low_report_month WHERE product_id = p_product_id;
+        RETURN 0;
+    END IF;
     DROP TABLE IF EXISTS pg_temp.county_low_candidate;
     CREATE TEMP TABLE county_low_candidate ON COMMIT DROP AS
     WITH served AS (

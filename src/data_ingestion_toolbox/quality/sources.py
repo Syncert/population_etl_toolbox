@@ -1264,18 +1264,21 @@ def fbi_return_a_agencies_add_up(
     if not cde:
         sum_outcome = RuleOutcome("silver_fbi.fact_crime_observation", "not_applicable")
     else:
-        evidence = failed + warned
+        gaps = failed + warned
         newest_year = max(loaded_years)
-        if any(f" {newest_year}: " in line for line in evidence):
-            evidence.insert(
-                0, _fbi_newest_year_dates(cursor, return_a_keys, newest, newest_year)
-            )
+        # The dates line explains the newest year's gaps; it is not a gap, so
+        # it is not counted and does not take a gap's evidence slot.
+        header = (
+            [_fbi_newest_year_dates(cursor, return_a_keys, newest, newest_year)]
+            if any(f" {newest_year}: " in line for line in gaps)
+            else []
+        )
         sum_outcome = RuleOutcome(
             "silver_fbi.fact_crime_observation",
             "fail" if failed else "warn" if warned else "pass",
-            observed_count=len(evidence),
+            observed_count=len(gaps),
             expected_count=0,
-            evidence=evidence[:EVIDENCE_LIMIT],
+            evidence=header + gaps[:EVIDENCE_LIMIT],
         )
 
     # Compare only prefixes present in the year. A missing keeper leaves

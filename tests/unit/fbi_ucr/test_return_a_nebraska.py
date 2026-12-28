@@ -37,7 +37,7 @@ def _as(numeric: str, letters: str) -> str:
         ("48", "WI", "WI"),  # the ordinary case is unchanged
         ("54", "AM", "AM"),  # American Samoa: not in the contract, kept
         ("55", "GM", "GM"),  # Guam: not in the contract, kept
-        ("98", "FD", "FD"),  # federal: no numeric mapping, kept
+        ("98", "FD", "FD"),  # federal: FS is outside the state contract, kept
     ],
 )
 def test_contract_state_respells_only_into_the_contract(numeric, letters, expected):

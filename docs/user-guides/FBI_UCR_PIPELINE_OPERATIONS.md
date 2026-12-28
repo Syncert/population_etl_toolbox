@@ -189,8 +189,13 @@ Federal agencies carry numeric state code `98` (their state-name field
 reads "FEDERAL") and the ORI letters of the place they sit in, mostly DC and
 Virginia. From `v4-owners-3` their state totals and dropped lines are filed
 under `FS`, the CDE's federal code, which no state's CDE row includes; their
-state link and county lookup still use the ORI letters (they have no
-residents, so they never enter a county rate). Counted into DC and Virginia,
+state link and county lookup still use the ORI letters. A federal agency with
+a county code and a published population of 0 would count towards a county
+rate like any other (the rate tests the population for null, not zero); on
+the 2015-2025 files none of the 34 such agency-years reported offenses. Each
+agency's state is taken from its own full nine-character ORI, so a federal
+and a local agency sharing seven characters (the Tennessee Valley Authority
+and Knoxville in 2025) are each totalled in their own state. Counted into DC and Virginia,
 they had put those states' agency sums up to 24 % above the CDE's rows on the
 12-28 reload. DQ-FBI-016's evidence for the newest year now leads with the
 year's file download date and the CDE's refresh date: the newest master file
