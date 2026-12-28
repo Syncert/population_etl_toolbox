@@ -30,6 +30,8 @@ from tests.unit.analytics_export.test_pr448_breakers import (
 
 pytestmark = pytest.mark.unit
 
+#: Each durable step of a run; `test_pr448_breakers` cuts at the hooks
+#: between them (and at these) for a run that follows a new publication.
 STEPS = (
     "unpublished",
     "progress",
@@ -38,12 +40,9 @@ STEPS = (
     "current.json",
     "finished",
     "_stray_files",
-    "_load_metric_definitions",
     "built",
     "catalog",
-    "_catalog_in_place",
     "superseded",
-    "_move_replaced_aside",
 )
 LATER = [(year, value + 100) for year, value in NEW]
 
@@ -70,53 +69,49 @@ def manifest_rows(root):
         ).fetchall()
 
 
-@pytest.mark.parametrize("same_stamp", [False, True])
-@pytest.mark.parametrize("step", STEPS)
-def test_a_cut_at_every_step_is_put_right_by_one_ordinary_run(
-    window, monkeypatch, step, same_stamp
-):
-    """Covers: ETL-141. Every count of every durable step, until the run no longer reaches
-    it. With `same_stamp` the cut run is a `--full` over rows that changed
-    without a new publication, so the retry skips the dataset: the reader
-    of the folder must then see the old rows alone, never both."""
+def test_a_cut_at_every_step_is_put_right_by_one_ordinary_run(window, monkeypatch):
+    """Covers: ETL-141. Every count of every durable step, until the run no
+    longer reaches it. The cut run is a `--full` over rows that changed
+    without a new publication, so the ordinary run after it skips the
+    dataset: a reader of the folder must then see one set of rows, never
+    both, and a later `--full` must read gold again."""
     root, gold, run = window
-    if same_stamp:
-        gold.state = ("2023", "t1")
+    gold.state = ("2023", "t1")
     pristine = root.parent / "pristine"
     shutil.copytree(root, pristine)
-    cuts = 0
-    for count in range(1, 12):
-        shutil.rmtree(root)
-        shutil.copytree(pristine, root)
-        with monkeypatch.context() as patch:
-            interrupt(patch, root, (step, count))
-            try:
-                run("--full") if same_stamp else run()
-            except PowerCut:
-                cuts += 1
-            else:
-                break
-        at_cut = rows(root, MAIN)
-        assert at_cut in (OLD, NEW), f"{step} {count}: the catalog names a gone file"
+    cuts = []
+    for step in STEPS:
+        for count in range(1, 12):
+            where = f"{step} {count}"
+            shutil.rmtree(root)
+            shutil.copytree(pristine, root)
+            with monkeypatch.context() as patch:
+                interrupt(patch, root, (step, count))
+                try:
+                    run("--full")
+                except PowerCut:
+                    cuts.append(where)
+                else:
+                    break
+            assert rows(root, MAIN) in (OLD, NEW), f"{where}: a view names a gone file"
 
-        run()  # ordinary: no --full
+            run()  # ordinary: no --full
 
-        where = f"{step} {count}"
-        published = manifest_rows(root)
-        assert published in (OLD, NEW), where
-        if not same_stamp:
-            assert published == NEW, where
-        assert rows(root, MAIN) == published, where
-        assert folder_rows(root) == published, where
+            published = manifest_rows(root)
+            assert published in (OLD, NEW), where
+            assert rows(root, MAIN) == published, where
+            assert folder_rows(root) == published, where
 
-        # Rows changed with no new publication: a later --full must read
-        # them, not resume from what the cut pass read.
-        gold.db.execute("UPDATE gold SET value = value + 100")
-        run("--full")
-        assert rows(root, MAIN) == folder_rows(root) == LATER, where
-        assert not list((root / "unpublished").rglob("*.parquet")), where
-        gold.db.execute("UPDATE gold SET value = value - 100")
-    assert cuts, f"the run never reached {step}"
+            # Rows changed with no new publication: a later --full must
+            # read them, not resume from what the cut pass read.
+            gold.db.execute("UPDATE gold SET value = value + 100")
+            run("--full")
+            assert rows(root, MAIN) == folder_rows(root) == LATER, where
+            assert not list((root / "unpublished").rglob("*.parquet")), where
+            gold.db.execute("UPDATE gold SET value = value - 100")
+    reached = {where.split()[0] for where in cuts}
+    assert reached == set(STEPS), f"never reached: {set(STEPS) - reached}"
+    assert len(cuts) >= 19, cuts
 
 
 def test_only_files_the_export_built_are_removed_or_moved(window, monkeypatch):
