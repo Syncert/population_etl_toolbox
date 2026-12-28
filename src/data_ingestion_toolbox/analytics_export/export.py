@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
@@ -22,6 +23,11 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Protocol
 
+from data_ingestion_toolbox.analytics_export.catalog import (
+    CATALOG_DIRECTORY,
+    CATALOG_NAME,
+    build_catalog,
+)
 from data_ingestion_toolbox.analytics_export.decimals import widest_decimal
 from data_ingestion_toolbox.analytics_export.manifest import (
     DatasetState,
@@ -42,6 +48,22 @@ LOGGER = logging.getLogger(__name__)
 
 EXPORT_ROOT_SETTING = "ANALYTICS_EXPORT_ROOT"
 SCRATCH_SETTING = "ANALYTICS_SCRATCH_DIR"
+MEMORY_LIMIT_SETTING = "ANALYTICS_DUCKDB_MEMORY_LIMIT"
+THREADS_SETTING = "ANALYTICS_DUCKDB_THREADS"
+#: DuckDB's own memory while a partition is staged, hashed and written. The
+#: export process peaks at about this much: measured on the FBI history
+#: files of 2026-12-21 (0.6 to 7.7 million rows, 0.5 to 2.6 GB of CSV), it
+#: peaked at 2.1 to 4.1 GB with 4GB and 4 threads, the old setting, and at
+#: 1.07 to 1.12 GB with 1GB and 2 threads, taking 2.1 to 2.4 times as long.
+#: Above the limit DuckDB spills to the scratch folder, so a larger
+#: partition is slower, not refused. The stack shares the PC with other
+#: work (`stack-memory-cap`), so the default is the small one; give a run
+#: more with `--memory-limit` or `ANALYTICS_DUCKDB_MEMORY_LIMIT`.
+DEFAULT_MEMORY_LIMIT = "1GB"
+DEFAULT_THREADS = 2
+_MEMORY_LIMIT = re.compile(
+    r"^[0-9]+(\.[0-9]+)?\s*(KB|MB|GB|KiB|MiB|GiB)$", re.IGNORECASE
+)
 #: Per-dataset checkpoints, so a run that stops part way through a large
 #: dataset resumes at the next partition instead of reading it all again.
 PROGRESS_DIRECTORY = "progress"
@@ -149,11 +171,12 @@ def export_datasets(
     *,
     full: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-    memory_limit: str = "4GB",
-    threads: int = 4,
+    memory_limit: str = DEFAULT_MEMORY_LIMIT,
+    threads: int | str = DEFAULT_THREADS,
     scratch_directory: str | Path | None = None,
     only: Mapping[str, str] | None = None,
     keep_going: bool = False,
+    catalog: Callable[..., Path] = build_catalog,
 ) -> ExportSummary:
     """Bring the files in line with gold, rewriting nothing that is unchanged.
 
@@ -168,8 +191,19 @@ def export_datasets(
     reader's timeout) is recorded as `failed` with its reason and the run
     goes on to the next; nothing of it is published, and its checkpoint is
     kept. Without it, the first failure stops the run.
+
+    The catalog never names a file that is gone (rule 10). After a dataset's
+    new files are named in the manifest, the catalog is rebuilt to name them
+    and only then are the replaced files moved to `superseded/`. A run cut
+    off at any point leaves a catalog whose views all resolve: the one
+    before, whose files have not moved yet, or the one after. When the new
+    catalog cannot be put in place (the old one is held open by another
+    program), the replaced files stay in `data/` until a later catalog is.
     """
     import duckdb
+
+    memory_limit = check_memory_limit(memory_limit)
+    threads = check_threads(threads)
 
     target = open_target(root)
     target.root.mkdir(parents=True, exist_ok=True)
@@ -187,6 +221,9 @@ def export_datasets(
     started = now()
     snapshot_id = started.strftime("%Y%m%dT%H%M%SZ")
     summary = ExportSummary(snapshot_id=None)
+    #: Datasets whose replaced files wait for a catalog that names their
+    #: new ones.
+    deferred: dict[str, tuple[Dataset, DatasetState]] = {}
     try:
         for dataset in datasets:
             prior = current.datasets.get(dataset.key) if current else None
@@ -230,14 +267,82 @@ def export_datasets(
             )
             publish_manifest(target, current)
             _finish_progress(target, dataset)
-            # Rule 10: after the pointer names the new files, the replaced
-            # ones leave `data/`, so a folder read returns current gold.
-            _move_replaced_aside(target, dataset, state)
             summary.snapshot_id = snapshot_id
+            if not _stray_files(target, dataset, state):
+                continue
+            # Rule 10: the replaced files leave `data/`, so a folder read
+            # returns current gold, but only once the catalog in place
+            # names the new ones instead.
+            if _catalog_in_place(catalog, target, current):
+                _move_replaced_aside(target, dataset, state)
+                for waiting in deferred.values():
+                    _move_replaced_aside(target, *waiting)
+                deferred.clear()
+            else:
+                deferred[dataset.key] = (dataset, state)
+        if deferred and current is not None:
+            if _catalog_in_place(catalog, target, current):
+                for waiting in deferred.values():
+                    _move_replaced_aside(target, *waiting)
+            else:
+                LOGGER.warning(
+                    "replaced files of %s stay in data/ until a catalog naming "
+                    "snapshot %s is in place",
+                    ", ".join(sorted(deferred)),
+                    current.snapshot_id,
+                )
     finally:
         engine.close()
         shutil.rmtree(scratch, ignore_errors=True)
     return summary
+
+
+def check_memory_limit(value: str) -> str:
+    """A DuckDB memory limit such as `1GB`, or a refusal. It is written into
+    a `SET` statement, so nothing else is accepted."""
+    text = str(value).strip()
+    if not _MEMORY_LIMIT.match(text):
+        raise AnalyticsExportError(
+            f"memory limit {value!r} is not a size such as 512MB or 2GB"
+        )
+    return text
+
+
+def check_threads(value: int | str) -> int:
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        count = 0
+    if count < 1:
+        raise AnalyticsExportError(f"threads {value!r} is not a whole number from 1")
+    return count
+
+
+def _catalog_in_place(
+    catalog: Callable[..., Path], target: DirectoryTarget, manifest: Manifest
+) -> bool:
+    """Rebuild the catalog for `manifest`; True once it is the catalog in
+    place. False when it could not replace the old one (held open, or the
+    build failed): that catalog still names the files about to be moved."""
+    expected = target.root / CATALOG_DIRECTORY / CATALOG_NAME
+    try:
+        built = catalog(target.root, manifest=manifest)
+    except Exception as error:  # the files and manifest stand without it
+        LOGGER.error("catalog for snapshot %s failed: %s", manifest.snapshot_id, error)
+        return False
+    return built is not None and Path(built) == expected
+
+
+def _stray_files(
+    target: DirectoryTarget, dataset: Dataset, state: DatasetState
+) -> list[str]:
+    """Files under the dataset's folder that the snapshot does not name."""
+    current = {item.path for item in state.files}
+    return [
+        path
+        for path in target.data_files(f"{dataset.source}/{dataset.name}")
+        if path not in current
+    ]
 
 
 def _export_dataset(
@@ -613,10 +718,8 @@ def _move_replaced_aside(
     """Move every file under this dataset's folder that the current snapshot
     does not name into `superseded/`. That covers the files just replaced
     and anything an interrupted run left behind. Nothing is deleted."""
-    current = {item.path for item in state.files}
-    for path in target.data_files(f"{dataset.source}/{dataset.name}"):
-        if path not in current:
-            LOGGER.info("%s moved to %s", path, target.move_aside(path))
+    for path in _stray_files(target, dataset, state):
+        LOGGER.info("%s moved to %s", path, target.move_aside(path))
 
 
 def _partition_path(dataset: Dataset, keys: Mapping[str, Any], fingerprint: str) -> str:

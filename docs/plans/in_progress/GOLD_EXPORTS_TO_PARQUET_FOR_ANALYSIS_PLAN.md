@@ -599,6 +599,28 @@ needed for the prototype:
    against an ordinary folder; the PowerShell wrapper and the mount itself
    have not been run.
 
+## Faults found in the 2026-12-28 FBI reload window (fixed)
+
+1. A command-line run read publication states from the glossary's copy,
+   which had not been harvested after the FBI reread, and skipped FBI as
+   unpublished (`--full` was needed). The command line now reads each
+   source's own `metric_publisher` view; the hourly schedule keeps the
+   one-query copy (`--glossary-states` on the command line).
+2. A run cut off between datasets had moved replaced files to `superseded/`
+   while the catalog, built only at the end of a run, still named them. The
+   catalog is now rebuilt after each changed dataset, before its old files
+   move; a catalog held open keeps them in `data/` until one is in place.
+   The workspace UI catalog (`workspace/build_ui_catalog.py`, outside the
+   repository) is still rebuilt by hand.
+3. The memory watcher stopped the stack at 30.6 GiB during
+   `fbi.observations_history`. DuckDB's default is now 1GB and 2 threads
+   (was 4GB and 4), set by `--memory-limit`/`--threads` or
+   `ANALYTICS_DUCKDB_MEMORY_LIMIT`/`_THREADS`. Measured on the 12-21 FBI
+   files in the cloud: the process peaked at 2.1-4.1 GB before, 1.07-1.12 GB
+   after, 2.1-2.4 times slower. About 4-6 GB of the 12-28 rise is not
+   explained by the export process (guess: Postgres page cache and scratch
+   CSVs); the next window logs `docker stats` to find out.
+
 ## Acceptance criteria
 
 - An export of unchanged gold writes no data file and publishes no new

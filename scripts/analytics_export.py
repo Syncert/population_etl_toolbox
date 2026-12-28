@@ -28,6 +28,12 @@ from data_ingestion_toolbox.analytics_export import (
     read_current_manifest,
     resolve_export_root,
 )
+from data_ingestion_toolbox.analytics_export.export import (
+    DEFAULT_MEMORY_LIMIT,
+    DEFAULT_THREADS,
+    MEMORY_LIMIT_SETTING,
+    THREADS_SETTING,
+)
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import dataset
 from scripts.provision_api_readonly import load_env_file, value
@@ -56,6 +62,25 @@ def connection_factory(values: dict[str, str]):
         )
 
     return connect
+
+
+def build_reader(
+    values: dict[str, str],
+    environment: dict[str, str],
+    *,
+    glossary_states: bool = False,
+) -> PostgresGoldReader:
+    """The reader a command-line run uses. It reads each source's own
+    `metric_publisher` view: a load moves it in the same transaction as its
+    rows, while the glossary's copy follows only after a harvest. On
+    2026-12-28 a normal run skipped an FBI reread as "nothing published"
+    because it read the copy."""
+    timeout = str(environment.get("ANALYTICS_STATEMENT_TIMEOUT_MS") or "").strip()
+    return PostgresGoldReader(
+        connection_factory(values),
+        live_publication_state=not glossary_states,
+        **({"statement_timeout_ms": int(timeout)} if timeout else {}),
+    )
 
 
 def main() -> int:
@@ -102,6 +127,24 @@ def main() -> int:
         "an unchanged partition still keeps its file",
     )
     parser.add_argument(
+        "--glossary-states",
+        action="store_true",
+        help="read each source's publication state from the glossary's copy "
+        "(one query) instead of its own metric_publisher view. Cheaper, but "
+        "the copy lags a load until glossary_harvest runs, and a load it has "
+        "not seen is skipped as unpublished",
+    )
+    parser.add_argument(
+        "--memory-limit",
+        help="DuckDB's memory for staging a partition, for example 512MB or "
+        f"2GB; overrides {MEMORY_LIMIT_SETTING}. Default {DEFAULT_MEMORY_LIMIT}. "
+        "The process peaks near this; more is faster on large partitions",
+    )
+    parser.add_argument(
+        "--threads",
+        help=f"DuckDB threads; overrides {THREADS_SETTING}. Default {DEFAULT_THREADS}",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="read only each source's publication state and say what would be read",
@@ -126,10 +169,16 @@ def main() -> int:
     for key in args.except_dataset:
         dataset(key)  # an unknown name is an error, not a silent no-op
     chosen = [entry for entry in chosen if entry.key not in args.except_dataset]
-    timeout = str(environment.get("ANALYTICS_STATEMENT_TIMEOUT_MS") or "").strip()
-    reader = PostgresGoldReader(
-        connection_factory(values),
-        **({"statement_timeout_ms": int(timeout)} if timeout else {}),
+    reader = build_reader(values, environment, glossary_states=args.glossary_states)
+    memory_limit = (
+        args.memory_limit
+        or str(environment.get(MEMORY_LIMIT_SETTING) or "").strip()
+        or DEFAULT_MEMORY_LIMIT
+    )
+    threads = (
+        args.threads
+        or str(environment.get(THREADS_SETTING) or "").strip()
+        or DEFAULT_THREADS
     )
 
     if args.dry_run:
@@ -164,6 +213,8 @@ def main() -> int:
         scratch_directory=args.scratch
         or environment.get("ANALYTICS_SCRATCH_DIR")
         or None,
+        memory_limit=memory_limit,
+        threads=threads,
         # A dataset that fails is reported below; the others still run.
         keep_going=True,
     )

@@ -71,9 +71,14 @@ class PostgresGoldReader:
         connection_factory: Callable[[], Any],
         *,
         statement_timeout_ms: int = DEFAULT_STATEMENT_TIMEOUT_MS,
+        live_publication_state: bool = False,
     ) -> None:
         self._connection_factory = connection_factory
         self._statement_timeout_ms = int(statement_timeout_ms)
+        # True: each source's own `metric_publisher` view, which a load
+        # moves in the same transaction as its rows. False: the glossary's
+        # copy, one cheap query, which lags until `glossary_harvest` runs.
+        self._live_publication_state = bool(live_publication_state)
         self._connection: Any = None
         # One read of each source's publication state per run. A publisher
         # view aggregates over the source's facts (48 s for govfin on
@@ -125,10 +130,24 @@ class PostgresGoldReader:
         358 s on OFFICE_LAB, 2026-12-12. The copy is the same rows, taken
         by `glossary_harvest` within minutes of a publication and by the
         nightly reconciliation; a source it has not taken yet is read from
-        its view. Either way the pair is the newest row's, so the two agree.
+        its view. Either way the pair is the newest row's, so the two agree
+        once the harvest has run.
+
+        Until then the copy is older than the view. A load run outside its
+        DAG emits no harvest event, and a stack stopped after a load never
+        runs the nightly reconciliation: on 2026-12-28 the FBI reread
+        published again (its `publish` stamps the load's time) while the
+        copy still said 2026-12-15,
+        and a normal export skipped every FBI dataset as unpublished. With
+        `live_publication_state` the view is read instead (one query per
+        source, cached for the run), as the command line does by default.
         """
         if schema in self._publisher_states:
             return self._publisher_states[schema]
+        if self._live_publication_state:
+            state = self._read_publisher_state(schema)
+            self._publisher_states[schema] = state
+            return state
         if self._catalog_states is None:
             self._catalog_states = self._read_catalog_states()
         state = self._catalog_states.get(schema)
