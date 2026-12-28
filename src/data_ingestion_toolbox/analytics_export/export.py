@@ -44,6 +44,8 @@ from data_ingestion_toolbox.analytics_export.target import (
     UNPUBLISHED_DIRECTORY,
     SUPERSEDED_DIRECTORY,
     DirectoryTarget,
+    ExportTargetError,
+    announce_placing_again,
     open_target,
     sha256_of,
 )
@@ -72,7 +74,7 @@ _MEMORY_LIMIT = re.compile(
 #: dataset resumes at the next partition instead of reading it all again.
 PROGRESS_DIRECTORY = "progress"
 _CHECKPOINT_EVERY = 10
-#: Every data file the export has written, one path a line, never rewritten.
+#: One verified copy per line: data path, byte count and SHA-256, tab-separated.
 WRITTEN_LIST = f"{PROGRESS_DIRECTORY}/files_written.txt"
 #: A data file's name: the fingerprint of its rows. Only a file so named,
 #: at a path a manifest of this root or the export's list of written files records, is the
@@ -225,6 +227,8 @@ def export_datasets(
 
     target = open_target(root)
     target.root.mkdir(parents=True, exist_ok=True)
+    target.report_temporaries(PROGRESS_DIRECTORY, MANIFEST_DIRECTORY, CATALOG_DIRECTORY)
+    announce_placing_again()
     # Scratch is local and outside the root (rule 8): converting a partition
     # is many small writes, and the root may be a network share.
     scratch = Path(
@@ -285,6 +289,14 @@ def export_datasets(
             summary.outcomes.append(outcome)
             if state is None:
                 continue
+            try:
+                _promote(target, state)
+            except ExportTargetError as error:
+                if not keep_going:
+                    raise
+                outcome.status = "failed"
+                outcome.error = str(error)
+                continue
             datasets_now = dict(current.datasets) if current else {}
             datasets_now[dataset.key] = state
             current = Manifest(
@@ -292,14 +304,7 @@ def export_datasets(
                 created_at=started.isoformat(),
                 datasets=datasets_now,
             )
-            for item in state.files:  # new files enter data/ ...
-                if target.exists(_staged(item.path)):
-                    target.move(_staged(item.path), DATA_DIRECTORY)
-                elif not target.exists(item.path):  # another run moved it
-                    raise AnalyticsExportError(
-                        f"{item.path} is gone; is another export running?"
-                    )
-            publish_manifest(target, current)  # ... as the manifest names them
+            publish_manifest(target, current)
             _finish_progress(target, dataset.key)
             summary.snapshot_id = snapshot_id
             if _stray_files(target, current, state):
@@ -321,6 +326,26 @@ def _staged(path: str) -> str:
     return UNPUBLISHED_DIRECTORY + path[len(DATA_DIRECTORY) :]
 
 
+def _promote(target: DirectoryTarget, state: DatasetState) -> None:
+    """Check the entire dataset before the first move. Never replace a live file."""
+    ready = []
+    for item in state.files:
+        staged = _staged(item.path)
+        waiting = target.exists(staged)
+        if waiting:
+            _verify(target, staged, item)
+        if target.exists(item.path):
+            _verify(target, item.path, item)
+        elif waiting:
+            ready.append(staged)
+        else:
+            raise AnalyticsExportError(
+                f"{item.path} is gone; is another export running?"
+            )
+    for staged in ready:
+        target.move(staged, DATA_DIRECTORY)
+
+
 def _settle(
     catalog: Callable[..., Path],
     target: DirectoryTarget,
@@ -340,7 +365,11 @@ def _settle(
     # was published must not be resumed by a later one.
     unfinished = set() if state else _unfinished_files(target, manifest)
     try:
-        in_place = manifest is None or _catalog_in_place(catalog, target, manifest)
+        in_place = (
+            _catalog_in_place(catalog, target, manifest)
+            if manifest is not None
+            else not alternates(target.root)
+        )
     except Exception as failure:  # the files and manifest stand without it
         LOGGER.error("the catalog could not be built: %s", failure)
         in_place, error = False, f"{type(failure).__name__}: {failure}"
@@ -406,11 +435,17 @@ def _stray_files(
     target: DirectoryTarget, manifest: Manifest | None, state: DatasetState | None
 ) -> list[str]:
     """Files under `data/` (one dataset's, given `state`) named as the
-    export names its files that `manifest` does not name. A path that
-    differs from a named one only by case is the named file itself on a
-    Windows drive, so it is never one of these."""
+    export names its files that `manifest` does not name. Windows aliases
+    can protect a live file, never establish ownership of a stray."""
     states = manifest.datasets.values() if manifest else ()
-    named = {item.path.casefold() for each in states for item in each.files}
+    root = target.root.absolute().as_posix().removeprefix("//?/").casefold()
+
+    def live_name(path: str) -> str:
+        path = path.replace("\\", "/").removeprefix("//?/").casefold()
+        path = path.removeprefix(root.rstrip("/") + "/")
+        return "/".join(part.rstrip(". ") for part in path.split("/"))
+
+    named = {live_name(item.path) for each in states for item in each.files}
     folder = f"{DATA_DIRECTORY}/{state.source}/{state.dataset}" if state else ""
     return [
         path
@@ -433,23 +468,50 @@ def unrecorded_files(root: str | Path) -> list[str]:
 
 
 def _recorded(target: DirectoryTarget, paths: Sequence[str]) -> set[str]:
-    """Those of `paths` (under `data/`) that this root's own records name:
-    the list of files the export has written (`WRITTEN_LIST`, added to
-    before each file is), or a manifest, for a root older than that list.
-    Only such a file is the export's; one that merely has a name like its
-    files is not. Read only when there is something to prove, the newest
-    manifest first."""
+    """Match each physical candidate independently, including staging mirrors.
+
+    Legacy path-only entries prove nothing by themselves. A checkpoint or
+    historical manifest can still identify the bytes of an older export.
+    """
     wanted = set(paths)
-    found = wanted & set((target.read_text(WRITTEN_LIST) or "").splitlines())
+    found: set[str] = set()
+
+    def check(path: str, size: int, digest: str) -> None:
+        if not path.startswith(DATA_DIRECTORY + "/"):
+            return
+        for place in (path, _staged(path)):
+            if (
+                place in wanted
+                and place not in found
+                and target.matches(place, size, digest)
+            ):
+                found.add(place)
+
+    for line in (target.read_text(WRITTEN_LIST) or "").splitlines():
+        fields = line.split("\t")
+        if len(fields) == 3 and fields[1].isdecimal():
+            check(fields[0], int(fields[1]), fields[2])
+    for name in target.files(PROGRESS_DIRECTORY):
+        if found == wanted:
+            return found
+        if name.endswith(".json"):
+            progress = _unfinished(target, Path(name).stem)
+            if progress:
+                for item in progress["files"]:
+                    check(item["path"], item["bytes"], item["sha256"])
     for name in reversed(target.files(MANIFEST_DIRECTORY)):
         if found == wanted:
             break
+        if not name.endswith(".json"):
+            continue
         try:
-            datasets = json.loads(target.read_text(name) or "{}")["datasets"]
-            for state in datasets.values():
-                found |= wanted & {item["path"] for item in state["files"]}
+            previous = Manifest.from_json(target.read_text(name) or "{}")
         except (ValueError, KeyError, TypeError, AttributeError):
             continue  # not a manifest
+        if name == f"{MANIFEST_DIRECTORY}/{previous.snapshot_id}.json":
+            for state in previous.datasets.values():
+                for item in state.files:
+                    check(item.path, item.bytes, item.sha256)
     return found
 
 
@@ -633,19 +695,19 @@ def _export_dataset(
         )
         checksum = sha256_of(built)
         size = built.stat().st_size
-        placed = _where(target, relative)
-        if placed is None:
+        if _where(target, relative) is None:
             # Not into data/: a reader of the folder would see these rows
             # beside the ones they replace until the manifest is published.
-            target.append_line(WRITTEN_LIST, relative)  # before it exists
-            target.put_file(built, _staged(relative), sha256=checksum)
+            target.put_file(
+                built,
+                _staged(relative),
+                sha256=checksum,
+                on_verified=lambda: target.append_line(
+                    WRITTEN_LIST, f"{relative}\t{size}\t{checksum}"
+                ),
+            )
             outcome.files_written += 1
             outcome.bytes_written += size
-        else:
-            # Same rows as a file already written (an earlier run stopped
-            # before publishing). Its bytes are what the manifest records.
-            checksum = sha256_of(target.root / placed)
-            size = target.size(placed)
         files.append(
             PartitionFile(
                 keys=dict(keys),
@@ -700,25 +762,20 @@ def _where(target: DirectoryTarget, path: str) -> str | None:
     return None
 
 
+def _verify(target: DirectoryTarget, place: str, item: PartitionFile) -> None:
+    if not target.matches(place, item.bytes, item.sha256):
+        raise ExportTargetError(
+            f"{place} does not match the expected size and SHA-256; left in place"
+        )
+
+
 def _intact(target: DirectoryTarget, item: PartitionFile) -> bool:
-    """True when the file a checkpoint records is there with the bytes it
-    recorded. One that differs is moved to `superseded/` and its partition
-    is read again: it would otherwise be published under a checksum it
-    does not have."""
+    """Resume only verified files. A different occupant is not ours to move."""
     place = _where(target, item.path)
     if place is None:
         return False
-    if (
-        target.size(place) == item.bytes
-        and sha256_of(target.root / place) == item.sha256
-    ):
-        return True
-    LOGGER.warning(
-        "%s is not the file its checkpoint recorded; moved to %s",
-        place,
-        target.move(place, SUPERSEDED_DIRECTORY),
-    )
-    return False
+    _verify(target, place, item)
+    return True
 
 
 def _older(published: tuple[str | None, str | None], prior: DatasetState) -> bool:
@@ -916,12 +973,12 @@ def _move_replaced_aside(
     staged files no unfinished pass names go to `superseded/` too. Only a
     file the root's records name is moved (`_recorded`), and none is deleted."""
     strays = _stray_files(target, manifest, state)
-    waiting = {
-        DATA_DIRECTORY + path[len(UNPUBLISHED_DIRECTORY) :]: path
+    idle = [
+        path
         for path in (() if state else target.files(UNPUBLISHED_DIRECTORY))
         if _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
-    }
-    idle = [path for path in waiting if path not in unfinished]
+        and DATA_DIRECTORY + path[len(UNPUBLISHED_DIRECTORY) :] not in unfinished
+    ]
     ours = _recorded(target, [*strays, *idle]) if strays or idle else set()
     for path in strays:
         if path in ours:
@@ -929,7 +986,7 @@ def _move_replaced_aside(
             LOGGER.info("%s moved to %s", path, target.move(path, to))
     for path in idle:
         if path in ours:
-            target.move(waiting[path], SUPERSEDED_DIRECTORY)
+            target.move(path, SUPERSEDED_DIRECTORY)
     left = len(strays) + len(idle) - len(ours)
     if left:
         LOGGER.warning(
