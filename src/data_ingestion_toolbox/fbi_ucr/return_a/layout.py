@@ -181,6 +181,9 @@ class ReturnARecord:
     line_sha256: str = ""
     #: The file's numeric state code (positions 2-3), as read.
     numeric_state: str = ""
+    #: Parser-certified absence of monthly evidence, with a usable months header.
+    #: A hand-built record without the original cards cannot qualify.
+    can_discard: bool = False
 
     @property
     def ori(self) -> str:
@@ -247,6 +250,26 @@ def _card(block: str, card: int) -> tuple[int | None, ...]:
     )
 
 
+def _empty_month(block: str) -> bool:
+    """The raw block has neither a return nor figures, even on an inactive card.
+
+    Ignore only the update date and P/T indicators. Unavailable cards can
+    still say PPPP. An inclusion reference, adjustment, reported zero or
+    unusable officer card (8) must survive review. Positions 18–577 include
+    all four 28-field cards. The last 13 bytes are officers killed (3 + 3)
+    and assaulted (7). Never sum fields that could cancel each other out.
+    """
+    if block[:2].strip(" 0") or block[8:13].strip(" 04"):
+        return False
+    if not block[17:].strip(" 0"):
+        return True
+    # Signed fields also allow punched positive and negative zero.
+    return not block[577:].strip(" 0") and all(
+        not block[i : i + 4].strip(" 0") and block[i + 4] in " 0{}"
+        for i in range(17, 577, FIELD_WIDTH)
+    )
+
+
 def _month(block: str, month: int) -> MonthCards:
     types = block[8:13]
     for card_type in types[:4]:
@@ -279,20 +302,15 @@ def parse_record(line: str, line_number: int) -> ReturnARecord:
     if not (ori7[:2].isalpha() and ori7[:2].isupper()):
         raise ReturnARecordError(f"line {line_number}: invalid ORI {ori7!r}")
     try:
-        months_reported = decode_unsigned(_at(line, 42, 43)) or 0
+        months_reported = decode_unsigned(_at(line, 42, 43))
         groups = (_slice(line, 45), _slice(line, 60), _slice(line, 75))
         slices = tuple(item for item, _ in groups if item is not None)
         countyless_population = sum(population for _, population in groups)
-        months = tuple(
-            _month(
-                line[
-                    HEADER_LENGTH + index * MONTH_LENGTH : HEADER_LENGTH
-                    + (index + 1) * MONTH_LENGTH
-                ],
-                index + 1,
-            )
-            for index in range(12)
-        )
+        blocks = [
+            line[start : start + MONTH_LENGTH]
+            for start in range(HEADER_LENGTH, RECORD_LENGTH, MONTH_LENGTH)
+        ]
+        months = tuple(_month(block, i) for i, block in enumerate(blocks, 1))
     except ValueError as error:
         raise ReturnARecordError(f"line {line_number} ({ori7}): {error}") from error
     year = int(_at(line, 14, 15))
@@ -303,7 +321,12 @@ def parse_record(line: str, line_number: int) -> ReturnARecord:
         population_group=_at(line, 11, 12).strip(),
         data_year=year + (1900 if year >= 60 else 2000),
         covered_by=covered_by,
-        months_reported=months_reported,
+        months_reported=months_reported or 0,
+        can_discard=(
+            months_reported is not None
+            and months_reported <= 12
+            and all(_empty_month(block) for block in blocks)
+        ),
         agency_name=_at(line, 121, 144).strip(),
         county_slices=slices,
         months=months,

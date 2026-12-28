@@ -7,6 +7,10 @@ the layout guide is `master_files/reta/reta-help.zip`.
 
 - `Ret A Rec Descrip.pdf`, `Ret A negative entries.pdf`: the contents of
   `reta-help.zip`, unchanged (record layout with field positions; overpunch table).
+- `reta-2023-american-canyon.txt` contains only original lines 1700–1701 of
+  `reta-2023.txt` (Latin-1, LF). Both name CA02809. The first has zero months
+  and names CA02809 as the covering agency. The second reports 12 months.
+  The pair tests selection in both orders, including exact line checksums.
 - `reta-2023-sample.txt`: 49 whole 7,385-character records copied verbatim from
   `reta-2023.txt` (6.25 MB zipped, 195.7 MB unzipped, 26,490 records), latin-1, LF.
   Every agency in Wisconsin counties 013 (Dane) and 005 (Brown), and the
