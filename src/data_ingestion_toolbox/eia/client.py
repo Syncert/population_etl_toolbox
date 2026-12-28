@@ -38,6 +38,20 @@ class EiaPayloadError(EiaFetchError):
     """A successful response that is not the registered answer."""
 
 
+def refusal_code(raw_bytes: bytes) -> str:
+    """Which system refused a 401/403, from the body alone (never logged).
+
+    EIA's API answers a refused key with JSON (``{"error": {"code": ...}}``);
+    the network in front of it answers with an HTML "Access Denied" page,
+    which says nothing about the key. Naming them apart shows in CI which of
+    the two refused us (2026-12-19: the edge, not the key).
+    """
+    head = raw_bytes[:2048].lstrip().lower()
+    if head.startswith(b"<") and b"access denied" in head:
+        return "edge_refused"
+    return "key_refused"
+
+
 @dataclass(frozen=True)
 class EiaResponse:
     route: str
@@ -130,7 +144,9 @@ class EiaClient:
                     return EiaResponse(route, raw_bytes, headers, 200)
                 if response.status_code in (401, 403):
                     raise EiaFetchError(
-                        route, code="key_refused", status=response.status_code
+                        route,
+                        code=refusal_code(raw_bytes),
+                        status=response.status_code,
                     )
                 if response.status_code != 429 and response.status_code < 500:
                     raise EiaFetchError(
