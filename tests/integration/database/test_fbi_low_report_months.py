@@ -273,6 +273,48 @@ def test_a_corrected_month_takes_its_flag_away(judged: connection) -> None:
         assert cursor.fetchone() == (0,)
 
 
+def test_a_change_in_another_year_takes_both_flags_away(judged: connection) -> None:
+    """Covers: ETL-107 — Anne Arundel's March 2022 is judged against the years
+    around it; when a reread changes those years (here every other year's
+    months fall to 5, a usual under 20), the refresh removes the agency
+    month's flag and the county month's, though March 2022 itself is unchanged."""
+    anne_arundel = "state:24|county:003"
+    with judged.cursor() as cursor:
+        _rate_row(cursor, anne_arundel, "03-2022", [ANNE_ARUNDEL])
+        cursor.execute("SELECT gold_fbi.refresh_county_low_reports(%s)", (PRODUCT,))
+        assert 3 in _flagged(cursor, ANNE_ARUNDEL, 2022)
+        cursor.execute(
+            "SELECT low_report_oris FROM gold_fbi.county_low_report_month"
+            " WHERE release_key = %s AND geo_id = %s AND period = '03-2022'",
+            (RELEASE, anne_arundel),
+        )
+        assert cursor.fetchall() == [([ANNE_ARUNDEL],)]
+        cursor.execute(
+            "SELECT offenses FROM low_month_total WHERE ori = %s AND period = '03-2022'",
+            (ANNE_ARUNDEL,),
+        )
+        march = cursor.fetchone()
+        cursor.execute(
+            "UPDATE low_month_total SET offenses = 5"
+            " WHERE ori = %s AND data_year <> 2022",
+            (ANNE_ARUNDEL,),
+        )
+        cursor.execute("SELECT gold_fbi.judge_return_a_low_months(%s)", (RELEASE,))
+        cursor.execute("SELECT gold_fbi.refresh_county_low_reports(%s)", (PRODUCT,))
+        cursor.execute(
+            "SELECT offenses FROM low_month_total WHERE ori = %s AND period = '03-2022'",
+            (ANNE_ARUNDEL,),
+        )
+        assert cursor.fetchone() == march
+        assert _flagged(cursor, ANNE_ARUNDEL, 2022) == []
+        cursor.execute(
+            "SELECT COUNT(*) FROM gold_fbi.county_low_report_month"
+            " WHERE release_key = %s",
+            (RELEASE,),
+        )
+        assert cursor.fetchone() == (0,)
+
+
 @pytest.mark.parametrize(
     ("geo_id", "period", "oris", "expected"),
     [

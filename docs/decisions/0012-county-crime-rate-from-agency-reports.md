@@ -168,8 +168,9 @@ Houma after Ida (1.15), Fort Myers after Ian (0.96) and Maui in September
 July and August, at 0.11 to 0.17 of usual; its December is normal); the test
 that records the rule says so rather than moving the bar to catch them. On
 the stored files the rule flags 3,753 agency-months across 1,051 agencies
-(Codex's offline replay of the loader's facts, 2026-12-28; covered agencies
-load no facts). The county count is not yet measured on the warehouse.
+(Codex's offline replay of the loader's facts, 2026-12-28; a covered
+agency's months load as not reported, so they add no reported months to any
+median). The county count is not yet measured on the warehouse.
 
 **A known weakness, not tuned for.** A bad stretch longer than about a year
 can hide itself: an agency with eleven good months of 100 in the years
