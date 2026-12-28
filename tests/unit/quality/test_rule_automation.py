@@ -241,8 +241,9 @@ def test_every_block_rule_is_automated_or_states_the_gap() -> None:
     )
     # Employer premiums (DQ-MEPS-001 and -002) make seventy-nine; time use
     # (DQ-ATUS-001 and -002) eighty-one, household debt (DQ-HHDC-001 and
-    # -002) eighty-three, injury deaths (DQ-INJURY-001 and -002) eighty-five.
-    assert len(enforced) == 85, enforced
+    # -002) eighty-three, injury deaths (DQ-INJURY-001 and -002) eighty-five,
+    # the FBI's near-empty month flag (DQ-FBI-017) eighty-six.
+    assert len(enforced) == 86, enforced
 
 
 def test_every_rule_the_operations_guide_names_can_be_selected() -> None:

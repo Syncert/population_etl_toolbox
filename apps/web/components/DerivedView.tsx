@@ -152,6 +152,9 @@ export function AgencyRateValue({
       <span className="subtle">computed from agency reports</span>
       {period ? <span className="subtle"> · {plainPeriods(period)}</span> : null}
       <span className="subtle" data-testid={`${testId}-coverage`}> · {coverageText(row.coverage)}</span>
+      {row.coverage?.low_report_note ? (
+        <span className="subtle" data-testid={`${testId}-low-report`}> · {row.coverage.low_report_note}</span>
+      ) : null}
       {agencies ? <span className="sr-only"> ({agencies})</span> : null}{" "}
       <DraftViewMark pairing={{ status: row.pairing_status, version: row.pairing_version }} />
     </span>

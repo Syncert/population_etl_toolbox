@@ -1639,6 +1639,9 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
     ``refresh_date`` (the newest file's ``Last-Modified``) moves the
     release's refresh date forward, never back.
     """
+    # Months far below an agency's usual (ADR-0012 amendment), read by each
+    # product's rate refresh below.
+    cursor.execute("SELECT gold_fbi.refresh_return_a_low_reports(%s)", (release_key,))
     for product in PRODUCTS:
         cursor.execute(
             """

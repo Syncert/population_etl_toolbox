@@ -191,6 +191,21 @@ they had put those states' agency sums up to 24 % above the CDE's rows on the
 year's file download date and the CDE's refresh date: the newest master file
 is cut before late reports arrive, which the CDE then holds alone.
 
+Months an agency reported far fewer crimes than usual are flagged, not
+changed (ADR-0012, amendment of 2026-12-28). Publishing a Return A release
+runs `gold_fbi.refresh_return_a_low_reports(release_key)` before the rate
+refresh, and `CALL gold_fbi.fill_county_rollups()` runs it for every
+published Return A release, so after a reread either one refreshes the flag.
+Everything comes from the stored facts; nothing is downloaded. To see what
+is flagged:
+
+```sql
+SELECT geo_id, period, low_report_oris, low_report_usual, county_usual
+  FROM gold_fbi.county_low_report_month
+ WHERE product_id = 'return_a_property_crime' AND geo_id = 'state:24|county:003'
+ ORDER BY period;
+```
+
 Nebraska's ORIs begin `NB` (all 3,847 Nebraska lines), the state contract
 has `NE`. The state link, county lookup, county crosswalk and
 `dim_agency.state_code` and the agency version's state name (part of its

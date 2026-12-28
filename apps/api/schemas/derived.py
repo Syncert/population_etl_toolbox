@@ -131,6 +131,12 @@ class DerivedRatioCoverage(BaseModel):
     #: Agencies linked to this county alone whose reports were never loaded.
     #: Any of them refuses the month (``agencies_not_loaded``).
     not_loaded_agencies: list[str] = []
+    #: Agencies behind this month's rate that reported a tenth or less of
+    #: their usual month, when together they make up a tenth or more of the
+    #: county's usual offenses (ADR-0012 amendment, 2026-12-28). The rate
+    #: stays as computed from the published figures; the note says so.
+    low_report_agencies: list[str] = []
+    low_report_note: Optional[str] = None
 
 
 class DerivedRatioObservation(BaseModel):

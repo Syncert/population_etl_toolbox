@@ -419,6 +419,7 @@ def test_the_derived_route_serves_the_county_rate_from_the_warehouse(
     )
     assert "WI0130100" in december.coverage.contributing_agencies
     assert december.coverage.not_loaded_agencies == []
+    assert december.coverage.low_report_note is None
     by_county = {item.geo_name: item for item in months.items}
     assert {"Brown County", "Dane County", "Richland County"} <= set(by_county)
     dane = by_county["Dane County"]

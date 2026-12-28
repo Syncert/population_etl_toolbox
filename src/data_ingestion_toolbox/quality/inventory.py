@@ -2020,6 +2020,44 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         empty_behavior="empty only before the first published release",
     ),
     _obj(
+        "gold_fbi.return_a_agency_usual",
+        "gold",
+        "FBI_UCR",
+        grain="release_key, ori, data_year",
+        lineage="silver_fbi.fact_crime_observation",
+        scope_method="every agency-year of a Return A release: the median of "
+        "its reported months in the other years within three (ADR-0012 "
+        "amendment, 2026-12-28), recomputed by "
+        "gold_fbi.refresh_return_a_low_reports when the release is published "
+        "and by gold_fbi.fill_county_rollups",
+        cadence="per publication",
+        empty_behavior="empty only before the first published Return A release",
+    ),
+    _obj(
+        "gold_fbi.return_a_low_report_month",
+        "gold",
+        "FBI_UCR",
+        grain="release_key, ori, period",
+        lineage="silver_fbi.fact_crime_observation, gold_fbi.return_a_agency_usual",
+        scope_method="the reported agency months at a tenth or less of a "
+        "judged usual month of 20 or more offenses",
+        cadence="per publication",
+        empty_behavior="empty when no agency month is far below its usual",
+    ),
+    _obj(
+        "gold_fbi.county_low_report_month",
+        "gold",
+        "FBI_UCR",
+        grain="product_id, release_key, geo_id, period",
+        lineage="gold_fbi.county_agency_rate_month, gold_fbi.return_a_agency_usual, "
+        "gold_fbi.return_a_low_report_month",
+        scope_method="county months whose contributing agencies far below "
+        "usual make up a tenth or more of their usual offenses, refreshed by "
+        "gold_fbi.refresh_county_agency_rate",
+        cadence="per publication",
+        empty_behavior="empty when no county month is flagged",
+    ),
+    _obj(
         "gold_fbi.product_refresh",
         "gold",
         "FBI_UCR",
@@ -8329,6 +8367,43 @@ ALL_RULES: tuple[QualityRule, ...] = (
             EnforcedGrain(
                 "gold_fbi.derived_calendar_rollup",
                 ("metric_code", "geo_id", "subject_code", "grain", "window_start"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-FBI-017",
+        "BLOCK",
+        "conformance",
+        "A near-empty agency month (ADR-0012 amendment, 2026-12-28) is a "
+        "tenth or less of a judged usual month of 20 or more offenses; an "
+        "agency-year is judged only on six or more reference months; a "
+        "flagged county month names its agencies, whose usual offenses are a "
+        "tenth or more of the county's; each is one row per its grain.",
+        (
+            "gold_fbi.return_a_agency_usual",
+            "gold_fbi.return_a_low_report_month",
+            "gold_fbi.county_low_report_month",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: each table's primary key refuses a second "
+            "row for its grain, and its CHECK refuses a row outside the rule "
+            "(judged exactly when six or more reference months; a flagged "
+            "month at a tenth or less of a usual of 20 or more; a flagged "
+            "county month with agencies weighing a tenth or more). Which "
+            "months are flagged is the refresh's choice; the tests run it on "
+            "the real months of nine agencies."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "gold_fbi.return_a_agency_usual", ("release_key", "ori", "data_year")
+            ),
+            EnforcedGrain(
+                "gold_fbi.return_a_low_report_month", ("release_key", "ori", "period")
+            ),
+            EnforcedGrain(
+                "gold_fbi.county_low_report_month",
+                ("product_id", "release_key", "geo_id", "period"),
             ),
         ),
     ),

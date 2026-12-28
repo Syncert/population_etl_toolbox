@@ -596,8 +596,16 @@ _AGENCY_RATE_COLUMNS = """
     coverage_share::TEXT AS coverage_share,
     coverage_floor::TEXT AS coverage_floor, contributing_oris,
     excluded_multi_county_oris, non_reporting_oris, unknown_population_oris,
-    not_loaded_oris
+    not_loaded_oris, low_report, low_report_oris
 """
+
+#: Beside a county month whose agencies include one that reported far fewer
+#: offenses than its usual (ADR-0012 amendment, 2026-12-28). It says what is
+#: known; the figures stay as the FBI published them.
+LOW_REPORT_NOTE = (
+    "Some police agencies reported far fewer crimes than usual this month, "
+    "so this rate may be too low."
+)
 
 
 def _identity(metric_code: str) -> tuple[str, str]:
@@ -665,6 +673,8 @@ def agency_rate_row(
             non_reporting_agencies=list(row.get("non_reporting_oris") or ()),
             unknown_population_agencies=list(row.get("unknown_population_oris") or ()),
             not_loaded_agencies=list(row.get("not_loaded_oris") or ()),
+            low_report_agencies=list(row.get("low_report_oris") or ()),
+            low_report_note=LOW_REPORT_NOTE if row.get("low_report") else None,
         ),
     )
 
