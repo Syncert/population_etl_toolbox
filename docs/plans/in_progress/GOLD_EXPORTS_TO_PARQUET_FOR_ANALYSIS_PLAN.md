@@ -599,6 +599,80 @@ needed for the prototype:
    against an ordinary folder; the PowerShell wrapper and the mount itself
    have not been run.
 
+## Faults found in the 2026-12-28 FBI reload window (fixed)
+
+1. A command-line run read publication states from the glossary's copy,
+   which had not been harvested after the FBI reread, and skipped FBI as
+   unpublished (`--full` was needed). The command line now reads each
+   source's own `metric_publisher` view; the hourly schedule keeps the
+   one-query copy (`--glossary-states` on the command line).
+2. A run cut off between datasets had moved replaced files to `superseded/`
+   while the catalog, built only at the end of a run, still named them.
+   Now every run, skipped datasets or not, starts by comparing the files on
+   disk with the current manifest (ADR-0016 rule 10): it rebuilds the
+   catalog if the one in place was not built from that manifest
+   (`meta.catalog_build` records the manifest's SHA-256), and only then
+   moves files the manifest does not name out of `data/`. No record of
+   pending work is kept. A catalog held open keeps the files in `data/`
+   until one is in place; a catalog that cannot be built fails the run. A
+   run that changes nothing and finds the catalog already built from the
+   current manifest rebuilds nothing. The workspace UI catalog
+   (`workspace/build_ui_catalog.py`, outside the repository) is still
+   rebuilt by hand.
+4. Found in review: the hourly run read the glossary's copy (12-15) after a
+   command-line run had exported the 12-28 publication, and would have set
+   the manifest back to 12-15 and read FBI again. A copy older than what a
+   dataset was exported with is now checked against the source's own view.
+5. Found in review: when the stack stopped under a run, the rollback on the
+   closed connection raised its own error, which hid the first one and
+   escaped `keep_going`. It is now logged and the dataset fails as any other.
+3. The memory watcher stopped the stack at 30.6 GiB during
+   `fbi.observations_history`. DuckDB's default is now 1GB and 2 threads
+   (was 4GB and 4), set by `--memory-limit`/`--threads` or
+   `ANALYTICS_DUCKDB_MEMORY_LIMIT`/`_THREADS`. Measured on the 12-21 FBI
+   files in the cloud: the process peaked at 2.1-4.1 GB before, 1.07-1.12 GB
+   after, 2.1-2.4 times slower. About 4-6 GB of the 12-28 rise is not
+   explained by the export process (guess: Postgres page cache and scratch
+   CSVs); the next window logs `docker stats` to find out.
+
+6. Found in the second review (2026-12-28):
+   - A run that skipped everything removed every `warehouse-*.duckdb*` file
+     in `catalog/`. It now removes only a file named
+     `warehouse-<snapshot>.duckdb` that records that snapshot inside.
+   - A run cut off before its manifest was published left new files in
+     `data/` beside the rows they replaced. New files are now written to
+     `unpublished/` and enter `data/` as the manifest is published; the
+     next start moves back any that got in without one.
+   - A checkpoint of a pass that had been published could be resumed by a
+     later `--full`, which then published the old values. The next start
+     now marks such a checkpoint finished, and a run that skips a dataset
+     abandons its unfinished pass. Still true: two `--full` runs in a row
+     resume one another (ADR-0016 rule 10, last paragraph).
+   - A catalog that could not be rebuilt on a run that skipped everything
+     printed "skipped" and exited 0. It now exits 1 (the hourly task
+     fails). A catalog only held open by another program still exits 0.
+   - A glossary copy with no publication time no longer clears a known one.
+
+7. Found in the third review (2026-12-28), in the fix for item 6:
+   - The start-of-run check took any file named like the export's as its
+     own, and compared paths case-sensitively, so on Windows a folder
+     spelled in another case had its published files moved. The export now
+     moves only a file it has a record of writing
+     (`progress/files_written.txt`, or a manifest), and never one the
+     current manifest names in any case.
+   - A copy of a catalog named `warehouse-<snapshot>.duckdb` was removed.
+     Only an alternate on the export's own list, with the same SHA-256, is.
+   - After one failed catalog install, a later `--full` could resume a pass
+     that had been published. Such a checkpoint is now retired before the
+     catalog is tried.
+   - A catalog put in place only by the command's last try left replaced
+     files in `data/`. The command and the hourly run now end with the same
+     settling step as the export.
+   - A file put in place of an unpublished one was published under a
+     checksum it did not have. A resumed file is now checked against its
+     checkpoint.
+   - Not built: a lock for one export per root (ADR-0016 rule 10).
+
 ## Acceptance criteria
 
 - An export of unchanged gold writes no data file and publishes no new

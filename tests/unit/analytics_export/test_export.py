@@ -28,6 +28,10 @@ from data_ingestion_toolbox.analytics_export.decimals import (
     sized_decimal,
     widest_decimal,
 )
+from data_ingestion_toolbox.analytics_export.export import (
+    WRITTEN_LIST,
+    unrecorded_files,
+)
 from data_ingestion_toolbox.analytics_export.manifest import MANIFEST_DIRECTORY
 from data_ingestion_toolbox.analytics_export.registry import (
     DATASETS,
@@ -461,23 +465,34 @@ def test_the_manifest_lets_any_reader_list_and_check_the_files(gold, tmp_path):
         assert (tmp_path / item["path"]).stat().st_size == item["bytes"]
 
 
-def test_a_stray_file_from_a_stopped_run_is_moved_aside_at_the_next_change(
+def test_a_stray_file_of_the_exports_own_is_moved_aside_at_the_next_start(
     gold, tmp_path
 ):
-    """Covers: ETL-141 — a stray file from a stopped run is moved aside at the next change."""
+    """Covers: ETL-141 — at the start of a run, even one that reads nothing, a
+    file the export wrote that the snapshot does not name is moved aside. A
+    file it has no record of writing is left, whatever its name."""
     _run(gold, tmp_path)
-    stray = tmp_path / "data/fixture/observations/year=1980/state_fips=55/old.parquet"
+    folder = "fixture/observations/year=1980/state_fips=55"
+    stray = tmp_path / "data" / folder / f"{'0' * 32}.parquet"
     stray.write_bytes(b"left by a run that stopped")
-    gold.db.execute("UPDATE gold SET value = 14 WHERE year = 1990")
-    gold.state = ("2023", "t2")
+    with open(tmp_path / WRITTEN_LIST, "a", encoding="utf-8") as written:
+        written.write(stray.relative_to(tmp_path).as_posix() + "\n")
+    others = [
+        tmp_path / "data" / folder / "notes.parquet",
+        tmp_path / "data" / folder / f"{'1' * 32}.parquet",  # named like ours
+    ]
+    for other in others:
+        other.write_bytes(b"an analyst's own file")
 
-    _run(gold, tmp_path)
+    assert _run(gold, tmp_path).outcomes[0].status == "skipped"
 
-    assert not stray.exists()
-    kept = (
-        tmp_path / "superseded/fixture/observations/year=1980/state_fips=55/old.parquet"
-    )
+    assert not stray.exists() and all(other.exists() for other in others)
+    kept = tmp_path / "superseded" / folder / stray.name
     assert kept.read_bytes() == b"left by a run that stopped"
+    # The one a folder reader would count is reported; the other is no Parquet name of ours.
+    assert unrecorded_files(tmp_path) == [others[1].relative_to(tmp_path).as_posix()]
+    for other in others:
+        other.unlink()
     state = read_current_manifest(tmp_path).datasets["fixture.observations"]
     assert {item.path for item in state.files} == set(_files(tmp_path))
 
@@ -502,6 +517,7 @@ def test_scratch_is_outside_the_root_and_nothing_is_left_in_it(gold, tmp_path):
         "data",
         "manifests",
         "progress",
+        "unpublished",
     ]
 
 
@@ -609,7 +625,9 @@ def test_a_stopped_dataset_resumes_at_the_next_partition(gold, tmp_path):
     with pytest.raises(RuntimeError, match="stack shut down"):
         _run(gold, tmp_path)
     assert read_current_manifest(tmp_path) is None  # nothing published yet
-    assert len(_files(tmp_path)) == 2
+    # Written, and outside data/ until a manifest names them.
+    assert _files(tmp_path) == {}
+    assert len(list((tmp_path / "unpublished").rglob("*.parquet"))) == 2
 
     reads.clear()
     gold.write_csv = lambda *args: (reads.append(dict(args[2])), original(*args))

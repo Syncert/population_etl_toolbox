@@ -40,6 +40,7 @@ class _Summary:
     snapshot_id: str | None
     outcomes: list[_Outcome] = field(default_factory=list)
     files_written: int = 0
+    catalog_error: str | None = None
 
     @property
     def failures(self) -> list[_Outcome]:

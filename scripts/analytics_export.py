@@ -28,6 +28,16 @@ from data_ingestion_toolbox.analytics_export import (
     read_current_manifest,
     resolve_export_root,
 )
+from data_ingestion_toolbox.analytics_export.export import (
+    DEFAULT_MEMORY_LIMIT,
+    DEFAULT_THREADS,
+    MEMORY_LIMIT_SETTING,
+    THREADS_SETTING,
+    install_catalog,
+    skip_decision,
+    unrecorded_files,
+)
+from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import dataset
 from scripts.provision_api_readonly import load_env_file, value
@@ -56,6 +66,25 @@ def connection_factory(values: dict[str, str]):
         )
 
     return connect
+
+
+def build_reader(
+    values: dict[str, str],
+    environment: dict[str, str],
+    *,
+    glossary_states: bool = False,
+) -> PostgresGoldReader:
+    """The reader a command-line run uses. It reads each source's own
+    `metric_publisher` view: a load moves it in the same transaction as its
+    rows, while the glossary's copy follows only after a harvest. On
+    2026-12-28 a normal run skipped an FBI reread as "nothing published"
+    because it read the copy."""
+    timeout = str(environment.get("ANALYTICS_STATEMENT_TIMEOUT_MS") or "").strip()
+    return PostgresGoldReader(
+        connection_factory(values),
+        live_publication_state=not glossary_states,
+        **({"statement_timeout_ms": int(timeout)} if timeout else {}),
+    )
 
 
 def main() -> int:
@@ -102,6 +131,24 @@ def main() -> int:
         "an unchanged partition still keeps its file",
     )
     parser.add_argument(
+        "--glossary-states",
+        action="store_true",
+        help="read each source's publication state from the glossary's copy "
+        "(one query) instead of its own metric_publisher view. Cheaper, but "
+        "the copy lags a load until glossary_harvest runs, and a load it has "
+        "not seen is skipped as unpublished",
+    )
+    parser.add_argument(
+        "--memory-limit",
+        help="DuckDB's memory for staging a partition, for example 512MB or "
+        f"2GB; overrides {MEMORY_LIMIT_SETTING}. Default {DEFAULT_MEMORY_LIMIT}. "
+        "The process peaks near this; more is faster on large partitions",
+    )
+    parser.add_argument(
+        "--threads",
+        help=f"DuckDB threads; overrides {THREADS_SETTING}. Default {DEFAULT_THREADS}",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="read only each source's publication state and say what would be read",
@@ -126,31 +173,35 @@ def main() -> int:
     for key in args.except_dataset:
         dataset(key)  # an unknown name is an error, not a silent no-op
     chosen = [entry for entry in chosen if entry.key not in args.except_dataset]
-    timeout = str(environment.get("ANALYTICS_STATEMENT_TIMEOUT_MS") or "").strip()
-    reader = PostgresGoldReader(
-        connection_factory(values),
-        **({"statement_timeout_ms": int(timeout)} if timeout else {}),
+    reader = build_reader(values, environment, glossary_states=args.glossary_states)
+    memory_limit = (
+        args.memory_limit
+        or str(environment.get(MEMORY_LIMIT_SETTING) or "").strip()
+        or DEFAULT_MEMORY_LIMIT
+    )
+    threads = (
+        args.threads
+        or str(environment.get(THREADS_SETTING) or "").strip()
+        or DEFAULT_THREADS
     )
 
     if args.dry_run:
-        current = read_current_manifest(root) if root.exists() else None
+        # The same decision the export makes (rule 5, step 1), with the
+        # same --full and --only, completeness and missing files.
+        target = DirectoryTarget(root)
+        current = read_current_manifest(target) if root.exists() else None
+        only = dict(item.split("=", 1) for item in args.only)
         for entry in chosen:
             prior = current.datasets.get(entry.key) if current else None
-            state = None
-            if entry.publisher_schema:
-                reader.begin()
-                try:
-                    state = reader.publisher_state(entry.publisher_schema)
-                finally:
-                    reader.end()
-            unchanged = (
-                prior is not None
-                and state is not None
-                and prior.registry_version == entry.version
-                and (prior.source_watermark, prior.gold_published_at) == state
-            )
+            reader.begin()
+            try:
+                state, skip = skip_decision(
+                    reader, target, entry, prior, full=args.full, only=only
+                )
+            finally:
+                reader.end()
             print(
-                f"{entry.key:40} {'skip (not published since)' if unchanged else 'read'}"
+                f"{entry.key:40} {'skip (not published since)' if skip else 'read'}"
                 f"  gold published: {state[1] if state else 'n/a'}"
             )
         return 0
@@ -164,6 +215,8 @@ def main() -> int:
         scratch_directory=args.scratch
         or environment.get("ANALYTICS_SCRATCH_DIR")
         or None,
+        memory_limit=memory_limit,
+        threads=threads,
         # A dataset that fails is reported below; the others still run.
         keep_going=True,
     )
@@ -173,17 +226,32 @@ def main() -> int:
             f"new files={outcome.files_written} new bytes={outcome.bytes_written:,}"
             + (f"  {outcome.error}" if outcome.error else "")
         )
+    failed = False
     if summary.snapshot_id:
-        print(f"snapshot {summary.snapshot_id}; catalog {build_catalog(root)}")
+        print(
+            f"snapshot {summary.snapshot_id}; catalog {install_catalog(root, build_catalog)}"
+        )
     else:
         print("nothing had been published since the current snapshot")
+        if summary.catalog_error:
+            # Not "skipped, all is well": the catalog in place does not
+            # name the current snapshot and could not be rebuilt.
+            print(f"the catalog is out of date: {summary.catalog_error}")
+            failed = True
+    unknown = unrecorded_files(root)
+    if unknown:
+        # Left alone on purpose; said every run, because a read of the
+        # folder (not of the catalog) counts these rows.
+        print(
+            f"{len(unknown)} file(s) under data/ that this export did not "
+            "write were left there:\n  " + "\n  ".join(unknown)
+        )
     if summary.failures:
         print(
             f"{len(summary.failures)} dataset(s) failed: "
             + ", ".join(item.key for item in summary.failures)
         )
-        return 1
-    return 0
+    return 1 if failed or summary.failures else 0
 
 
 if __name__ == "__main__":

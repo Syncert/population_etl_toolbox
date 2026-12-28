@@ -15,6 +15,11 @@ Testable without Airflow; `dags/analytics_export_dag.py` only calls this.
   DAG does both so that two scheduled runs never write the same folder.
 - ACS observations are left to the command line in both (see
   `SCHEDULED_EXCLUSIONS`).
+- Publication states come from the glossary's copy (one query), not from
+  each source's view (358 s for all of them, 2026-12-12). The copy lags a
+  load until `glossary_harvest` runs, so a load made outside its DAG is
+  seen after the next harvest or the weekly full pass. The command line
+  reads the views (`scripts/analytics_export.py`).
 - Not configured is not a failure: with `ANALYTICS_EXPORT_ROOT` unset the run
   says so and writes nothing, so a stack without the export folder does not
   fail a task every hour.
@@ -34,11 +39,17 @@ from data_ingestion_toolbox.analytics_export.connection import (
     gold_only_connection_factory,
 )
 from data_ingestion_toolbox.analytics_export.export import (
+    DEFAULT_MEMORY_LIMIT,
+    DEFAULT_THREADS,
     EXPORT_ROOT_SETTING,
+    MEMORY_LIMIT_SETTING,
     SCRATCH_SETTING,
+    THREADS_SETTING,
     AnalyticsExportError,
     export_datasets,
+    install_catalog,
     resolve_export_root,
+    unrecorded_files,
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import DATASETS, Dataset
@@ -149,7 +160,11 @@ def run_scheduled_export(
         scheduled_datasets(str(environment.get(SOURCES_SETTING) or "")),
         full=full,
         scratch_directory=str(environment.get(SCRATCH_SETTING) or "").strip() or None,
+        memory_limit=str(environment.get(MEMORY_LIMIT_SETTING) or "").strip()
+        or DEFAULT_MEMORY_LIMIT,
+        threads=str(environment.get(THREADS_SETTING) or "").strip() or DEFAULT_THREADS,
         keep_going=True,
+        catalog=catalog,
     )
     statuses = {outcome.key: outcome.status for outcome in summary.outcomes}
     if full:
@@ -158,7 +173,8 @@ def run_scheduled_export(
         # weekly pass is not repeated for it.
         _record_full_pass(root, now())
     if summary.snapshot_id:
-        catalog(root)
+        install_catalog(root, catalog)
+    unrecorded_files(root)  # logged: a folder read counts them
     if summary.failures:
         # After the record and the catalog, so what finished is usable; the
         # task still fails, so the failure is seen in Airflow.
@@ -167,6 +183,10 @@ def run_scheduled_export(
             + "; ".join(f"{item.key}: {item.error}" for item in summary.failures)
         )
     if not summary.snapshot_id:
+        if summary.catalog_error:
+            raise AnalyticsExportError(
+                f"the catalog is out of date: {summary.catalog_error}"
+            )
         return ScheduledRun(
             "unchanged",
             "nothing had changed since the current snapshot",
