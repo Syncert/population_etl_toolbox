@@ -689,3 +689,38 @@ def test_a_retry_replays_the_capture_its_failed_attempt_committed() -> None:
         (run, "captured", "irs_soi_county_migration_csv:v0"),
     ):
         assert pending_run(lambda row=row: _PendingConnection(row), item) is None
+
+
+#: The first bytes of SOI's 2023-2024 inflow CSV, as published (read from
+#: www.irs.gov on 2026-12-28): a UTF-8 byte order mark, then the 2022-2023 header.
+_BOM_INFLOW_2324 = (
+    b"\xef\xbb\xbfy2_statefips,y2_countyfips,y1_statefips,y1_countyfips,"
+    b"y1_state,y1_countyname,n1,n2,agi\n"
+)
+
+
+def test_a_byte_order_mark_is_not_part_of_the_header() -> None:
+    """Covers: ETL-059 — the 2023-2024 files open with a UTF-8 mark and keep the layout."""
+    body = _fixture("countyinflow2223.csv").split(b"\n", 1)[1]
+    marked = _BOM_INFLOW_2324 + body
+    check_header(marked, INFLOW_2223.path, INFLOW_2223)
+    plain = parse_file(_fixture("countyinflow2223.csv"), item=INFLOW_2223)
+    parsed = parse_file(marked, item=INFLOW_2223)
+    assert parsed.quarantined == () and parsed.flows == plain.flows
+    assert parsed.row_count == plain.row_count
+
+
+def test_a_marked_file_is_read_as_strict_utf8() -> None:
+    """Covers: ETL-059 — a mark declares UTF-8: names decode as UTF-8, other bytes are refused."""
+    body = _fixture("countyinflow2223.csv").split(b"\n", 1)[1]
+    named = body.replace(b"Kent County", "Doña Ana County".encode("utf-8"), 1)
+    assert named != body
+    parsed = parse_file(_BOM_INFLOW_2324 + named, item=INFLOW_2223)
+    assert parsed.quarantined == ()
+    labels = {flow.counterpart_label for flow in parsed.flows}
+    assert any(label.startswith("Doña Ana County") for label in labels), labels
+    broken = parse_file(
+        _BOM_INFLOW_2324 + body + b"10,001,42,101,PA,Caf\xe9\n", item=INFLOW_2223
+    )
+    assert [item.error_code for item in broken.quarantined] == ["unexpected_header"]
+    assert broken.flows == ()
