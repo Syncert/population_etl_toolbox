@@ -9895,6 +9895,8 @@ v gold_fbi.county_agency_rate
     column methodology_url text
     column documentation_url text
     column not_loaded_oris text[]
+    column low_report boolean
+    column low_report_oris text[]
     body SELECT served.product_id,
     body     served.release_key,
     body     release.refresh_date,
@@ -9930,8 +9932,11 @@ v gold_fbi.county_agency_rate
     body     release.counted_entity_note,
     body     release.methodology_url,
     body     release.documentation_url,
-    body     served.not_loaded_oris
+    body     served.not_loaded_oris,
+    body     low.geo_id IS NOT NULL AS low_report,
+    body     COALESCE(low.low_report_oris, ARRAY[]::text[]) AS low_report_oris
     body    FROM gold_fbi.county_agency_rate_month served
+    body      LEFT JOIN gold_fbi.county_low_report_month low ON low.product_id = served.product_id AND low.release_key = served.release_key AND low.geo_id = served.geo_id AND low.period = served.period
     body      JOIN silver_fbi.dim_offense_measure measure ON measure.product_id = served.product_id AND measure.measure_id = served.measure_id
     body      JOIN silver_fbi.dim_ucr_dataset_release release ON release.product_id = served.product_id AND release.release_key = served.release_key
     body   WHERE release.status = 'published'::text;
@@ -9964,6 +9969,19 @@ r gold_fbi.county_agency_rate_month
     index county_agency_rate_month_pkey CREATE UNIQUE INDEX county_agency_rate_month_pkey ON gold_fbi.county_agency_rate_month USING btree (product_id, release_key, measure_id, geo_id, period)
     index fbi_county_agency_rate_geo_idx CREATE INDEX fbi_county_agency_rate_geo_idx ON gold_fbi.county_agency_rate_month USING btree (geo_id, product_id, measure_id, period_start DESC)
     index fbi_county_agency_rate_state_idx CREATE INDEX fbi_county_agency_rate_state_idx ON gold_fbi.county_agency_rate_month USING btree (state_fips, product_id, measure_id, period_start DESC)
+
+r gold_fbi.county_low_report_month
+    column product_id text NOT NULL
+    column release_key text NOT NULL
+    column geo_id text NOT NULL
+    column period text NOT NULL
+    column low_report_oris text[] NOT NULL
+    column low_report_usual numeric NOT NULL
+    column county_usual numeric NOT NULL
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint county_low_report_month_pkey PRIMARY KEY (product_id, release_key, geo_id, period)
+    constraint county_low_report_month_threshold_check CHECK (((county_usual > (0)::numeric) AND (low_report_usual >= (0.1 * county_usual)) AND (cardinality(low_report_oris) > 0)))
+    index county_low_report_month_pkey CREATE UNIQUE INDEX county_low_report_month_pkey ON gold_fbi.county_low_report_month USING btree (product_id, release_key, geo_id, period)
 
 v gold_fbi.county_rollup
     column product_id text
@@ -10208,6 +10226,8 @@ v gold_fbi.latest_county_agency_rate
     column methodology_url text
     column documentation_url text
     column not_loaded_oris text[]
+    column low_report boolean
+    column low_report_oris text[]
     body SELECT rate.product_id,
     body     rate.release_key,
     body     rate.refresh_date,
@@ -10243,7 +10263,9 @@ v gold_fbi.latest_county_agency_rate
     body     rate.counted_entity_note,
     body     rate.methodology_url,
     body     rate.documentation_url,
-    body     rate.not_loaded_oris
+    body     rate.not_loaded_oris,
+    body     rate.low_report,
+    body     rate.low_report_oris
     body    FROM gold_fbi.county_agency_rate rate
     body      JOIN ( SELECT dim_ucr_dataset_release.product_id,
     body             max(dim_ucr_dataset_release.refresh_date) AS refresh_date
@@ -10634,6 +10656,31 @@ v gold_fbi.reporting_coverage
     body    FROM silver_fbi.fact_reporting_participation coverage
     body      JOIN silver_fbi.dim_ucr_dataset_release release ON release.product_id = coverage.product_id AND release.release_key = coverage.release_key
     body   WHERE release.status = 'published'::text;
+
+r gold_fbi.return_a_agency_usual
+    column release_key text NOT NULL
+    column ori text NOT NULL
+    column data_year integer NOT NULL
+    column usual_offenses numeric NOT NULL
+    column reference_months integer NOT NULL
+    column judged boolean NOT NULL
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint return_a_agency_usual_judged_check CHECK ((judged = (reference_months >= 6)))
+    constraint return_a_agency_usual_pkey PRIMARY KEY (release_key, ori, data_year)
+    index return_a_agency_usual_pkey CREATE UNIQUE INDEX return_a_agency_usual_pkey ON gold_fbi.return_a_agency_usual USING btree (release_key, ori, data_year)
+
+r gold_fbi.return_a_low_report_month
+    column release_key text NOT NULL
+    column ori text NOT NULL
+    column period text NOT NULL
+    column period_start date NOT NULL
+    column reported_offenses numeric NOT NULL
+    column usual_offenses numeric NOT NULL
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint return_a_low_report_month_pkey PRIMARY KEY (release_key, ori, period)
+    constraint return_a_low_report_month_threshold_check CHECK (((usual_offenses >= (20)::numeric) AND (reported_offenses <= (0.1 * usual_offenses))))
+    index fbi_return_a_low_report_period_idx CREATE INDEX fbi_return_a_low_report_period_idx ON gold_fbi.return_a_low_report_month USING btree (release_key, period)
+    index return_a_low_report_month_pkey CREATE UNIQUE INDEX return_a_low_report_month_pkey ON gold_fbi.return_a_low_report_month USING btree (release_key, ori, period)
 
 v gold_fcc_bdc.availability_observation
     column run_id uuid

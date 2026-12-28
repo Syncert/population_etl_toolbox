@@ -126,6 +126,75 @@ the county filter applied. The rate is therefore computed once per product
 when that product is published (`gold_fbi.county_agency_rate_month`), and
 DQ-FBI-014 fails if a publication skipped it. The rule itself is unchanged.
 
+### Amendment (2026-12-28): months an agency reported far fewer crimes than usual
+
+The FBI's file can mark a month as a normal return that holds almost
+nothing. Anne Arundel County Police (Maryland) sent property counts of 3,
+591, 6, 2, 0, 3, 3, 2, 3 and 2 for January to October 2022, against about
+800 a month in 2023; Harford County's 2022 and Paterson's (New Jersey) June
+to December 2021 look the same. The county rate for those months is served
+near zero, and nothing in the coverage share shows it, because the agency
+reported and its population counts as covered.
+
+The figures stay as the FBI published them and the rate is computed as
+before. A county month that leans on such reports carries a flag instead:
+
+- An agency's **usual month** is the median of its reported months (violent
+  plus property offenses, the two Return A totals) in the other years within
+  three of this one. Its own year is left out, so a year of thin months does
+  not lower its own bar.
+- A reported month is **far below usual** when it is a tenth or less of a
+  usual month of 20 or more offenses.
+- A county month is **flagged** when the agencies far below usual that month
+  make up a tenth or more of the usual offenses of all the agencies behind
+  its rate (the rate's contributing agencies). Each agency counts its usual
+  month towards that total: its reference median whenever it has six or more
+  reference months, even when that is under 20, because that is the same
+  "usual" its own flag uses and a bad year cannot lower it. Only an agency
+  with fewer than six counts its own year's median instead.
+- An agency is **judged** when it has six or more reported months in the
+  years around. An agency with fewer is not judged and never flagged; one
+  whose usual month is under 20 is judged but never flagged itself.
+- The edges: 2015, the first loaded year, is judged against 2016 to 2018, and
+  2025, the newest, against 2022 to 2024.
+
+**The thresholds are a judgment call.** The ratio of a month to its usual
+has no clean break across the 2015 to 2025 files. A tenth catches the months
+that are empty in all but name (Anne Arundel's nine, Paterson's seven,
+DeKalb County's five in 2017) and leaves the real falls alone: the NYPD's
+April 2020 (0.66 of usual), Lake Charles after Hurricane Laura (1.07),
+Houma after Ida (1.15), Fort Myers after Ian (0.96) and Maui in September
+2023, after the Lahaina fire (0.70). It misses three of Harford's thin 2022 months (April,
+July and August, at 0.11 to 0.17 of usual; its December is normal); the test
+that records the rule says so rather than moving the bar to catch them. On
+the stored files the rule flags 3,753 agency-months across 1,051 agencies
+(Codex's offline replay of the loader's facts, 2026-12-28; covered agencies
+load no facts). The county count is not yet measured on the warehouse.
+
+**A known weakness, not tuned for.** A bad stretch longer than about a year
+can hide itself: an agency with eleven good months of 100 in the years
+around and twelve bad months of 1 has a reference median of 1, so the bad
+months beside it are not flagged. Correcting either stretch on a reread
+brings the flag back. The rule is kept simple rather than chasing this case.
+
+Three county months sit on the boundary of how an agency with a small usual
+month counts, and the tests hold them: Lake County, Ohio, July 2017 (25 of
+252, clear), Prince George's, Maryland, September 2022 (172 of 1,729.5,
+clear) and Benton County, Oregon, April 2022 (21 of 210, exactly a tenth,
+flagged).
+
+The API carries the flag beside the rate (`coverage.low_report_agencies`,
+`coverage.low_report_note`), and the place page shows the note as written:
+"Some police agencies reported far fewer crimes than usual this month, so
+this rate may be too low." It says what is known and nothing about why.
+
+The flag is computed from the stored facts when a Return A release is
+published (`gold_fbi.refresh_return_a_low_reports`), and again for every
+published release by `gold_fbi.fill_county_rollups()`, so a reread year
+refreshes it. Each product's rate refresh then flags its county months
+(`gold_fbi.county_low_report_month`); the rate view reads that table by its
+primary key.
+
 ## Consequences
 
 - A county page can show "violent offenses per 100,000 people covered by

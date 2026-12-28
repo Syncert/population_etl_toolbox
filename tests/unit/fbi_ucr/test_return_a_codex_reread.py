@@ -189,8 +189,11 @@ def test_state_county_and_directory_agree_when_state_is_known(
     assert (crosswalk["state_code"], crosswalk["geo_id"]) == (state, county)
     links = staged[load.RELATIONSHIP.stage]
     assert len(links) == 4
+    # Federal agencies (numeric 98) keep their state link but are totalled
+    # under the CDE's federal code, outside every state's row (12-28).
+    total_state = "FS" if number == "98" else state
     for product in load.PRODUCTS:
-        assert totals[product.product_id, state].agencies == {ori}
+        assert totals[product.product_id, total_state].agencies == {ori}
         assert {
             (
                 r["relationship_type"],
@@ -216,8 +219,8 @@ def test_state_county_and_directory_agree_when_state_is_known(
         ("54", "AM", "AS"),
         ("55", "GM", "GU"),
         ("69", "MK", "MK"),
-        ("98", "FD", "FD"),
-        ("98", "NB", "NB"),
+        ("98", "FD", "FS"),
+        ("98", "NB", "FS"),
     ],
 )
 def test_unsupported_state_preserves_agency_and_explains_county_gap(

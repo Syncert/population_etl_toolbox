@@ -37,7 +37,7 @@ def _as(numeric: str, letters: str) -> str:
         ("48", "WI", "WI"),  # the ordinary case is unchanged
         ("54", "AM", "AM"),  # American Samoa: not in the contract, kept
         ("55", "GM", "GM"),  # Guam: not in the contract, kept
-        ("98", "FD", "FD"),  # federal: no numeric mapping, kept
+        ("98", "FD", "FD"),  # federal: FS is outside the state contract, kept
     ],
 )
 def test_contract_state_respells_only_into_the_contract(numeric, letters, expected):
@@ -57,3 +57,12 @@ def test_a_nebraska_county_agency_resolves_its_county():
     ]
     assert row.state_code == "NE"
     assert (row.status, row.geo_id) == ("resolved", "state:31|county:017")
+
+
+def test_a_federal_agency_is_totalled_under_fs_but_keeps_its_state_link():
+    """Covers: ETL-107 — numeric 98 (the record's "FEDERAL" agencies) is the
+    CDE's ``FS``, outside every state's row; the state link keeps the ORI
+    letters (DC's federal offices summed up to 24 % above the CDE's DC row)."""
+    record = parse_record(_as("98", "DC"), 1)
+    assert record.postal_state == "FS"
+    assert contract_state(record) == "DC"

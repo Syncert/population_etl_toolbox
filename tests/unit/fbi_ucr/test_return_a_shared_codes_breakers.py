@@ -307,6 +307,8 @@ def _state_check(records, state, document):
         if product_id == VIOLENT
     ]
     cursor = Mock()
+    # The newest year's file and CDE dates (12-28): none recorded here.
+    cursor.fetchone.return_value = (None,)
     # The SELECT groups reported values by state and year and keeps only
     # whole years (HAVING twelve months), so a partial year returns no row.
     # The database companion test runs that SQL against the partial
@@ -386,7 +388,12 @@ def test_q6_nebraska_discrepancy_is_not_silently_skipped(lines, prefix):
     records = _records(2023, line)
     sums = _state_check(records, "NE", _summary("NE", 2023, [100] * 12))
     assert sums.result == "fail"
+    # One gap; the dates line is not counted as one (PR 449 review).
+    assert sums.observed_count == 1
     assert sums.evidence == [
+        # 2023 is the newest loaded year here, so its dates lead (12-28).
+        "newest year 2023: master file downloaded unknown, CDE refreshed"
+        " unknown; reports sent after the file was cut are in the CDE only",
         "return_a_violent_crime NE 2023: agencies sum to 410, "
-        "the CDE state row to 1200 (-790, 65.8%)"
+        "the CDE state row to 1200 (-790, 65.8%)",
     ]
