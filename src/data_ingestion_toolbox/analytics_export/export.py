@@ -45,6 +45,7 @@ from data_ingestion_toolbox.analytics_export.target import (
     SUPERSEDED_DIRECTORY,
     DirectoryTarget,
     ExportTargetError,
+    announce_placing_again,
     open_target,
     sha256_of,
 )
@@ -227,6 +228,7 @@ def export_datasets(
     target = open_target(root)
     target.root.mkdir(parents=True, exist_ok=True)
     target.report_temporaries(PROGRESS_DIRECTORY, MANIFEST_DIRECTORY, CATALOG_DIRECTORY)
+    announce_placing_again()
     # Scratch is local and outside the root (rule 8): converting a partition
     # is many small writes, and the root may be a network share.
     scratch = Path(

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import errno
 import os
+from pathlib import Path
 
 import pytest
 
@@ -83,6 +84,46 @@ def test_a_failure_that_is_not_unsupported_is_not_worked_around(tmp_path, monkey
         target_module._rename_data(source, destination)
     assert raised.value.errno == errno.ENOSPC
     assert source.exists() and not destination.exists()
+
+
+def test_a_name_that_cannot_be_looked_at_is_never_taken_as_free(tmp_path, monkeypatch):
+    """Covers: ETL-141. Check-then-rename, with the destination occupied
+    and the look at it failing (an I/O error): the error is raised and the
+    occupant is not replaced. `os.path.lexists` would have said "free"."""
+    _restrict(monkeypatch, "check")
+    source, destination = tmp_path / "new", tmp_path / "placed"
+    source.write_bytes(b"new")
+    destination.write_bytes(b"theirs")
+    lstat = Path.lstat
+
+    def unreadable(self, *args, **kwargs):
+        if self == destination:
+            raise OSError(errno.EIO, "Input/output error")
+        return lstat(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "lstat", unreadable)
+        with pytest.raises(OSError) as raised:
+            target_module._rename_data(source, destination)
+    assert raised.value.errno == errno.EIO
+    assert destination.read_bytes() == b"theirs" and source.read_bytes() == b"new"
+
+
+def test_the_check_then_rename_warning_is_given_in_every_run(
+    window,  # noqa: F811
+    monkeypatch,
+    caplog,
+):
+    """Covers: ETL-141. A root that relies on check-then-rename says so in
+    the log of each run, not only the first of a process."""
+    _, gold, run = window
+    _restrict(monkeypatch, "check")
+    run()
+    assert caplog.text.count("neither hard links") == 1
+    gold.db.execute("UPDATE gold SET value = value + 100")
+    gold.state = ("2023", "t3")
+    run()
+    assert caplog.text.count("neither hard links") == 2
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -170,3 +211,19 @@ def test_the_mount_probe_reports_and_leaves_nothing_behind(
     assert probe_export_mount.main() == 3
     assert "only check-then-rename is left" in capsys.readouterr().out
     assert [path.name for path in tmp_path.iterdir()] == ["theirs.txt"]
+
+    # An error the export does not move on from: it would stop there.
+    def broken(*_args, **_kwargs):
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(os, "link", broken)
+    assert probe_export_mount.main() == 1
+    assert "1 hard link: FAILS" in capsys.readouterr().out
+
+    # No exclusive create: no write of the export could even begin.
+    monkeypatch.setattr(os, "link", _no_links)
+    monkeypatch.setattr(probe_export_mount, "_exclusive", broken)
+    assert probe_export_mount.main() == 1
+    assert "no exclusive create" in capsys.readouterr().out
+    assert [path.name for path in tmp_path.iterdir()] == ["theirs.txt"]
+    assert probe_export_mount.NOT_SUPPORTED == target_module._NOT_SUPPORTED

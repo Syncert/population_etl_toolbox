@@ -322,8 +322,10 @@ reports matching leftovers and leaves them in place: every run logs one
 warning line per `*.<32 hex>.writing` file under `unpublished/`, the root,
 `progress/`, `manifests/` and `catalog/`. A name never proves who wrote a
 file, so the export never deletes one; a person removes them after looking,
-while no export is running. They hold no published rows and no reader
-sees them. Only metadata uses
+while no export is running. No reader sees them. One left by a cut
+between a hard link and the removal of the old name is a second name for
+the bytes of the staged or published file: it may be deleted, and must
+never be edited, because an edit would change that file too. Only metadata uses
 atomic replacement. Staging and publishing refuse to overwrite a file,
 adopt identical bytes and fail the dataset on a mismatch.
 

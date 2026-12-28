@@ -83,6 +83,12 @@ _NOT_SUPPORTED = frozenset(
 _warned_no_atomic_install = False
 
 
+def announce_placing_again() -> None:
+    """Start of a run: the check-then-rename warning is due once more."""
+    global _warned_no_atomic_install
+    _warned_no_atomic_install = False
+
+
 def _rename_noreplace(source: Path, destination: Path) -> None:
     """Linux `renameat2(RENAME_NOREPLACE)`: one step, refuses a taken name."""
     renameat2 = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
@@ -109,7 +115,8 @@ def _rename_data(source: Path, destination: Path) -> None:
        look and the rename would be replaced. Only a second writer can do
        that, and one writer per root is the rule (ADR-0016 rule 10). Used
        only where 1 and 2 are refused as unsupported, and said once in the
-       log, so that it is known which roots rely on it.
+       log of every run, so that it is known which roots rely on it. A
+       name that cannot be looked at is an error, never taken as free.
 
     A taken name raises `FileExistsError` in all three.
     """
@@ -135,7 +142,13 @@ def _rename_data(source: Path, destination: Path) -> None:
     except OSError as error:
         if error.errno not in _NOT_SUPPORTED:
             raise
-    if os.path.lexists(destination):
+    try:
+        # Not os.path.lexists: that answers False for any error, and a name
+        # that could not be looked at (EIO, EACCES) may well be taken.
+        destination.lstat()
+    except FileNotFoundError:
+        pass
+    else:
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(destination))
     if not _warned_no_atomic_install:
         _warned_no_atomic_install = True
