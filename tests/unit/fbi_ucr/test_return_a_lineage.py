@@ -36,7 +36,6 @@ def test_rebuild_reads_only_referenced_lines_without_assigning_codes(monkeypatch
     cursor.fetchone.return_value = None
     load._write_source_rows(
         cursor,
-        run_id=uuid4(),
         capture_id=uuid4(),
         release_key="2026-08-01",
         year=2023,
@@ -44,6 +43,8 @@ def test_rebuild_reads_only_referenced_lines_without_assigning_codes(monkeypatch
     )
     columns, values = copy.call_args.args[-2:]
     assert "ori7" in columns
+    assert "run_id" not in columns
+    assert "raw_capture.response_capture" in cursor.execute.call_args_list[1].args[0]
     assert "parser_contract_version" not in columns and "ori" not in columns
     assert [tuple(row[-2:]) for row in values] == [
         (r.ori7, r.line_sha256) for r in records
@@ -52,7 +53,6 @@ def test_rebuild_reads_only_referenced_lines_without_assigning_codes(monkeypatch
     with pytest.raises(ValueError, match="3"):
         load._write_source_rows(
             cursor,
-            run_id=uuid4(),
             capture_id=uuid4(),
             release_key="2026-08-01",
             year=2023,
@@ -62,11 +62,11 @@ def test_rebuild_reads_only_referenced_lines_without_assigning_codes(monkeypatch
 
 def test_missing_evidence_comes_from_both_fact_tables_including_old_captures():
     """Covers: ETL-121 — missing evidence comes from both fact tables including old captures."""
-    capture, run = uuid4(), uuid4()
+    capture = uuid4()
     cursor = Mock()
-    cursor.fetchall.return_value = [(capture, "2026-08-01", 2023, run, [3, 8])]
+    cursor.fetchall.return_value = [(capture, "2026-08-01", 2023, [3, 8])]
     assert lineage.years_missing_source_rows(cursor) == [
-        (capture, "2026-08-01", 2023, run, {3, 8})
+        (capture, "2026-08-01", 2023, {3, 8})
     ]
     query = cursor.execute.call_args.args[0]
     assert "fact_crime_observation" in query

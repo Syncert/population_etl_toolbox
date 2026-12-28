@@ -1371,6 +1371,16 @@ def test_a_v1_warehouse_is_repaired_by_rereading_the_stored_file_offline(
         original_id,
     ) == [(3, "WI00502", "WI0050200"), (8, "WI00502", "WI00502ZL")]
 
+    # An existing line and one first interpreted by the replay both
+    # describe the same original capture run, even after a later backfill.
+    assert _rows(
+        return_a_warehouse,
+        "SELECT COUNT(*) FROM silver_fbi.return_a_source_row AS source "
+        "JOIN raw_capture.response_capture AS capture USING (capture_id) "
+        "WHERE source.capture_id = %s AND source.run_id <> capture.run_id",
+        original_id,
+    ) == [(0,)]
+
     def no_payload(*args):
         pytest.fail("unchanged stored replay read bytes")
 

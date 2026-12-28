@@ -289,7 +289,6 @@ def _agencies(
 def _write_source_rows(
     cursor: Any,
     *,
-    run_id: UUID,
     release_key: str,
     year: int,
     capture_id: UUID,
@@ -306,39 +305,28 @@ def _write_source_rows(
     """
     cursor.execute(
         """
-        CREATE TEMP TABLE return_a_source_row_stage
-            (LIKE silver_fbi.return_a_source_row INCLUDING DEFAULTS) ON COMMIT DROP
+        CREATE TEMP TABLE return_a_source_row_stage (
+            source_row_index BIGINT, ori7 TEXT, line_checksum TEXT
+        ) ON COMMIT DROP
         """
     )
     _copy(
         cursor,
         "return_a_source_row_stage",
-        (
-            "capture_id",
-            "source_row_index",
-            "run_id",
-            "release_key",
-            "data_year",
-            "ori7",
-            "line_checksum",
-        ),
-        (
-            (
-                str(capture_id),
-                record.line_number,
-                str(run_id),
-                release_key,
-                year,
-                record.ori7,
-                record.line_sha256,
-            )
-            for record in agencies
-        ),
+        ("source_row_index", "ori7", "line_checksum"),
+        ((r.line_number, r.ori7, r.line_sha256) for r in agencies),
     )
+    # On a replay the transformation run belongs on the facts. The run
+    # that captured the bytes is stable through replay and backfill alike.
     cursor.execute(
         """
-        INSERT INTO silver_fbi.return_a_source_row
-        SELECT * FROM return_a_source_row_stage AS stage
+        INSERT INTO silver_fbi.return_a_source_row (
+            capture_id, source_row_index, run_id, release_key, data_year, ori7, line_checksum
+        )
+        SELECT %(capture)s::uuid, stage.source_row_index,
+               (SELECT run_id FROM raw_capture.response_capture WHERE capture_id = %(capture)s),
+               %(release)s, %(year)s, stage.ori7, stage.line_checksum
+          FROM return_a_source_row_stage AS stage
         """
         + (
             """
@@ -349,19 +337,24 @@ def _write_source_rows(
             else ""
         )
         + """
-        ORDER BY capture_id, source_row_index
+        ORDER BY stage.source_row_index
         ON CONFLICT (capture_id, source_row_index) DO NOTHING
-        """
+        """,
+        {"capture": str(capture_id), "release": release_key, "year": year},
     )
     inserted = cursor.rowcount
-    cursor.execute("""
+    cursor.execute(
+        """
         SELECT stage.source_row_index
           FROM return_a_source_row_stage AS stage
-          JOIN silver_fbi.return_a_source_row AS stored USING (capture_id, source_row_index)
-         WHERE (stage.ori7, stage.line_checksum, stage.data_year)
+          JOIN silver_fbi.return_a_source_row AS stored USING (source_row_index)
+         WHERE stored.capture_id = %s
+           AND (stage.ori7, stage.line_checksum, %s)
             IS DISTINCT FROM (stored.ori7, stored.line_checksum, stored.data_year)
          LIMIT 1
-    """)
+        """,
+        (str(capture_id), year),
+    )
     if mismatch := cursor.fetchone():
         raise ValueError(
             f"Return A capture {capture_id} line {mismatch[0]} changed evidence"
@@ -1191,7 +1184,6 @@ def _load_year(
     # then the lines no fact names any more.
     _write_source_rows(
         cursor,
-        run_id=run_id,
         release_key=release_key,
         year=year,
         capture_id=capture_id,

@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 def years_missing_source_rows(
     cursor: Any,
-) -> list[tuple[UUID, str, int, UUID, set[int]]]:
+) -> list[tuple[UUID, str, int, set[int]]]:
     """Return exactly the missing physical indices, including older captures."""
     cursor.execute(
         """
@@ -39,22 +39,21 @@ def years_missing_source_rows(
               FROM silver_fbi.fact_reporting_participation
              WHERE product_id = ANY(%(products)s)
         )
-        SELECT ref.capture_id, ref.release_key, ref.data_year, capture.run_id,
+        SELECT ref.capture_id, ref.release_key, ref.data_year,
                array_agg(ref.source_row_index ORDER BY ref.source_row_index)
           FROM referenced AS ref
-          JOIN raw_capture.response_capture AS capture USING (capture_id)
          WHERE NOT EXISTS (
              SELECT 1 FROM silver_fbi.return_a_source_row AS stored
               WHERE stored.capture_id = ref.capture_id
                 AND stored.source_row_index = ref.source_row_index)
-         GROUP BY ref.capture_id, ref.release_key, ref.data_year, capture.run_id
+         GROUP BY ref.capture_id, ref.release_key, ref.data_year
          ORDER BY ref.data_year DESC, ref.release_key, ref.capture_id
         """,
         {"products": [product.product_id for product in RETURN_A_PRODUCTS]},
     )
     return [
-        (UUID(str(capture)), release, int(year), UUID(str(run)), set(indices))
-        for capture, release, year, run, indices in cursor.fetchall()
+        (UUID(str(capture)), release, int(year), set(indices))
+        for capture, release, year, indices in cursor.fetchall()
     ]
 
 
@@ -88,13 +87,12 @@ def backfill_source_rows(connection_factory: Callable[[], Any]) -> dict[str, Any
             with database.cursor() as cursor:
                 pending = years_missing_source_rows(cursor)
             database.commit()
-            for capture_id, release_key, year, run_id, indices in pending:
+            for capture_id, release_key, year, indices in pending:
                 text = unzip_text(load_captured_payload(connection_factory, capture_id))
                 agencies = referenced_lines(text, indices, year)
                 with database.cursor() as cursor:
                     inserted = _write_source_rows(
                         cursor,
-                        run_id=run_id,
                         release_key=release_key,
                         year=year,
                         capture_id=capture_id,
