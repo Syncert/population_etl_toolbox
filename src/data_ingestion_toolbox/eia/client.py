@@ -4,8 +4,9 @@ The key is a query parameter, so this module is the only place a URL with
 the key is built, and nothing it raises or returns carries one: an error
 names the route and status only, and a response is checked not to echo the
 key before it is kept. Calls are spaced; ``429`` and server errors retry
-with backoff, and any other client error fails at once (``401``/``403`` as a
-refused key).
+with backoff, and any other client error fails at once. A ``401``/``403``
+is named by the system that sent it: ``key_refused`` for EIA's own JSON
+refusal, ``edge_refused`` for the HTML page of the network in front of it.
 """
 
 from __future__ import annotations

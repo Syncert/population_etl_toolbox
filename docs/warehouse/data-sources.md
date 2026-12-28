@@ -33,7 +33,7 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [Census 2000 and 1990](#census_acs_decennial) | U.S. Census Bureau | ● | ● | ● |  | ● | ● |  | 1990–2000 | One-time history load | Partly loaded |
 | [Population Estimates Program](#census_pep) | U.S. Census Bureau | ● | ● | ● |  | ● |  | ● | 1970–2025 | Monthly check | Loaded |
 | [Religious congregations and membership studies](#religion_census) | ASARB (ARDA files 1952–2010) | ◌ | ● | ● |  |  |  |  | 1952, 1971, 1980, 1990 served; 2000–2020 held | Operator-triggered | Not loaded yet |
-| [SOI county-to-county migration](#irs_migration) | IRS Statistics of Income |  |  | ● |  |  |  |  | 1990–2024 | Monthly | Loaded |
+| [SOI county-to-county migration](#irs_migration) | IRS Statistics of Income |  |  | ● |  |  |  |  | 1990–2024 (2023–2024 registered, not loaded yet) | Monthly | Loaded |
 | [BLS labor and prices (LAUS, CPS, CES, CPI, JOLTS, average prices, Consumer Expenditure)](#bls) | Bureau of Labor Statistics | ● | ● | ● | ● | ◌ |  | ◌ | 1990–2026 | Monthly | Loaded |
 | [SOI individual income tax statistics by county and state](#irs_soi) | IRS Statistics of Income | ● | ● | ● |  |  |  |  | 1989–2023 | Monthly | Loaded |
 | [How people spend the day (American Time Use Survey)](#bls_atus) | Bureau of Labor Statistics | ● |  |  |  |  |  |  | 2003–2025 (no 2020) | Monthly | Not loaded yet |
@@ -133,7 +133,7 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Code:** `src/data_ingestion_toolbox/irs_migration` · DAG `irs_migration_ingest` · Monthly, 5th 15:00 UTC
 - **Publisher releases:** One new year pair a year
 - **Credential:** none
-- **Years:** Filing-year pairs 1990-1991 to 2023-2024; before 2018-2019 the individuals count is exemptions claimed, before 2011-2012 returns processed by late September, and before 1995-1996 no AGI
+- **Years:** Filing-year pairs 1990-1991 to 2023-2024 registered (2023-2024 not loaded yet); before 2018-2019 the individuals count is exemptions claimed, before 2011-2012 returns processed by late September, and before 1995-1996 no AGI
 - **Datasets:** countyinflowYYYY.csv; countyoutflowYYYY.csv; countyYYYY.zip; YYYYtoYYYYcountymigration.zip
 - **Measures:** Returns, individuals and adjusted gross income for each county pair, plus non-migrants and SOI's totals (same state, other state, foreign). Small flows are in SOI's Other flows rows.
 - **Capture and control:** `control.irs_migration_file`

@@ -137,6 +137,12 @@ def fetch_file(
                 raw_bytes = response.content
                 headers = allowlisted_response_headers(dict(response.headers))
                 response.close()
+                if response.status_code == 206:
+                    # A partial answer to a whole-file request would publish
+                    # cut-off figures; refuse it rather than keep it.
+                    raise IrsMigrationFetchError(
+                        path, code="partial_content", status=206
+                    )
                 if response.status_code < 400:
                     check_header(raw_bytes, path, item)
                     return MigrationResponse(

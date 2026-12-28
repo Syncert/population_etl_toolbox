@@ -724,3 +724,16 @@ def test_a_marked_file_is_read_as_strict_utf8() -> None:
     )
     assert [item.error_code for item in broken.quarantined] == ["unexpected_header"]
     assert broken.flows == ()
+
+
+@pytest.mark.parametrize("item", [INFLOW_2223, OUTFLOW_2223], ids=["inflow", "outflow"])
+def test_a_partial_answer_to_a_whole_file_request_is_refused(item) -> None:
+    """Covers: ETL-059 — a 206 would publish cut-off figures, so it is refused."""
+    name = "countyinflow2223.csv" if item is INFLOW_2223 else "countyoutflow2223.csv"
+    whole = _fixture(name)
+    cut = whole[: len(whole) // 2]
+    client = _Client([_response(206, cut)])
+    with pytest.raises(IrsMigrationFetchError) as raised:
+        fetch_file(item, config=IrsMigrationConfig(max_attempts=3), client=client)
+    assert raised.value.code == "partial_content" and raised.value.status == 206
+    assert len(client.calls) == 1
