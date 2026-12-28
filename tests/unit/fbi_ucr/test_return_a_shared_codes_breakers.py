@@ -188,10 +188,11 @@ def test_q2_marked_code_cannot_alias_a_directory_ori(lines, fbi_payload):
     [
         ("missing-year", "no stored Return A file for 2023"),
         ("wrong-key", "stored capture for 2023 is"),
+        ("metadata", "checksum disagrees with ledger"),
         ("missing-blob", "capture not found"),
         ("corrupt-blob", "capture checksum mismatch"),
     ],
-    ids=["missing-year", "wrong-key", "missing-blob", "corrupt-blob"],
+    ids=["missing-year", "wrong-key", "metadata", "missing-blob", "corrupt-blob"],
 )
 def test_q3_from_stored_fails_without_downloading(monkeypatch, problem, message):
     """Covers: ETL-107 — Exercise the CLI through real stored lookup and checksum verification."""
@@ -210,7 +211,15 @@ def test_q3_from_stored_fails_without_downloading(monkeypatch, problem, message)
     standing = ("2026-08-20", date(2026, 8, 20), "published")
     monkeypatch.setattr(load, "_standing_release", Mock(return_value=standing))
     key = fetch.object_key(2022 if problem == "wrong-key" else 2023)
-    capture = (UUID(int=1), key, 200, {}, "2026-08-20")
+    capture = (
+        UUID(int=1),
+        key,
+        200,
+        {},
+        "2026-08-20",
+        "0" * 64,
+        ("1" if problem == "metadata" else "0") * 64,
+    )
     cursor = hook.get_conn.return_value.cursor.return_value.__enter__.return_value
     cursor.fetchone.side_effect = [
         None if problem == "missing-year" else capture,

@@ -221,7 +221,7 @@ def test_q4_same_year_replay_repairs_last_line_wins(
     assert (year["inserted"], year["updated"], year["deleted"]) == (72, 72, 0)
     after = _version(fbi_warehouse)
     assert after[:3] == ("GREEN BAY", "City", load.object_key(2023))
-    assert after[3] != before[3] and after[4] != before[4]
+    assert after[3] == before[3] and after[4] != before[4]
     assert _rows(
         fbi_warehouse,
         "SELECT capture_id FROM control.fbi_return_a_year"

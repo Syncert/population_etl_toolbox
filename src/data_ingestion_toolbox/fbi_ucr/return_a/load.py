@@ -81,10 +81,8 @@ from .registry import RETURN_A_PRODUCTS
 logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
-#: v2 (2026-12-27): a line sharing its seven-character code with another is
-#: loaded under a marked code instead of being dropped (``_agencies``), so a
-#: year read under v1 is read again.
-PARSER_VERSION = "fbi-return-a-v2"
+# Bump the crosswalk revision on every change to agency_codes.csv.
+PARSER_VERSION = "fbi-return-a-v3-owners-1"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"
@@ -1254,7 +1252,7 @@ def _ledger(cursor: Any, release_key: str) -> dict[int, _LedgerYear]:
     cursor.execute(
         """
         SELECT loaded.data_year, loaded.payload_checksum,
-               capture.payload_schema_version, loaded.loaded_at
+               COALESCE(loaded.parser_contract, capture.payload_schema_version), loaded.loaded_at
         FROM control.fbi_return_a_year AS loaded
         LEFT JOIN raw_capture.response_capture AS capture
           ON capture.capture_id = loaded.capture_id
@@ -1310,8 +1308,8 @@ def _record_ledger(
         """
         INSERT INTO control.fbi_return_a_year (
             release_key, data_year, capture_id, payload_checksum, record_count,
-            observation_count, participation_count, unresolved_county_codes
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            observation_count, participation_count, unresolved_county_codes, parser_contract
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (release_key, data_year) DO UPDATE SET
             capture_id = EXCLUDED.capture_id,
             payload_checksum = EXCLUDED.payload_checksum,
@@ -1319,6 +1317,7 @@ def _record_ledger(
             observation_count = EXCLUDED.observation_count,
             participation_count = EXCLUDED.participation_count,
             unresolved_county_codes = EXCLUDED.unresolved_county_codes,
+            parser_contract = EXCLUDED.parser_contract,
             loaded_at = NOW()
         """,
         (
@@ -1330,6 +1329,7 @@ def _record_ledger(
             result.observations,
             result.participation,
             result.unresolved_county_codes,
+            PARSER_VERSION,
         ),
     )
 
@@ -1471,8 +1471,8 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
                        release.refresh_date,
                        COALESCE(%(refresh)s::date, release.refresh_date)),
                    parser_contract_version = COALESCE((
-                       SELECT STRING_AGG(DISTINCT capture.payload_schema_version,
-                                         ',' ORDER BY capture.payload_schema_version)
+                       SELECT STRING_AGG(DISTINCT COALESCE(loaded.parser_contract, capture.payload_schema_version),
+                                         ',' ORDER BY COALESCE(loaded.parser_contract, capture.payload_schema_version))
                          FROM control.fbi_return_a_year AS loaded
                          JOIN raw_capture.response_capture AS capture
                            ON capture.capture_id = loaded.capture_id
@@ -1494,18 +1494,26 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
         refresh_county_agency_rate(cursor, product.product_id)
 
 
-def stored_files(connection_factory: Callable[[], Any]) -> Callable[[int], FetchedFile]:
-    """A ``fetch`` that rereads each year's file from ``raw_capture``, offline.
+@dataclass(frozen=True)
+class _AlreadyLoaded:
+    data_year: int
+    last_modified: date | None
 
-    The file is the capture the standing release's ledger row last loaded for
-    that year, checksum-verified, with the status, headers and
-    ``Last-Modified`` it was captured with. No request leaves the warehouse:
-    it is how a parser-contract change rereads the stored years without
-    asking the FBI again. A year with no stored file fails like a refused
-    download (``ReturnAFetchError``), so the run records it and moves on.
-    """
 
-    def fetch(year: int) -> FetchedFile:
+@dataclass(frozen=True)
+class _StoredFiles:
+    connection_factory: Callable[[], Any]
+
+    def __call__(self, year: int) -> FetchedFile:
+        fetched, _, _ = self.read(year, None, None)
+        assert isinstance(fetched, FetchedFile)
+        return fetched
+
+    def read(
+        self, year: int, ledger: _LedgerYear | None, newest_county: datetime | None
+    ) -> tuple[FetchedFile | _AlreadyLoaded, UUID, str]:
+        """Check standing-release evidence before touching a potentially large blob."""
+        connection_factory = self.connection_factory
         database = connection_factory()
         try:
             with database.cursor() as cursor:
@@ -1516,7 +1524,8 @@ def stored_files(connection_factory: Callable[[], Any]) -> Callable[[int], Fetch
                         """
                         SELECT capture.capture_id, capture.endpoint,
                                capture.http_status, capture.response_headers,
-                               capture.source_revision
+                               capture.source_revision, capture.payload_checksum,
+                               loaded.payload_checksum
                           FROM control.fbi_return_a_year AS loaded
                           JOIN raw_capture.response_capture AS capture
                             ON capture.capture_id = loaded.capture_id
@@ -1529,21 +1538,34 @@ def stored_files(connection_factory: Callable[[], Any]) -> Callable[[int], Fetch
             database.close()
         if row is None:
             raise ReturnAFetchError(f"no stored Return A file for {year}")
-        capture_id, endpoint, http_status, headers, revision = row
+        capture_id, endpoint, http_status, headers, revision, checksum, expected = row
+        capture_id = UUID(str(capture_id))
         if endpoint != object_key(year):
             raise ReturnAFetchError(f"stored capture for {year} is {endpoint!r}")
+        if checksum != expected:
+            raise ReturnAFetchError(
+                f"stored capture checksum disagrees with ledger for {year}"
+            )
+        modified = date.fromisoformat(revision[:10]) if revision else None
+        if unchanged(ledger, checksum, newest_county):
+            return _AlreadyLoaded(year, modified), capture_id, checksum
         if isinstance(headers, str):
             headers = json.loads(headers)
-        return FetchedFile(
+        fetched = FetchedFile(
             data_year=year,
             object_key=endpoint,
-            payload=load_captured_payload(connection_factory, UUID(str(capture_id))),
-            last_modified=date.fromisoformat(revision[:10]) if revision else None,
+            payload=load_captured_payload(connection_factory, capture_id),
+            last_modified=modified,
             http_status=int(http_status),
             response_headers=dict(headers or {}),
         )
 
-    return fetch
+        return fetched, capture_id, checksum
+
+
+def stored_files(connection_factory: Callable[[], Any]) -> _StoredFiles:
+    """Replay only the ledger's original capture. Never create a provider request."""
+    return _StoredFiles(connection_factory)
 
 
 def load(
@@ -1565,11 +1587,15 @@ def load(
     # ``fetch_year`` reaches the scheduled task too.
     fetch = fetch or fetch_year
     lock = connection_factory()
-    lock.autocommit = True
-    with lock.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_lock(%s)", (LOCK_KEY,))
-    control = CaptureControl(connection_factory, source_code=SOURCE_CODE)
-    run_id = control.start_run(watermark={"return_a_years": list(years)})
+    try:
+        lock.autocommit = True
+        with lock.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock(%s)", (LOCK_KEY,))
+        control = CaptureControl(connection_factory, source_code=SOURCE_CODE)
+        run_id = control.start_run(watermark={"return_a_years": list(years)})
+    except BaseException:
+        lock.close()
+        raise
     results: list[YearResult] = []
     failed: list[YearResult] = []
     release_key: str | None = None
@@ -1592,6 +1618,11 @@ def load(
                 # request is marked failed in the capture ledger) and the run
                 # moves on to the next year; a rerun picks it up.
                 try:
+                    if isinstance(fetch, _StoredFiles):
+                        captured.append(
+                            fetch.read(year, ledger.get(year), newest_county)
+                        )
+                        continue
                     captured.append(
                         _capture_year(
                             connection_factory,
@@ -1628,7 +1659,9 @@ def load(
                     counties = _county_reference(cursor)
                 database.commit()
             for fetched, capture_id, checksum in captured:
-                if unchanged(ledger.get(fetched.data_year), checksum, newest_county):
+                if isinstance(fetched, _AlreadyLoaded) or unchanged(
+                    ledger.get(fetched.data_year), checksum, newest_county
+                ):
                     results.append(YearResult(fetched.data_year, "already_loaded"))
                     continue
                 try:

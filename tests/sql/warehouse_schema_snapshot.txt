@@ -966,6 +966,7 @@ r control.fbi_return_a_year
     column participation_count bigint NOT NULL
     column unresolved_county_codes integer NOT NULL
     column loaded_at timestamp with time zone NOT NULL DEFAULT now()
+    column parser_contract text
     constraint fbi_return_a_year_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint fbi_return_a_year_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
     constraint fbi_return_a_year_observation_count_check CHECK ((observation_count >= 0))

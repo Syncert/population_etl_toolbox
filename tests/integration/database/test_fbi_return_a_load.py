@@ -1286,6 +1286,43 @@ def test_a_v1_warehouse_is_repaired_by_rereading_the_stored_file_offline(
         "WI0050200",
     ) == [("UNIV OF WI: GREEN BAY",)]
 
+    # Recreate the pre-upgrade columns, including the wrong assignment
+    # on line 8, then run the real rerunnable schema twice.
+    from data_ingestion_toolbox.fbi_ucr.schema import DDL_FILES
+
+    writer = return_a_warehouse()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute("""
+                ALTER TABLE silver_fbi.return_a_source_row RENAME COLUMN ori7 TO ori;
+                UPDATE silver_fbi.return_a_source_row SET ori = ori || '00';
+                ALTER TABLE silver_fbi.return_a_source_row ADD COLUMN
+                    parser_contract_version TEXT NOT NULL DEFAULT 'fbi-return-a-v1';
+                ALTER TABLE control.fbi_return_a_year DROP COLUMN parser_contract;
+            """)
+            for _ in range(2):
+                cursor.execute(DDL_FILES[0].read_text(encoding="utf-8"))
+        writer.commit()
+    finally:
+        writer.close()
+    evidence_sql = """
+        SELECT capture_id, retrieved_at, payload_checksum, source_revision,
+               payload_schema_version FROM raw_capture.response_capture
+         ORDER BY capture_id
+    """
+    before = _rows(return_a_warehouse, evidence_sql)
+    requests = "SELECT COUNT(*) FROM control.ingestion_request"
+    request_count = _rows(return_a_warehouse, requests)
+    [(original_id,)] = _rows(
+        return_a_warehouse,
+        "SELECT capture_id FROM control.fbi_return_a_year WHERE data_year = 2023",
+    )
+    assert _rows(
+        return_a_warehouse,
+        "SELECT source_row_index, ori7 FROM silver_fbi.return_a_source_row "
+        "WHERE capture_id = %s AND ori7 = 'WI00502'",
+        original_id,
+    ) == [(8, "WI00502")]
     stored = load_module.stored_files(return_a_warehouse)
     reread = load(return_a_warehouse, [2023], fetch=stored)
     (year,) = reread["years"]
@@ -1319,17 +1356,30 @@ def test_a_v1_warehouse_is_repaired_by_rereading_the_stored_file_offline(
         " FROM silver_fbi.dim_ucr_dataset_release"
         " WHERE product_id LIKE 'return_a_%%'",
     ) == [(contract,)]
-    # The reread is stored under the new contract with the same bytes and
-    # Last-Modified, so the next run skips it unread.
     assert _rows(
         return_a_warehouse,
-        "SELECT capture.payload_schema_version, capture.source_revision"
+        "SELECT capture_id, loaded.parser_contract, capture.payload_schema_version, capture.source_revision"
         " FROM control.fbi_return_a_year AS loaded"
         " JOIN raw_capture.response_capture AS capture USING (capture_id)",
-    ) == [(contract, RELEASE)]
+    ) == [(original_id, contract, "fbi-return-a-v1", RELEASE)]
+    assert _rows(
+        return_a_warehouse,
+        "SELECT DISTINCT source.source_row_index, source.ori7, fact.subject_code "
+        "FROM silver_fbi.return_a_source_row AS source "
+        "JOIN silver_fbi.fact_crime_observation AS fact USING (capture_id, source_row_index) "
+        "WHERE source.capture_id = %s AND source.ori7 = 'WI00502' ORDER BY 1",
+        original_id,
+    ) == [(3, "WI00502", "WI0050200"), (8, "WI00502", "WI00502ZL")]
+
+    def no_payload(*args):
+        pytest.fail("unchanged stored replay read bytes")
+
+    monkeypatch.setattr(load_module, "load_captured_payload", no_payload)
     again = load(return_a_warehouse, [2023], fetch=stored)
     assert [item["status"] for item in again["years"]] == ["already_loaded"]
     assert again["published"] is False
+    assert _rows(return_a_warehouse, evidence_sql) == before
+    assert _rows(return_a_warehouse, requests) == request_count
     # A year with nothing stored fails like a refused download.
     with pytest.raises(load_module.YearsFailed, match="no stored Return A file"):
         load(return_a_warehouse, [2022], fetch=stored)

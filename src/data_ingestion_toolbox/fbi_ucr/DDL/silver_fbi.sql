@@ -489,6 +489,10 @@ CREATE TABLE IF NOT EXISTS control.fbi_return_a_year (
     PRIMARY KEY (release_key, data_year)
 );
 
+-- A replay reinterprets the same immutable capture. Legacy years fall
+-- back to the capture schema until their next successful load.
+ALTER TABLE control.fbi_return_a_year ADD COLUMN IF NOT EXISTS parser_contract TEXT;
+
 -- Per release, data year, product and state: how many lines the year's file
 -- holds (of them, exact repeats of another line), how many agencies the
 -- year's written rows hold, and the reported offenses those rows sum to. Written with the
