@@ -79,6 +79,7 @@ def _recover_cut(root, caplog):
 
 
 def test_cut_while_copying_a_data_file(window, monkeypatch, caplog):
+    """Covers: ETL-141. Cut while copying a data file."""
     root, _, run = window
 
     def partial_copy(source, out, *args):
@@ -113,6 +114,7 @@ def _before_first_install(patch, root, area, action):
 
 
 def test_cut_just_before_staging_rename(window, monkeypatch, caplog):
+    """Covers: ETL-141. Cut just before staging rename."""
     root, _, run = window
 
     def stop(src, dst):
@@ -128,6 +130,7 @@ def test_cut_just_before_staging_rename(window, monkeypatch, caplog):
 
 @pytest.mark.parametrize("which", ["progress", "manifests", "current.json"])
 def test_cut_while_writing_a_small_text_file(window, monkeypatch, caplog, which):
+    """Covers: ETL-141. Cut while writing a small text file."""
     root, _, run = window
     # A retry within the same second reuses even the timestamped manifest name.
     if which == "manifests":
@@ -155,6 +158,7 @@ def test_cut_while_writing_a_small_text_file(window, monkeypatch, caplog, which)
 @pytest.mark.parametrize("area", ["unpublished", "data"])
 @pytest.mark.parametrize("identical", [False, True])
 def test_destination_appears_at_install(window, monkeypatch, area, identical):
+    """Covers: ETL-141. Destination appears at install."""
     root, _, _ = window
     occupied = []
 
@@ -174,6 +178,7 @@ def test_destination_appears_at_install(window, monkeypatch, area, identical):
 
 @pytest.mark.parametrize("area", ["data", "unpublished", "writing"])
 def test_occupied_destination(window, area):
+    """Covers: ETL-141. Occupied destination."""
     root, gold, _ = window
     donor = root.parent / "donor"
     cli.export_datasets(gold, donor, [FACTS], scratch_directory=root.parent)
@@ -205,6 +210,7 @@ def test_occupied_destination(window, area):
 
 
 def test_unverified_stage_overwrites_live_data(window, monkeypatch):
+    """Covers: ETL-141. Unverified stage overwrites live data."""
     root, gold, _ = window
     gold.db.execute("UPDATE gold SET value = value - 10")
     gold.state = ("2023", "t1")
@@ -225,6 +231,7 @@ def test_unverified_stage_overwrites_live_data(window, monkeypatch):
 
 @pytest.mark.parametrize("area", ["data", "unpublished"])
 def test_conflict_after_checkpoint(window, monkeypatch, area):
+    """Covers: ETL-141. Conflict after checkpoint."""
     root, _, _ = window
     write = DirectoryTarget.write_text
     old = files(root)[0]
@@ -249,6 +256,7 @@ def test_conflict_after_checkpoint(window, monkeypatch, area):
 
 
 def test_intent_before_any_copy(window, monkeypatch):
+    """Covers: ETL-141. Intent before any copy."""
     root, gold, run = window
     attempted = []
 
@@ -273,6 +281,7 @@ def test_intent_before_any_copy(window, monkeypatch):
     "kind", ["history", "aborted", "intent", "staged-mirror", "copy", "legacy", "size"]
 )
 def test_reused_path(window, monkeypatch, kind):
+    """Covers: ETL-141. Reused path."""
     root, gold, run = window
     old = files(root)[0]
     journal = root / export.WRITTEN_LIST
@@ -324,6 +333,7 @@ def test_reused_path(window, monkeypatch, kind):
 
 @windows
 def test_recorded_junction(window):
+    """Covers: ETL-141. Recorded junction."""
     import _winapi
 
     root, gold, run = window
@@ -346,6 +356,7 @@ def test_recorded_junction(window):
 
 
 def test_staging_symlink(window):
+    """Covers: ETL-141. Staging symlink."""
     root, _, _ = window
     stage = root / "unpublished"
     stage.rename(root / "empty")
@@ -360,6 +371,7 @@ def test_staging_symlink(window):
 
 
 def test_temporary_build_names(window):
+    """Covers: ETL-141. Temporary build names."""
     root, _, run = window
     names = [
         put(root / MAIN.parent / (catalog.BUILDING_NAME + s)) for s in ("", ".wal")
@@ -374,6 +386,7 @@ def test_temporary_build_names(window):
     "form", ["dot", "space", "backslash", "mixed", "absolute", "extended"]
 )
 def test_alias_at_skip_other_dataset(window, monkeypatch, form):
+    """Covers: ETL-141. Alias at skip other dataset."""
     root, gold, _ = window
     gold.state = ("2023", "t1")
     gold.db.execute("UPDATE gold SET value = value - 10")
@@ -406,6 +419,7 @@ def test_alias_at_skip_other_dataset(window, monkeypatch, form):
 
 @pytest.mark.parametrize("fault", ["missing-pointer", "wrong-digest"])
 def test_listed_alternate_keeps_its_files(window, monkeypatch, fault):
+    """Covers: ETL-141. Listed alternate keeps its files."""
     root, gold, run = window
     with monkeypatch.context() as patch:
         block_install(patch, root, [PermissionError] * 3)
@@ -427,6 +441,7 @@ def test_listed_alternate_keeps_its_files(window, monkeypatch, fault):
 
 @windows
 def test_two_locked_catalogs(window):
+    """Covers: ETL-141. Two locked catalogs."""
     root, gold, run = window
     with (root / MAIN).open("rb") as main:
         run()
