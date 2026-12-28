@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 
 from data_ingestion_toolbox.analytics_export.guide import (
@@ -29,6 +30,8 @@ LOGGER = logging.getLogger(__name__)
 
 CATALOG_DIRECTORY = "catalog"
 CATALOG_NAME = "warehouse.duckdb"
+BUILD_DIRECTORY = "building"
+_ALTERNATE = re.compile(r"warehouse-(\d{8}T\d{6}Z)\.duckdb")
 #: What a catalog was built from, so a run can tell whether the catalog in
 #: place names the current manifest: one row.
 BUILD_DDL = (
@@ -37,35 +40,47 @@ BUILD_DDL = (
 )
 
 
-def installed_build(root: Path) -> tuple[str, str] | None:
-    """(manifest digest, reader root) of the catalog in place, or `None`
-    when there is none, it predates the record, or it cannot be opened."""
+def _build_record(path: Path) -> tuple[str, str, str] | None:
+    """(snapshot, manifest digest, reader root) a catalog file was built
+    from, or `None` when it is not there, is not a catalog this export
+    built, or cannot be opened."""
     import duckdb
 
-    path = root / CATALOG_DIRECTORY / CATALOG_NAME
     if not path.is_file():
         return None
     try:
-        connection = duckdb.connect(str(path), read_only=True)
+        with duckdb.connect(str(path), read_only=True) as connection:
+            row = connection.execute(
+                "SELECT snapshot_id, manifest_sha256, reader_root "
+                "FROM meta.catalog_build"
+            ).fetchone()
     except duckdb.Error:
         return None
-    try:
-        row = connection.execute(
-            "SELECT manifest_sha256, reader_root FROM meta.catalog_build"
-        ).fetchone()
-    except duckdb.Error:
-        return None
-    finally:
-        connection.close()
-    return None if row is None else (row[0], row[1] or "")
+    return None if row is None else (row[0], row[1], row[2] or "")
+
+
+def installed_build(root: Path) -> tuple[str, str] | None:
+    """(manifest digest, reader root) of the catalog in place, or `None`."""
+    record = _build_record(root / CATALOG_DIRECTORY / CATALOG_NAME)
+    return record and record[1:]
+
+
+def _is_alternate(path: Path) -> bool:
+    """True for a catalog this export left beside the main one while that
+    was held open: named `warehouse-<snapshot>.duckdb` and recording that
+    snapshot inside. An analyst's own database or a backup is neither."""
+    named = _ALTERNATE.fullmatch(path.name)
+    record = _build_record(path) if named else None
+    return record is not None and record[0] == named.group(1)  # type: ignore[union-attr]
 
 
 def _retire_alternates(directory: Path) -> None:
-    """Remove catalogs left beside the main one while it was held open.
-    They are this export's own build files, never data, and they name a
-    snapshot whose replaced files are about to move. One still open stays,
-    with a warning: it may name files that are gone."""
-    for path in directory.glob("warehouse-*.duckdb*"):
+    """Remove the alternates: they name a snapshot whose replaced files are
+    about to move. One still open stays, with a warning. No other file in
+    the folder is touched."""
+    for path in directory.glob("warehouse-*.duckdb"):
+        if not _is_alternate(path):
+            continue
         try:
             os.remove(path)
         except OSError as error:
@@ -108,10 +123,11 @@ def build_catalog(
     absolute paths instead; that only works where those paths exist, because
     DuckDB checks a view's files when it is created.
 
-    The new catalog is built beside the old one and swapped in. If the old
-    one is held open (Windows), the new one is left as
+    The new catalog is built in `catalog/building/` and swapped in. If the
+    old one is held open (Windows), the new one is left as
     `warehouse-<snapshot>.duckdb` and its path returned. That file is
-    temporary: the next build that is put in place removes it.
+    temporary: the next build that is put in place removes it, and nothing
+    else in the folder (`_is_alternate`).
 
     A catalog records the manifest it was built from (`meta.catalog_build`).
     When a `manifest` is passed (the export does, at the start of every run
@@ -135,9 +151,12 @@ def build_catalog(
     if reuse and installed_build(root) == (digest, base):
         _retire_alternates(directory)
         return target  # already built from exactly this manifest
-    built = directory / f"warehouse-{manifest.snapshot_id}.duckdb"
-    if built.exists():
-        os.remove(built)  # our own half-built catalog from an earlier attempt
+    # Built in a folder of the export's own, so a half-built file from a run
+    # that stopped is known to be ours to replace.
+    built = directory / BUILD_DIRECTORY / CATALOG_NAME
+    built.parent.mkdir(exist_ok=True)
+    for leftover in (built, built.with_name(built.name + ".wal")):
+        leftover.unlink(missing_ok=True)
 
     catalog = duckdb.connect(str(built))
     try:
@@ -205,6 +224,14 @@ def build_catalog(
     try:
         os.replace(built, target)
     except PermissionError:
+        alternate = directory / f"warehouse-{manifest.snapshot_id}.duckdb"
+        if alternate.exists() and not _is_alternate(alternate):
+            raise FileExistsError(
+                f"{target} is open in another program and {alternate} is "
+                "not a catalog this export built; it was left as it is"
+            ) from None
+        os.replace(built, alternate)
+        built = alternate
         LOGGER.warning(
             "%s is open in another program; the new catalog is %s. It is "
             "temporary: the next export that puts a catalog in place removes it",

@@ -180,6 +180,10 @@ def run_scheduled_export(
             + "; ".join(f"{item.key}: {item.error}" for item in summary.failures)
         )
     if not summary.snapshot_id:
+        if summary.catalog_error:
+            raise AnalyticsExportError(
+                f"the catalog is out of date: {summary.catalog_error}"
+            )
         return ScheduledRun(
             "unchanged",
             "nothing had changed since the current snapshot",

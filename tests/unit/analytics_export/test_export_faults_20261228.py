@@ -424,6 +424,7 @@ def test_the_schedule_passes_the_configured_duckdb_memory(tmp_path):
         outcomes: list = []
         files_written = 0
         failures: list = []
+        catalog_error = None
 
     def export(reader: Any, root: Path, datasets: Any, **options: Any):
         calls.append(options)

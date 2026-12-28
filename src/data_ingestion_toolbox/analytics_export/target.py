@@ -1,7 +1,9 @@
 """Where the export's files are kept (ADR-0016 rule 8).
 
 The export writes through four operations: put a finished file at a relative
-path, read and replace a small text file, and move a replaced file aside.
+path, read and replace a small text file, and move a file between the root's
+top folders (`unpublished/` to `data/` when it is published, `data/` to
+`superseded/` when it is replaced).
 One implementation exists, a directory. A local folder, a bind mount and a
 mounted network share are all a directory, so changing between them is
 configuration. Object storage would be a second implementation of the same
@@ -21,6 +23,9 @@ from pathlib import Path, PurePosixPath
 
 DATA_DIRECTORY = "data"
 SUPERSEDED_DIRECTORY = "superseded"
+#: Files a pass has written and no manifest names yet. Outside `data/`, so
+#: a reader of the folder never sees them beside the rows they replace.
+UNPUBLISHED_DIRECTORY = "unpublished"
 _WRITING = ".writing"
 _CHUNK = 4 * 1024 * 1024
 
@@ -89,9 +94,9 @@ class DirectoryTarget:
             os.fsync(handle.fileno())
         os.replace(writing, path)
 
-    def data_files(self, prefix: str) -> list[str]:
-        """Every file under `data/<prefix>`, as paths relative to the root."""
-        base = self._resolve(f"{DATA_DIRECTORY}/{prefix}")
+    def files(self, directory: str) -> list[str]:
+        """Every file under `directory`, as paths relative to the root."""
+        base = self._resolve(directory)
         if not base.is_dir():
             return []
         return sorted(
@@ -100,19 +105,20 @@ class DirectoryTarget:
             if path.is_file()
         )
 
-    def move_aside(self, relative: str) -> str:
-        """Move a file out of `data/` into `superseded/`, keeping its path.
-        Nothing is deleted; a name already taken there gets a number."""
-        source = self._resolve(relative)
-        inner = PurePosixPath(relative).relative_to(DATA_DIRECTORY)
-        moved = f"{SUPERSEDED_DIRECTORY}/{inner.as_posix()}"
+    def move(self, relative: str, directory: str) -> str:
+        """Move a file to the same path under another top folder of the
+        root (`data/a/b` to `superseded/a/b`). Nothing is deleted: a name
+        already taken under `superseded/` gets a number; anywhere else the
+        names are fingerprints, so the same name is the same content."""
+        inner = PurePosixPath(*PurePosixPath(relative).parts[1:]).as_posix()
+        moved = f"{directory}/{inner}"
         target = self._resolve(moved)
         counter = 0
-        while target.exists():
+        while directory == SUPERSEDED_DIRECTORY and target.exists():
             counter += 1
             target = self._resolve(f"{moved}.{counter}")
         target.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(source, target)
+        os.replace(self._resolve(relative), target)
         return target.relative_to(self.root).as_posix()
 
 

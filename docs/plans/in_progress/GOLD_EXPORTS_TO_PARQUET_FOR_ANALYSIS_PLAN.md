@@ -608,17 +608,17 @@ needed for the prototype:
    one-query copy (`--glossary-states` on the command line).
 2. A run cut off between datasets had moved replaced files to `superseded/`
    while the catalog, built only at the end of a run, still named them.
-   Now a dataset whose new snapshot replaces files is first recorded in
-   `pending_moves.json`, then its manifest and `current.json` are published,
-   then the catalog is rebuilt, and only once that catalog is in place do its
-   old files move. Every run, skipped datasets or not, starts by finishing
-   that work: it builds the catalog if the one in place was not built from
-   the current manifest (`meta.catalog_build` records the manifest's
-   SHA-256) and moves what is still recorded. A catalog held open keeps the
-   files in `data/` until one is in place. A run that changes nothing and
-   finds the catalog already built from the current manifest rebuilds
-   nothing. The workspace UI catalog (`workspace/build_ui_catalog.py`,
-   outside the repository) is still rebuilt by hand.
+   Now every run, skipped datasets or not, starts by comparing the files on
+   disk with the current manifest (ADR-0016 rule 10): it rebuilds the
+   catalog if the one in place was not built from that manifest
+   (`meta.catalog_build` records the manifest's SHA-256), and only then
+   moves files the manifest does not name out of `data/`. No record of
+   pending work is kept. A catalog held open keeps the files in `data/`
+   until one is in place; a catalog that cannot be built fails the run. A
+   run that changes nothing and finds the catalog already built from the
+   current manifest rebuilds nothing. The workspace UI catalog
+   (`workspace/build_ui_catalog.py`, outside the repository) is still
+   rebuilt by hand.
 4. Found in review: the hourly run read the glossary's copy (12-15) after a
    command-line run had exported the 12-28 publication, and would have set
    the manifest back to 12-15 and read FBI again. A copy older than what a
@@ -634,6 +634,24 @@ needed for the prototype:
    after, 2.1-2.4 times slower. About 4-6 GB of the 12-28 rise is not
    explained by the export process (guess: Postgres page cache and scratch
    CSVs); the next window logs `docker stats` to find out.
+
+6. Found in the second review (2026-12-28):
+   - A run that skipped everything removed every `warehouse-*.duckdb*` file
+     in `catalog/`. It now removes only a file named
+     `warehouse-<snapshot>.duckdb` that records that snapshot inside.
+   - A run cut off before its manifest was published left new files in
+     `data/` beside the rows they replaced. New files are now written to
+     `unpublished/` and enter `data/` as the manifest is published; the
+     next start moves back any that got in without one.
+   - A checkpoint of a pass that had been published could be resumed by a
+     later `--full`, which then published the old values. The next start
+     now marks such a checkpoint finished, and a run that skips a dataset
+     abandons its unfinished pass. Still true: two `--full` runs in a row
+     resume one another (ADR-0016 rule 10, last paragraph).
+   - A catalog that could not be rebuilt on a run that skipped everything
+     printed "skipped" and exited 0. It now exits 1 (the hourly task
+     fails). A catalog only held open by another program still exits 0.
+   - A glossary copy with no publication time no longer clears a known one.
 
 ## Acceptance criteria
 

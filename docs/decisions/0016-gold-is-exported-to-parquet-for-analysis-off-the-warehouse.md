@@ -90,10 +90,13 @@ out.
 ```text
 <ANALYTICS_EXPORT_ROOT>/
   data/<source>/<dataset>/<key>=<value>/.../<fingerprint>.parquet
+  unpublished/<same relative path>         (rule 10: written, in no manifest yet)
   superseded/<same relative path>          (rule 10)
+  progress/<source>.<dataset>.json         (checkpoint of an unfinished pass)
   manifests/<snapshot_id>.json
   current.json                 -> names the current snapshot's manifest
   catalog/warehouse.duckdb     -> views over the current snapshot's files
+  catalog/building/            -> the catalog while it is being built
   README.txt
 ```
 
@@ -220,7 +223,7 @@ The home changes in phases; the files do not (owner, 2026-12-11):
 
 The export writes through one small interface with four operations: put a
 finished file at a relative path, read a small text file, replace the
-pointer, move a file to `superseded/`. One implementation is built: a
+pointer, move a file between the root's top folders. One implementation is built: a
 directory. A local folder, a bind mount and a mounted share are all a
 directory, so phase 0 to phase 1 is configuration only. Object storage
 would be a second implementation of the same four operations; an `s3://`
@@ -259,15 +262,46 @@ network share, where opening a file costs a round trip.
 
 ### 10. Superseded files are moved aside and listed, not deleted
 
-When a snapshot replaces a partition's file, the export moves the old file
-to `superseded/<same relative path>` after the pointer has changed. `data/`
-therefore equals the current snapshot, which is what lets tools that know
-nothing of the manifest read a folder and get the right rows. For the
-seconds between the pointer change and the move, a folder read can see both
-files of a changed partition; a reader that needs exactness at every moment
-uses the manifest's file list or the catalog. An interrupted export finishes
-the move at its next start. Older manifests remain as a record of what was
-exported when; only the current one is promised to be readable.
+`data/` equals the current snapshot, which is what lets tools that know
+nothing of the manifest read a folder and get the right rows. Two rules
+keep it so:
+
+- **A new file is written to `unpublished/<same relative path>`** and moves
+  into `data/` only as the manifest that names it is published.
+- **A replaced file moves to `superseded/<same relative path>`** only once
+  the catalog in place names the snapshot that replaced it, so no view of
+  the catalog ever names a file that is gone. While the catalog is held
+  open by another program, the replaced files wait in `data/`.
+
+For the seconds between the pointer change and the move, a folder read can
+see both files of a changed partition; a reader that needs exactness at
+every moment uses the manifest's file list or the catalog.
+
+**Every run starts by putting the folder right, whatever it then exports.**
+It needs no record of what an earlier run was doing: it compares the files
+on disk with the current manifest. It rebuilds the catalog if the one in
+place was not built from that manifest. Then every file under `data/` that
+the manifest does not name moves out: back to `unpublished/` if an
+unfinished pass wrote it (the run stopped between moving it in and
+publishing), otherwise to `superseded/`. A checkpoint whose files are
+exactly the snapshot's belongs to a pass that was published, and is marked
+finished so that no later pass resumes from it. If the catalog cannot be
+built, no file moves and the run exits non-zero, even when it skipped every
+dataset.
+
+**The export moves only files it can show are its own**: under `data/`, a
+file named `<32 hex digits>.parquet`; under `catalog/`, a file named
+`warehouse-<snapshot>.duckdb` that records that snapshot inside. Any other
+file in those folders (an analyst's database, a backup, a note) is left
+where it is. Nothing is deleted except the export's own out-of-date
+catalogs. Older manifests remain as a record of what was exported when;
+only the current one is promised to be readable.
+
+A `--full` run resumes an unfinished pass of the same publication, so a
+long pass survives a stop. The cost: rows that pass read before the stop
+are not read again. If a view's definition changes a second time while a
+`--full` pass is unfinished, run the export once without `--full` first (a
+run that skips the dataset abandons the unfinished pass), then `--full`.
 
 `python -m scripts.analytics_export_prune` reports what `superseded/` holds
 (a dry run by default). Deleting is the owner's step. Because of rule 5 the
@@ -377,7 +411,7 @@ reliably, and relies on none it does not:
 | It does | It never relies on |
 |---|---|
 | Create a new file under a temporary name, then rename it within the same folder | File locks, hard links or symlinks |
-| Write data files first, then the manifest, then replace `current.json`; record the files to move aside before that, build the catalog after it, and move them only once that catalog is in place (rule 10) | Timestamps to detect change (it compares the manifest's size and SHA-256) |
+| Write data files to `unpublished/`, move them into `data/`, then write the manifest and replace `current.json`; build the catalog after it, and move replaced files aside only once that catalog is in place (rule 10) | Timestamps to detect change (it compares the manifest's size and SHA-256) |
 | Skip a file already present with the manifest's size and hash | Overwriting a data file: names are fingerprints, so a name is written once |
 | Verify every copy (size and SHA-256) before it is listed in a manifest | Case-sensitive names, characters Windows forbids, or paths over 240 characters |
 | Retry the `current.json` replace when a reader has it open, then give up cleanly | Deleting anything on the share |

@@ -224,17 +224,22 @@ def main() -> int:
             f"new files={outcome.files_written} new bytes={outcome.bytes_written:,}"
             + (f"  {outcome.error}" if outcome.error else "")
         )
+    failed = False
     if summary.snapshot_id:
         print(f"snapshot {summary.snapshot_id}; catalog {build_catalog(root)}")
     else:
         print("nothing had been published since the current snapshot")
+        if summary.catalog_error:
+            # Not "skipped, all is well": the catalog in place does not
+            # name the current snapshot and could not be rebuilt.
+            print(f"the catalog is out of date: {summary.catalog_error}")
+            failed = True
     if summary.failures:
         print(
             f"{len(summary.failures)} dataset(s) failed: "
             + ", ".join(item.key for item in summary.failures)
         )
-        return 1
-    return 0
+    return 1 if failed or summary.failures else 0
 
 
 if __name__ == "__main__":

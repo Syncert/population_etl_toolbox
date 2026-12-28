@@ -461,23 +461,25 @@ def test_the_manifest_lets_any_reader_list_and_check_the_files(gold, tmp_path):
         assert (tmp_path / item["path"]).stat().st_size == item["bytes"]
 
 
-def test_a_stray_file_from_a_stopped_run_is_moved_aside_at_the_next_change(
+def test_a_stray_file_of_the_exports_own_is_moved_aside_at_the_next_start(
     gold, tmp_path
 ):
-    """Covers: ETL-141 — a stray file from a stopped run is moved aside at the next change."""
+    """Covers: ETL-141 — at the start of a run, even one that reads nothing, a
+    file named as the export names its files and absent from the snapshot is
+    moved aside; a file with any other name is not the export's to move."""
     _run(gold, tmp_path)
-    stray = tmp_path / "data/fixture/observations/year=1980/state_fips=55/old.parquet"
+    folder = "fixture/observations/year=1980/state_fips=55"
+    stray = tmp_path / "data" / folder / f"{'0' * 32}.parquet"
     stray.write_bytes(b"left by a run that stopped")
-    gold.db.execute("UPDATE gold SET value = 14 WHERE year = 1990")
-    gold.state = ("2023", "t2")
+    other = tmp_path / "data" / folder / "notes.parquet"
+    other.write_bytes(b"an analyst's own file")
 
-    _run(gold, tmp_path)
+    assert _run(gold, tmp_path).outcomes[0].status == "skipped"
 
-    assert not stray.exists()
-    kept = (
-        tmp_path / "superseded/fixture/observations/year=1980/state_fips=55/old.parquet"
-    )
+    assert not stray.exists() and other.exists()
+    kept = tmp_path / "superseded" / folder / stray.name
     assert kept.read_bytes() == b"left by a run that stopped"
+    other.unlink()
     state = read_current_manifest(tmp_path).datasets["fixture.observations"]
     assert {item.path for item in state.files} == set(_files(tmp_path))
 
@@ -502,6 +504,7 @@ def test_scratch_is_outside_the_root_and_nothing_is_left_in_it(gold, tmp_path):
         "data",
         "manifests",
         "progress",
+        "unpublished",
     ]
 
 
@@ -609,7 +612,9 @@ def test_a_stopped_dataset_resumes_at_the_next_partition(gold, tmp_path):
     with pytest.raises(RuntimeError, match="stack shut down"):
         _run(gold, tmp_path)
     assert read_current_manifest(tmp_path) is None  # nothing published yet
-    assert len(_files(tmp_path)) == 2
+    # Written, and outside data/ until a manifest names them.
+    assert _files(tmp_path) == {}
+    assert len(list((tmp_path / "unpublished").rglob("*.parquet"))) == 2
 
     reads.clear()
     gold.write_csv = lambda *args: (reads.append(dict(args[2])), original(*args))
