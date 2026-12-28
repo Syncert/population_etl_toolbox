@@ -34,20 +34,10 @@ from tests.unit.analytics_export.test_pr448_breakers import (
 
 pytestmark = pytest.mark.unit
 
-#: Each durable step of a run; `test_pr448_breakers` cuts at the hooks
-#: between them (and at these) for a run that follows a new publication.
-STEPS = (
-    "unpublished",
-    "progress",
-    "data",
-    "manifests",
-    "current.json",
-    "finished",
-    "_stray_files",
-    "built",
-    "catalog",
-    "superseded",
-)
+#: The steps around publication, where a pass is unfinished, published or
+#: abandoned. `test_pr450_breakers` cuts at every step of a run and checks
+#: one ordinary retry; this checks the skip and the `--full` after it.
+STEPS = ("progress", "data", "current.json", "finished")
 LATER = [(year, value + 100) for year, value in NEW]
 
 
@@ -115,7 +105,7 @@ def test_a_cut_at_every_step_is_put_right_by_one_ordinary_run(window, monkeypatc
             gold.db.execute("UPDATE gold SET value = value - 100")
     reached = {where.split()[0] for where in cuts}
     assert reached == set(STEPS), f"never reached: {set(STEPS) - reached}"
-    assert len(cuts) >= 19, cuts
+    assert len(cuts) >= 7, cuts
 
 
 def _parquet(root, folder):

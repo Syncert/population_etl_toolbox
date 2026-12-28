@@ -230,10 +230,19 @@ def export_datasets(
     scratch = Path(
         tempfile.mkdtemp(prefix="analytics-export-", dir=scratch_directory or None)
     )
-    engine = duckdb.connect()
-    engine.execute(f"SET memory_limit = '{memory_limit}'")
-    engine.execute(f"SET threads = {int(threads)}")
-    engine.execute(f"SET temp_directory = '{(scratch / 'duckdb').as_posix()}'")
+    engines: list[Any] = []
+
+    def engine() -> Any:
+        """DuckDB, started for the first dataset that is read: a run that
+        skips every dataset (most hourly runs) does not start it."""
+        if not engines:
+            engines.append(duckdb.connect())
+            engines[0].execute(f"SET memory_limit = '{memory_limit}'")
+            engines[0].execute(f"SET threads = {int(threads)}")
+            engines[0].execute(
+                f"SET temp_directory = '{(scratch / 'duckdb').as_posix()}'"
+            )
+        return engines[0]
 
     current = read_current_manifest(target)
     started = now()
@@ -301,7 +310,8 @@ def export_datasets(
         if not settled:  # one more try for what waits
             settled, summary.catalog_error = _settle(catalog, target, current)
     finally:
-        engine.close()
+        for started in engines:
+            started.close()
         shutil.rmtree(scratch, ignore_errors=True)
     return summary
 
@@ -491,7 +501,7 @@ def skip_decision(
 
 
 def _export_dataset(
-    engine: Any,
+    start_engine: Callable[[], Any],
     reader: GoldReader,
     target: DirectoryTarget,
     scratch: Path,
@@ -522,6 +532,7 @@ def _export_dataset(
         "gold_published_at": published_at,
         "only": dict(sorted(only.items())),
     }
+    engine = start_engine()
     progress = _read_progress(target, dataset, signature)
     if progress is not None:
         # Resuming: the columns were measured when this pass began.
