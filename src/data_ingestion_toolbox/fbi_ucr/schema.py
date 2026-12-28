@@ -38,6 +38,7 @@ DDL_FILES = [
 REQUIRED_RELATIONS = (
     "control.fbi_ucr_release",
     "control.fbi_return_a_agency_code",
+    "control.fbi_return_a_dropped_line",
     "silver_fbi.observation_revision",
     "silver_fbi.dim_agency",
     "silver_fbi.agency_geography_relationship",

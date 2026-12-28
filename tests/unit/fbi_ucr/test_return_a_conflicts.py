@@ -1,10 +1,14 @@
 """Covers: ETL-107 — inspect all five raw cards before discarding any line."""
 
 from pathlib import Path
+from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
-from data_ingestion_toolbox.fbi_ucr.return_a.layout import parse_record
+from data_ingestion_toolbox.fbi_ucr.return_a import load
+from data_ingestion_toolbox.fbi_ucr.return_a.layout import iter_records, parse_record
+from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
 
 pytestmark = pytest.mark.unit
 
@@ -48,6 +52,7 @@ def test_american_canyon_has_only_one_discardable_line():
 @pytest.mark.parametrize(
     ("position", "value"),
     [
+        (323, "00 00"),  # corrupt hidden field is not a zero
         (323, "0000J"),  # unfounded, negative overpunch
         (463, "00001"),  # actual, even if type 4
         (603, "0000A"),  # cleared, positive overpunch
@@ -69,3 +74,204 @@ def test_american_canyon_has_only_one_discardable_line():
 def test_inactive_actual_card_cannot_hide_other_evidence(position, value):
     """Covers: ETL-107 — a placeholder must pass every raw-card guard."""
     assert not parse_record(_field(BLANK, position, value), 1).can_discard
+
+
+def _orders(*raw):
+    for order in (raw, raw[::-1]):
+        yield list(iter_records("\n".join(order)))
+
+
+POPULATED = _field(BLANK, 45, "000019992")
+NO_COVER = _field(BLANK, 24, "       ")
+TWELVE = _field(NO_COVER, 42, "12")
+TEN = _field(BLANK, 42, "10")
+
+
+@pytest.mark.parametrize(
+    ("kept", "dropped", "reason"),
+    [
+        (REPORT, BLANK, "reporting"),
+        (REPORT, POPULATED, "reporting"),
+        (TWELVE, POPULATED, "reporting"),
+        (POPULATED, NO_COVER, "population"),
+        (TWELVE, TEN, "more_months"),
+    ],
+    ids=["real", "reports-beat-population", "header-only", "population", "more-months"],
+)
+def test_keep_one_whole_record_in_either_order(kept, dropped, reason):
+    """Covers: ETL-107 — no sums, no header transfer and no order-dependent ties."""
+    for records in _orders(kept, dropped):
+        lines = load._distinct_lines(records)
+        (decision,) = lines.dropped
+        (winner,) = lines.kept
+        assert not lines.repeats
+        assert decision.reason == reason
+        assert decision.kept == winner == parse_record(kept, winner.line_number)
+        assert decision.dropped == parse_record(dropped, 3 - winner.line_number)
+        assert load._agencies(records) == [winner]
+
+
+@pytest.mark.parametrize("first", [BLANK, POPULATED], ids=["neither", "both"])
+def test_population_presence_ties_use_lowest_sha256(first):
+    """Covers: ETL-107 — two blanks keep a reproducible line and both coverage values."""
+    second = _field(first, 24, "       ")
+    if first == POPULATED:
+        second = _field(second, 45, "000000001")
+    for records in _orders(first, second):
+        (decision,) = load._distinct_lines(records).dropped
+        assert decision.reason == "sha256"
+        assert decision.kept.line_sha256 < decision.dropped.line_sha256
+        assert {decision.kept.covered_by, decision.dropped.covered_by} == {
+            None,
+            "CA02809",
+        }
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        _field(BLANK, 323, "00001"),
+        _field(BLANK, 463, "00001"),
+        _field(BLANK, 603, "0000J"),
+        _field(BLANK, 743, "00001"),
+        _field(BLANK, 889, "0000001"),
+        _field(BLANK, 318, "5"),
+        _field(BLANK, 42, "  "),
+        _field(REPORT, 603, "00999"),
+        _field(REPORT, 42, "10"),
+        TEN,
+    ],
+    ids=[
+        "unfounded",
+        "actual",
+        "cleared",
+        "juvenile",
+        "officer",
+        "reported-zero",
+        "missing-months",
+        "two-figures",
+        "two-figures-months-differ",
+        "nonblank",
+    ],
+)
+def test_ambiguous_pair_stops_even_when_reversed(other):
+    """Covers: ETL-107 — retain both physical hashes for review on failure."""
+    for records in _orders(REPORT, other):
+        with pytest.raises(load.ReturnAConflictingLines, match="CA02809") as error:
+            load._agencies(records)
+        assert all(r.line_sha256 in str(error.value) for r in records)
+
+
+def test_no_automatic_choice_for_unreviewed_shapes():
+    """Covers: ETL-107 — no silent reduction of triples or equal positive headers."""
+    for raw in [
+        (BLANK, POPULATED, REPORT),
+        (TWELVE, _field(BLANK, 42, "12")),
+        (BLANK, _field(BLANK, 603, "00001")),
+    ]:
+        for records in _orders(*raw):
+            with pytest.raises(load.ReturnAConflictingLines) as error:
+                load._distinct_lines(records)
+            assert all(r.line_sha256 in str(error.value) for r in records)
+
+
+def test_exact_copies_of_either_side_are_classified_before_the_pair():
+    """Covers: ETL-107 — the last physical index wins only among byte-identical copies."""
+    for records in _orders(BLANK, REPORT, BLANK, REPORT):
+        lines = load._distinct_lines(records)
+        assert {r.line_number for r in lines.repeats} == {1, 2}
+        (decision,) = lines.dropped
+        assert {decision.kept.line_number, decision.dropped.line_number} == {3, 4}
+        assert decision.reason == "reporting"
+        assert [r.line_number for r in lines.kept] == [decision.kept.line_number]
+        assert load._distinct_lines(reversed(records)) == lines
+
+
+def test_write_one_decision_per_capture_contract_and_reject_drift():
+    """Covers: ETL-107, ETL-122 — keep both physical lines traceable on replay."""
+    cursor, capture = Mock(), uuid4()
+    lines = load._distinct_lines(iter_records(PAIR.read_text(encoding="latin-1")))
+    (decision,) = lines.dropped
+    row = (
+        1,
+        2023,
+        "CA",
+        "CA02809",
+        "AMERICAN CANYON",
+        decision.dropped.line_sha256,
+        "CA02809",
+        2,
+        decision.kept.line_sha256,
+        None,
+        "reporting",
+    )
+    cursor.fetchall.side_effect = [[], [row], [(*row[:-1], "sha256")]]
+    load._write_dropped_lines(cursor, capture, lines.dropped)
+    assert cursor.executemany.call_args.args[1] == [
+        (str(capture), load.PARSER_VERSION, *row)
+    ]
+    load._write_dropped_lines(cursor, capture, lines.dropped)
+    with pytest.raises(ValueError, match="changed.*evidence"):
+        load._write_dropped_lines(cursor, capture, lines.dropped)
+    assert cursor.executemany.call_count == 1
+
+
+@pytest.mark.parametrize("evidenced", [0, 1, 2])
+def test_dq_counts_only_evidenced_drops_in_addition_to_repeats(evidenced):
+    """Covers: ETL-107, DQ-FBI-016 — a missing or spurious dropped line fails."""
+    product = "return_a_violent_crime"
+    cursor = Mock()
+    cursor.fetchall.side_effect = [
+        [(product, "2026-08-20")],
+        [(2023,)],
+        [(product, "CA", 2023, 3, 1, evidenced, 1, 85)],
+        [(product, 2023, 1, 85)],
+        [],
+    ]
+    counts, _, _ = fbi_return_a_agencies_add_up(cursor, {})
+    assert counts.result == ("pass" if evidenced == 1 else "fail")
+    if evidenced != 1:
+        assert counts.evidence == [
+            f"{product} CA 2023: 3 lines, 1 agencies, 1 repeated, {evidenced} dropped"
+        ]
+
+
+def test_inactive_zero_and_absent_fields_are_discardable():
+    """Covers: ETL-107 — signed zero and absent counts carry no hidden evidence."""
+    line = _field(BLANK, 323, "0000{0000}     ")
+    assert parse_record(line, 1).can_discard
+
+
+def test_year_stages_only_the_reporting_agency_and_records_the_drop(monkeypatch):
+    """Covers: ETL-107, DQ-FBI-016 — preserve reported figures in both products."""
+    monkeypatch.setattr(load.identity, "reserve", lambda cursor: [])
+    for records in _orders(BLANK, REPORT):
+        cursor = Mock(rowcount=0)
+        cursor.fetchall.return_value = []
+        cursor.fetchone.return_value = None
+        capture = uuid4()
+        result = load._load_year(
+            cursor,
+            run_id=uuid4(),
+            release_key="2026-08-20",
+            year=2023,
+            capture_id=capture,
+            records=records,
+            counties=[],
+        )
+        assert (result.records, result.observations, result.participation) == (
+            2,
+            48,
+            24,
+        )
+        assert {
+            key: (t.lines, t.repeated_lines, t.agencies, t.reported_offenses)
+            for key, t in result.state_totals.items()
+        } == {
+            ("return_a_violent_crime", "CA"): (2, 0, {"CA0280900"}, 64),
+            ("return_a_property_crime", "CA"): (2, 0, {"CA0280900"}, 322),
+        }
+        (row,) = cursor.executemany.call_args.args[1]
+        assert row[:2] == (str(capture), load.PARSER_VERSION)
+        assert row[2] == next(r.line_number for r in records if not r.months_reported)
+        assert row[-1] == "reporting"

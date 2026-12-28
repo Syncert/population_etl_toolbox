@@ -1045,17 +1045,15 @@ def fbi_return_a_state_gap(
 def fbi_return_a_agencies_add_up(
     cursor: Any, scope: Mapping[str, Any]
 ) -> list[RuleOutcome]:
-    """DQ-FBI-016 — every Return A line is an agency, and agencies add up to the state.
+    """DQ-FBI-016 — account for every Return A line and compare state totals.
 
     Three checks over the newest published Return A release:
 
     1. ``control.fbi_return_a_state_total``, written with each loaded year:
        in every state, the file's lines equal the agencies the year's rows
-       hold plus exact repeats plus conflicting repeats (no line dropped: up
-       to parser contract v1 a line sharing its seven-character code with
-       another was, so Las Vegas Metro and Boston vanished). A loaded year
-       with no totals (loaded before contract v2) fails. (Two lines of one
-       agency with different figures never load: the year stops.)
+       hold plus exact repeats plus dropped lines evidenced under the
+       current capture and parser contract. Older decisions cannot cover
+       a missing agency. A loaded year with no totals fails.
     2. Each state-year the CDE publishes for all twelve months, from 2015 and
        within the loaded years, is compared with the reported offenses of
        that state's agencies in the product the Return A product mirrors.
@@ -1090,11 +1088,16 @@ def fbi_return_a_agencies_add_up(
         return [RuleOutcome(object_name, "not_applicable")]
     cursor.execute(
         """
-        SELECT product_id, state_code, data_year, line_count, repeated_lines,
-               agency_count, reported_offenses
-          FROM control.fbi_return_a_state_total
-         WHERE release_key = ANY(%s)
-         ORDER BY data_year, product_id, state_code
+        SELECT t.product_id, t.state_code, t.data_year, t.line_count, t.repeated_lines,
+               COUNT(d.source_row_index), t.agency_count, t.reported_offenses
+          FROM control.fbi_return_a_state_total AS t
+          JOIN control.fbi_return_a_year AS y USING (release_key, data_year)
+          LEFT JOIN control.fbi_return_a_dropped_line AS d
+            ON d.capture_id = y.capture_id AND d.parser_contract = y.parser_contract
+           AND d.data_year = t.data_year AND d.state_code = t.state_code
+         WHERE t.release_key = ANY(%s)
+         GROUP BY t.release_key, t.data_year, t.product_id, t.state_code
+         ORDER BY t.data_year, t.product_id, t.state_code
         """,
         (return_a_keys,),
     )
@@ -1105,18 +1108,18 @@ def fbi_return_a_agencies_add_up(
     for year in loaded_years:
         if year not in with_totals:
             dropped.append(f"{year}: no state totals (loaded before contract v2)")
-    for product_id, state, year, lines, repeats, agencies, _ in totals:
-        if lines != agencies + repeats:
+    for product_id, state, year, lines, repeats, decisions, agencies, _ in totals:
+        if lines != agencies + repeats + decisions:
             dropped.append(
                 f"{product_id} {state} {year}: {lines} lines, {agencies} agencies,"
-                f" {repeats} repeated"
+                f" {repeats} repeated, {decisions} dropped"
             )
     # The counters are written with the year, so a fact lost afterwards
     # would not move them: each product-year's agencies and reported
     # offenses are counted again from the agency facts that are there now
     # (one grouped pass over the Return A offense measure).
     stored: dict[tuple[str, int], list[int]] = {}
-    for product_id, _, year, _, _, agencies, offenses in totals:
+    for product_id, _, year, _, _, _, agencies, offenses in totals:
         entry = stored.setdefault((product_id, int(year)), [0, 0])
         entry[0] += int(agencies)
         entry[1] += int(offenses)

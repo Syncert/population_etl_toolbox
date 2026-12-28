@@ -12,7 +12,9 @@ from data_ingestion_toolbox.fbi_ucr.return_a import load
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.parametrize("prior", ["fbi-return-a-v1", load.PARSER_VERSION])
+@pytest.mark.parametrize(
+    "prior", ["fbi-return-a-v1", "fbi-return-a-v3-owners-1", load.PARSER_VERSION]
+)
 def test_stored_replay_uses_original_id_and_skips_bytes_when_current(
     monkeypatch, prior
 ):

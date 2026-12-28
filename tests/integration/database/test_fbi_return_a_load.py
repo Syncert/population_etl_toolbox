@@ -1165,7 +1165,7 @@ def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
     assert lines.result == "fail"
     # The counter no longer matches the facts either (they still hold 49).
     assert lines.evidence == [
-        "return_a_violent_crime TX 2023: 3 lines, 1 agencies, 0 repeated",
+        "return_a_violent_crime TX 2023: 3 lines, 1 agencies, 0 repeated, 0 dropped",
         "return_a_violent_crime 2023: counted 47 agencies and 16218 offenses"
         " when loaded, the facts now hold 49 and 16218",
     ]
@@ -1248,7 +1248,7 @@ def test_a_state_far_from_the_cde_row_is_named(
 def _v1_agencies(records, owners):  # noqa: ANN001, ANN202
     """``_agencies`` as parser contract v1 had it: the file's last line per code."""
     return sorted(
-        {record.ori: record for record in records}.values(), key=lambda r: r.ori
+        {record.ori: record for record in records.kept}.values(), key=lambda r: r.ori
     )
 
 
@@ -1442,3 +1442,106 @@ def test_a_year_with_one_agency_twice_and_different_figures_is_stopped(
     assert "appear twice with different figures" in year["error"]
     assert "WI00502 'GREEN BAY': line 3" in year["error"]
     assert sorted(_rows(return_a_warehouse, _FACT_STATE)) == facts
+
+
+def test_american_canyon_reconciles_only_current_decisions(
+    return_a_warehouse: Callable[[], connection],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Covers: ETL-107, ETL-122, DQ-FBI-016 — replay, revision and missing evidence."""
+    from data_ingestion_toolbox.fbi_ucr.return_a import load as loader
+    from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
+
+    pair = SAMPLE.with_name("reta-2023-american-canyon.txt").read_text(
+        encoding="latin-1"
+    )
+    blank, report = pair.splitlines()
+    placeholder, agency = iter_records(pair)
+    # Exact repeats are counted separately even when it is the blank that repeats.
+    first = "\n".join([blank, report, blank])
+    load(return_a_warehouse, [2023], fetch=lambda year: _file(first, year, RELEASE))
+    facts = sorted(_rows(return_a_warehouse, _FACT_STATE))
+    assert len(facts) == 72
+    assert {row[4] for row in facts} == {2}
+    assert _rows(
+        return_a_warehouse,
+        "SELECT source_row_index, line_checksum FROM silver_fbi.return_a_source_row",
+    ) == [(2, agency.line_sha256)]
+    current = """
+        SELECT d.source_row_index, d.line_checksum, d.covered_by,
+               d.kept_row_index, d.kept_checksum, d.kept_covered_by,
+               d.reason, d.xmin::text
+          FROM control.fbi_return_a_dropped_line AS d
+          JOIN control.fbi_return_a_year AS y
+            USING (capture_id, data_year, parser_contract)
+    """
+    (evidence,) = _rows(return_a_warehouse, current)
+    assert evidence[:-1] == (
+        3,
+        placeholder.line_sha256,
+        "CA02809",
+        2,
+        agency.line_sha256,
+        None,
+        "reporting",
+    )
+    assert (
+        _rows(
+            return_a_warehouse,
+            "SELECT line_count, repeated_lines, agency_count"
+            " FROM control.fbi_return_a_state_total WHERE state_code = 'CA'",
+        )
+        == [(3, 1, 1)] * 2
+    )
+
+    # A forced replay preserves both decision and fact versions.
+    with monkeypatch.context() as forced:
+        forced.setattr(loader, "unchanged", lambda *args: False)
+        result = load(
+            return_a_warehouse, [2023], fetch=loader.stored_files(return_a_warehouse)
+        )
+    assert result["years"][0]["status"] == "loaded"
+    assert _rows(return_a_warehouse, current) == [evidence]
+    assert sorted(_rows(return_a_warehouse, _FACT_STATE)) == facts
+
+    # Reorder the agency, then reinterpret that capture. All three decisions
+    # remain inspectable. Only one can explain a drop in the current ledger.
+    revised = "\n".join([report, blank])
+    load(
+        return_a_warehouse,
+        [2023],
+        fetch=lambda year: _file(revised, year, "2026-09-01"),
+    )
+    with monkeypatch.context() as revision:
+        revision.setattr(loader, "PARSER_VERSION", "test-next-contract")
+        load(return_a_warehouse, [2023], fetch=loader.stored_files(return_a_warehouse))
+    (latest,) = _rows(return_a_warehouse, current)
+    assert latest[:-1] == (
+        2,
+        placeholder.line_sha256,
+        "CA02809",
+        1,
+        agency.line_sha256,
+        None,
+        "reporting",
+    )
+    assert sorted(_rows(return_a_warehouse, _FACT_STATE)) == facts
+    writer = return_a_warehouse()
+    try:
+        with writer.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) FROM control.fbi_return_a_dropped_line")
+            assert cursor.fetchone() == (3,)
+            assert fbi_return_a_agencies_add_up(cursor, {})[0].result == "pass"
+            cursor.execute(
+                "DELETE FROM control.fbi_return_a_dropped_line"
+                " WHERE parser_contract = 'test-next-contract'"
+            )
+            counts = fbi_return_a_agencies_add_up(cursor, {})[0]
+            assert (counts.result, counts.observed_count) == ("fail", 2)
+            assert all(
+                "CA 2023: 2 lines, 1 agencies, 0 repeated, 0 dropped" in line
+                for line in counts.evidence
+            )
+    finally:
+        writer.rollback()
+        writer.close()

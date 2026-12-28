@@ -196,7 +196,7 @@ def test_q4_same_year_replay_repairs_last_line_wins(
     """Covers: ETL-107 — Replay genuine last-line selection and verify the repaired name and evidence."""
 
     def last_per_ori(records, owners):
-        by_ori = {r.ori: r for r in records}
+        by_ori = {r.ori: r for r in records.kept}
         return [by_ori[key] for key in sorted(by_ori)]
 
     with monkeypatch.context() as legacy:

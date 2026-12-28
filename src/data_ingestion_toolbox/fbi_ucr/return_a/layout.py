@@ -261,13 +261,18 @@ def _empty_month(block: str) -> bool:
     """
     if block[:2].strip(" 0") or block[8:13].strip(" 04"):
         return False
-    if not block[17:].strip(" 0"):
-        return True
-    # Signed fields also allow punched positive and negative zero.
-    return not block[577:].strip(" 0") and all(
-        not block[i : i + 4].strip(" 0") and block[i + 4] in " 0{}"
-        for i in range(17, 577, FIELD_WIDTH)
-    )
+    if block[17:] == "0" * (MONTH_LENGTH - 17):
+        return True  # The all-zero payload of every audited placeholder.
+    # Accept absent fields and punched zeroes, but never an invalid field
+    # like "00 00" on a card that the fact parser does not otherwise read.
+    try:
+        officers = (block[577:580], block[580:583], block[583:590])
+        return all(decode_unsigned(field) in (None, 0) for field in officers) and all(
+            decode_signed(block[i : i + FIELD_WIDTH]) in (None, 0)
+            for i in range(17, 577, FIELD_WIDTH)
+        )
+    except ValueError:
+        return False
 
 
 def _month(block: str, month: int) -> MonthCards:

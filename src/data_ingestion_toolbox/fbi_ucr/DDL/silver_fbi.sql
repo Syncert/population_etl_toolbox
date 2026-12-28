@@ -493,13 +493,31 @@ CREATE TABLE IF NOT EXISTS control.fbi_return_a_year (
 -- back to the capture schema until their next successful load.
 ALTER TABLE control.fbi_return_a_year ADD COLUMN IF NOT EXISTS parser_contract TEXT;
 
--- Per release, data year, product and state: how many lines the year's file
--- holds (of them, exact repeats of another line), how many agencies the
--- year's written rows hold, and the reported offenses those rows sum to. Written with the
--- year, in the same transaction. DQ-FBI-016 holds lines to agencies plus
--- repeats (no line dropped: up to parser contract v1 a line sharing its code
--- with another was) and compares the offenses with the CDE's own state row,
--- from these few rows rather than by summing millions of agency facts.
+-- Decisions are immutable per interpretation. A later ledger capture or
+-- parser contract leaves the earlier pairs available for review. Neither
+-- physical index needs to be referenced by a newly written fact.
+CREATE TABLE IF NOT EXISTS control.fbi_return_a_dropped_line (
+    capture_id UUID NOT NULL REFERENCES raw_capture.response_capture(capture_id),
+    parser_contract TEXT NOT NULL,
+    source_row_index BIGINT NOT NULL CHECK (source_row_index > 0),
+    data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
+    state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
+    ori7 TEXT NOT NULL,
+    agency_name TEXT NOT NULL,
+    line_checksum TEXT NOT NULL CHECK (line_checksum ~ '^[0-9a-f]{64}$'),
+    covered_by TEXT,
+    kept_row_index BIGINT NOT NULL CHECK (kept_row_index > 0),
+    kept_checksum TEXT NOT NULL CHECK (kept_checksum ~ '^[0-9a-f]{64}$'),
+    kept_covered_by TEXT,
+    reason TEXT NOT NULL CHECK (reason IN ('reporting', 'population', 'sha256', 'more_months')),
+    PRIMARY KEY (capture_id, parser_contract, source_row_index),
+    CONSTRAINT return_a_distinct_lines CHECK (
+        source_row_index <> kept_row_index AND line_checksum <> kept_checksum
+    )
+);
+
+-- DQ-FBI-016 counts the ledger's dropped lines once per product and state.
+-- File lines = agencies + byte-identical repeats + these documented drops.
 CREATE TABLE IF NOT EXISTS control.fbi_return_a_state_total (
     release_key TEXT NOT NULL CHECK (release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
     data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),

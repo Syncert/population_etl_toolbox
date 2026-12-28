@@ -1676,6 +1676,16 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         empty_behavior="empty until the first Return A identity load",
     ),
     _obj(
+        "control.fbi_return_a_dropped_line",
+        "control",
+        "FBI_UCR",
+        grain="capture_id, parser_contract, source_row_index",
+        lineage="raw_capture.response_capture",
+        scope_method="one decision per distinct dropped Return A line, retaining both physical hashes",
+        cadence="with each successful Return A year interpretation",
+        empty_behavior="empty when no year has required a pair decision",
+    ),
+    _obj(
         "control.fbi_return_a_year",
         "control",
         "FBI_UCR",
@@ -8368,9 +8378,9 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "DQ-FBI-016",
         "WARN",
         "completeness",
-        "Every line of a Return A master file loads as an agency or is an "
-        "exact repeat of one (a line sharing its seven-character code with "
-        "another gets a marked code, never dropped), and the reported offenses of a state's agencies "
+        "Each Return A line is an agency, an exact repeat or a dropped line "
+        "with evidence for the current capture and parser contract. "
+        "The reported offenses of a state's agencies "
         "agree with the CDE's state row in every year the CDE publishes "
         "whole (a state-year with no Return A total, or summing to 0 "
         "against more, fails): a gap beyond 25 "
@@ -8379,6 +8389,8 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "shared prefix warns.",
         (
             "control.fbi_return_a_state_total",
+            "control.fbi_return_a_year",
+            "control.fbi_return_a_dropped_line",
             "silver_fbi.fact_crime_observation",
             "control.fbi_return_a_agency_code",
         ),

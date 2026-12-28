@@ -82,7 +82,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
 # Bump the crosswalk revision on every change to agency_codes.csv.
-PARSER_VERSION = "fbi-return-a-v3-owners-1"
+PARSER_VERSION = "fbi-return-a-v4-owners-1"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"
@@ -184,69 +184,108 @@ def _copy(
 
 
 class ReturnAConflictingLines(ValueError):
-    """One agency's line appears twice with different figures: a person decides."""
+    """The distinct records require human review before this year can load."""
+
+
+@dataclass(frozen=True)
+class _Decision:
+    kept: ReturnARecord
+    dropped: ReturnARecord
+    reason: str
+
+
+def _resolve_pair(a: ReturnARecord, b: ReturnARecord) -> _Decision | None:
+    """Proposed policy for two different lines of one exact name and prefix.
+
+    Only a zero-month, cardless line is blank. A positive months header is
+    reporting evidence even if all cards are unavailable. Never take the
+    higher months count over figures or discard a suspect zero-month line.
+    """
+    if a.data_year != b.data_year or a.numeric_state != b.numeric_state:
+        return None
+    if b.months_reported > a.months_reported:
+        a, b = b, a
+    if not b.can_discard or a.months_reported > 12:
+        return None
+    if a.months_reported and not b.months_reported:
+        return _Decision(a, b, "reporting")
+    if not a.can_discard:
+        return None
+    if a.months_reported > b.months_reported:
+        return _Decision(a, b, "more_months")
+    if a.months_reported:
+        return None
+    if bool(a.population) != bool(b.population):
+        return (
+            _Decision(a, b, "population")
+            if a.population
+            else _Decision(b, a, "population")
+        )
+    first, second = sorted((a, b), key=lambda r: r.line_sha256)
+    return _Decision(first, second, "sha256")
 
 
 @dataclass(frozen=True)
 class _Lines:
-    """A year's lines: the ones that load, and exact repeats that do not."""
-
-    #: One line per agency, in file order.
     kept: tuple[ReturnARecord, ...]
-    #: Byte-identical repeats of a kept line: one agency read twice.
     repeats: tuple[ReturnARecord, ...]
+    dropped: tuple[_Decision, ...]
 
 
 def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
-    """Which lines load: one per agency, the file's last where it repeats one.
-
-    An agency is a seven-character code and a name. Two lines with both the
-    same are one agency, never two: counting both would double its crimes and
-    residents. A byte-identical repeat is counted once (the later copy, as up
-    to parser contract v1). Two lines of one agency with different figures
-    stop the year (:class:`ReturnAConflictingLines`): which one is right is a
-    question for a person, and keeping either would hide it. Lines sharing
-    only the code are different agencies (``_agencies``).
-    """
-    last: dict[tuple[str, str], ReturnARecord] = {}
+    """Collapse exact copies first, then decide only audited two-line cases."""
+    groups: dict[tuple[str, str], dict[str, ReturnARecord]] = {}
     repeats: list[ReturnARecord] = []
-    conflicts: list[str] = []
     for record in records:
-        key = (record.ori7, record.agency_name)
-        earlier = last.get(key)
-        if earlier is not None:
-            if earlier.line_sha256 != record.line_sha256:
-                conflicts.append(
-                    f"{record.ori7} {record.agency_name!r}: line"
-                    f" {earlier.line_number} ({earlier.line_sha256}) and line"
-                    f" {record.line_number} ({record.line_sha256})"
-                )
-                continue
-            repeats.append(earlier)
+        versions = groups.setdefault((record.ori7, record.agency_name), {})
+        if copy := versions.get(record.line_sha256):
+            if copy.line_number > record.line_number:
+                record, copy = copy, record
+            repeats.append(copy)
             logger.warning(
                 "Return A %s line %s repeats line %s (%s %s) exactly: counted once",
                 record.data_year,
                 record.line_number,
-                earlier.line_number,
+                copy.line_number,
                 record.ori7,
                 record.agency_name,
             )
-        last[key] = record
+        versions[record.line_sha256] = record
+
+    kept: list[ReturnARecord] = []
+    dropped: list[_Decision] = []
+    conflicts: list[str] = []
+    for (prefix, name), versions in groups.items():
+        if len(versions) == 1:
+            kept.append(next(iter(versions.values())))
+            continue
+        rows = sorted(versions.values(), key=lambda r: r.line_number)
+        if len(rows) == 2 and (decision := _resolve_pair(rows[0], rows[1])):
+            kept.append(decision.kept)
+            dropped.append(decision)
+            continue
+        evidence = " and ".join(f"line {r.line_number} ({r.line_sha256})" for r in rows)
+        conflicts.append(f"{prefix} {name!r}: {evidence}")
     if conflicts:
-        year = next(iter(last.values())).data_year
         raise ReturnAConflictingLines(
-            f"Return A {year}: {len(conflicts)} agencies appear twice with"
-            f" different figures: {'; '.join(conflicts)}"
+            f"Return A {record.data_year}: {len(conflicts)} agencies appear twice with"
+            f" different figures or require review: {'; '.join(conflicts)}"
         )
-    kept = sorted(last.values(), key=lambda record: record.line_number)
-    return _Lines(tuple(kept), tuple(repeats))
+    return _Lines(
+        tuple(sorted(kept, key=lambda r: r.line_number)),
+        tuple(sorted(repeats, key=lambda r: r.line_number)),
+        tuple(sorted(dropped, key=lambda d: d.dropped.line_number)),
+    )
 
 
 def _agencies(
-    records: Iterable[ReturnARecord], owners: Sequence[identity.Owner] | None = None
+    records: Iterable[ReturnARecord] | _Lines,
+    owners: Sequence[identity.Owner] | None = None,
 ) -> list[ReturnARecord]:
     """Resolve even a lone sibling against the complete, permanent crosswalk."""
-    lines = _distinct_lines(records).kept
+    lines = (
+        records.kept if isinstance(records, _Lines) else _distinct_lines(records).kept
+    )
     if owners is None:
         owners = identity.allocate(identity.seed())
     aliases = {
@@ -284,6 +323,59 @@ def _agencies(
                 "Return A %s: owner of %s absent", lines[0].data_year, owner.ori
             )
     return [agencies[ori] for ori in sorted(agencies)]
+
+
+def _write_dropped_lines(
+    cursor: Any, capture_id: UUID, decisions: Sequence[_Decision]
+) -> None:
+    """Keep one immutable decision per capture, interpretation and dropped index.
+
+    The loader lock serializes these writes. A replay may fill missing rows,
+    but a new interpretation must use a new parser contract.
+    """
+    key = (str(capture_id), PARSER_VERSION)
+    cursor.execute(
+        """
+        SELECT source_row_index, data_year, state_code, ori7, agency_name,
+               line_checksum, covered_by, kept_row_index, kept_checksum,
+               kept_covered_by, reason
+          FROM control.fbi_return_a_dropped_line
+         WHERE capture_id = %s AND parser_contract = %s
+        """,
+        key,
+    )
+    stored = set(cursor.fetchall())
+    expected = set()
+    for decision in decisions:
+        line, kept = decision.dropped, decision.kept
+        expected.add(
+            (
+                line.line_number,
+                line.data_year,
+                line.postal_state,
+                line.ori7,
+                line.agency_name,
+                line.line_sha256,
+                line.covered_by,
+                kept.line_number,
+                kept.line_sha256,
+                kept.covered_by,
+                decision.reason,
+            )
+        )
+    if stored - expected:
+        raise ValueError(f"Return A capture {capture_id} changed dropped-line evidence")
+    if missing := expected - stored:
+        cursor.executemany(
+            """
+            INSERT INTO control.fbi_return_a_dropped_line (
+                capture_id, parser_contract, source_row_index, data_year,
+                state_code, ori7, agency_name, line_checksum, covered_by,
+                kept_row_index, kept_checksum, kept_covered_by, reason
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            """,
+            [(*key, *row) for row in sorted(missing)],
+        )
 
 
 def _write_source_rows(
@@ -821,8 +913,10 @@ def _load_year(
         "CREATE TEMP TABLE return_a_written_line (source_row_index BIGINT) "
         "ON COMMIT DROP"
     )
+    lines = _distinct_lines(records)
     owners = identity.reserve(cursor)
-    agencies = _agencies(records, owners)
+    agencies = _agencies(lines, owners)
+    _write_dropped_lines(cursor, capture_id, lines.dropped)
     canonical = {o.ori: o.canonical_name for o in owners}
     crosswalk = build_crosswalk(agencies, counties)
     _stage(
@@ -1203,7 +1297,9 @@ def _load_year(
         inserted=inserted,
         updated=updated,
         deleted=deleted,
-        state_totals=_state_totals(records, participation_rows, observation_rows),
+        state_totals=_state_totals(
+            records, participation_rows, observation_rows, repeats=lines.repeats
+        ),
     )
 
 
@@ -1340,15 +1436,16 @@ def _state_totals(
     records: Sequence[ReturnARecord],
     participation_rows: Iterable[Sequence[Any]],
     observation_rows: Iterable[Sequence[Any]],
+    *,
+    repeats: Sequence[ReturnARecord],
 ) -> dict[tuple[str, str], _StateTotal]:
     """(product, state) -> the file's lines and what the year's rows hold.
 
     Lines come from the file; agencies and reported offenses from the very
     participation and offense rows the year writes (after the diff, the
-    stored rows), not from a second reading of the file. So a line the load
-    lost shows as lines that are neither an agency nor a repeat.
+    stored rows). DQ counts dropped lines directly from the decisions for
+    the ledger capture and parser contract, once for each product.
     """
-    lines = _distinct_lines(records)
     totals: dict[tuple[str, str], _StateTotal] = {}
     # States as the CDE spells them, from the file's numeric state code: an
     # ORI's first two characters are the FBI's spelling (Nebraska ``NB``).
@@ -1363,7 +1460,7 @@ def _state_totals(
     for product in PRODUCTS:
         for record in records:
             total(product.product_id, record.postal_state).lines += 1
-        for record in lines.repeats:
+        for record in repeats:
             total(product.product_id, record.postal_state).repeated_lines += 1
     for row in participation_rows:
         product_id, subject_code = row[0], row[4]

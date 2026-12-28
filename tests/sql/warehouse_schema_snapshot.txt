@@ -937,6 +937,32 @@ r control.fbi_return_a_agency_code
     index fbi_return_a_agency_code_ori_key CREATE UNIQUE INDEX fbi_return_a_agency_code_ori_key ON control.fbi_return_a_agency_code USING btree (ori)
     index fbi_return_a_agency_code_pkey CREATE UNIQUE INDEX fbi_return_a_agency_code_pkey ON control.fbi_return_a_agency_code USING btree (ori7, agency_key)
 
+r control.fbi_return_a_dropped_line
+    column capture_id uuid NOT NULL
+    column parser_contract text NOT NULL
+    column source_row_index bigint NOT NULL
+    column data_year integer NOT NULL
+    column state_code text NOT NULL
+    column ori7 text NOT NULL
+    column agency_name text NOT NULL
+    column line_checksum text NOT NULL
+    column covered_by text
+    column kept_row_index bigint NOT NULL
+    column kept_checksum text NOT NULL
+    column kept_covered_by text
+    column reason text NOT NULL
+    constraint fbi_return_a_dropped_line_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fbi_return_a_dropped_line_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
+    constraint fbi_return_a_dropped_line_kept_checksum_check CHECK ((kept_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_dropped_line_kept_row_index_check CHECK ((kept_row_index > 0))
+    constraint fbi_return_a_dropped_line_line_checksum_check CHECK ((line_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_dropped_line_pkey PRIMARY KEY (capture_id, parser_contract, source_row_index)
+    constraint fbi_return_a_dropped_line_reason_check CHECK ((reason = ANY (ARRAY['reporting'::text, 'population'::text, 'sha256'::text, 'more_months'::text])))
+    constraint fbi_return_a_dropped_line_source_row_index_check CHECK ((source_row_index > 0))
+    constraint fbi_return_a_dropped_line_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    constraint return_a_distinct_lines CHECK (((source_row_index <> kept_row_index) AND (line_checksum <> kept_checksum)))
+    index fbi_return_a_dropped_line_pkey CREATE UNIQUE INDEX fbi_return_a_dropped_line_pkey ON control.fbi_return_a_dropped_line USING btree (capture_id, parser_contract, source_row_index)
+
 r control.fbi_return_a_state_total
     column release_key text NOT NULL
     column data_year integer NOT NULL

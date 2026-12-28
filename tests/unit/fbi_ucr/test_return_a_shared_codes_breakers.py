@@ -95,7 +95,9 @@ def _state_totals(records) -> dict[tuple[str, str], tuple[int, int, int, int]]:
     )
     return {
         key: (t.lines, t.repeated_lines, len(t.agencies), t.reported_offenses)
-        for key, t in load._state_totals(records, *rows).items()
+        for key, t in load._state_totals(
+            records, *rows, repeats=load._distinct_lines(records).repeats
+        ).items()
     }
 
 
@@ -300,7 +302,7 @@ def _state_check(records, state, document):
     }
     assert reported
     totals = [
-        (product_id, code, year, *counts)
+        (product_id, code, year, *counts[:2], 0, *counts[2:])
         for (product_id, code), counts in _state_totals(records).items()
         if product_id == VIOLENT
     ]
@@ -314,7 +316,7 @@ def _state_check(records, state, document):
         [(year,)],
         totals,
         # The agency facts the year wrote, counted again (all there).
-        [(VIOLENT, year, sum(t[5] for t in totals), sum(t[6] for t in totals))],
+        [(VIOLENT, year, sum(t[6] for t in totals), sum(t[7] for t in totals))],
         [(state, year, sum(reported.values()))] if len(reported) == 12 else [],
         [],
     ]
