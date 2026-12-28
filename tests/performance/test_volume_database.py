@@ -129,6 +129,13 @@ def test_million_row_transform_window_reconciles_within_baseline(
                     "DELETE FROM silver_fred.fact_economic_indicators WHERE domain = %s",
                     (domain,),
                 )
+                # The million seeded revisions too: left behind, every later
+                # test on this database replays against them (PERF-007 ran
+                # 4x slower after this test than alone).
+                cursor.execute(
+                    "DELETE FROM silver_fred.observation_revision WHERE domain = %s",
+                    (domain,),
+                )
                 cursor.execute(
                     "DELETE FROM raw_fred.fred_series WHERE series_id LIKE %s",
                     (f"{prefix}%",),
