@@ -1666,6 +1666,26 @@ _CDC_OBJECTS: tuple[WarehouseObject, ...] = (
 
 _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
     _obj(
+        "control.fbi_return_a_agency_code",
+        "control",
+        "FBI_UCR",
+        grain="ori7, agency_key",
+        lineage="raw_capture.response_capture, silver_fbi.agency_revision",
+        scope_method="owners of shared Return A prefixes from agency_codes.csv",
+        cadence="seeded with the first load, extended on crosswalk revision",
+        empty_behavior="empty until the first Return A identity load",
+    ),
+    _obj(
+        "control.fbi_return_a_dropped_line",
+        "control",
+        "FBI_UCR",
+        grain="capture_id, parser_contract, source_row_index",
+        lineage="raw_capture.response_capture",
+        scope_method="one decision per distinct dropped Return A line, retaining both physical hashes",
+        cadence="with each successful Return A year interpretation",
+        empty_behavior="empty when no year has required a pair decision",
+    ),
+    _obj(
         "control.fbi_return_a_year",
         "control",
         "FBI_UCR",
@@ -1674,6 +1694,16 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         scope_method="registered years (2015 through last year) of fbi_ucr/return_a",
         cadence="weekly (fbi_ucr_ingest); an unchanged file is not reloaded",
         empty_behavior="empty until the first Return A year is loaded",
+    ),
+    _obj(
+        "control.fbi_return_a_state_total",
+        "control",
+        "FBI_UCR",
+        grain="release_key, data_year, product_id, state_code",
+        lineage="control.fbi_return_a_year",
+        scope_method="every state of each loaded Return A year, both products",
+        cadence="weekly (fbi_ucr_ingest); written with its year",
+        empty_behavior="empty until a Return A year loads under parser contract v2",
     ),
     _obj(
         "silver_fbi.return_a_source_row",
@@ -8343,6 +8373,27 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "percent is the CDE's revision after the master file was cut and "
         "warns, naming the month, and a larger gap fails.",
         ("gold_fbi.latest_release_observation",),
+    ),
+    _rule(
+        "DQ-FBI-016",
+        "WARN",
+        "completeness",
+        "Each Return A line is an agency, an exact repeat or a dropped line "
+        "with evidence for the current capture and parser contract. "
+        "The reported offenses of a state's agencies "
+        "agree with the CDE's state row in every year the CDE publishes "
+        "whole (a state-year with no Return A total, or summing to 0 "
+        "against more, fails): a gap beyond 25 "
+        "offenses or 2 percent warns, beyond 10 percent fails, each "
+        "state-year named. An absent owner or an unrecognized label on a "
+        "shared prefix warns.",
+        (
+            "control.fbi_return_a_state_total",
+            "control.fbi_return_a_year",
+            "control.fbi_return_a_dropped_line",
+            "silver_fbi.fact_crime_observation",
+            "control.fbi_return_a_agency_code",
+        ),
     ),
     _rule(
         "DQ-FBI-015",

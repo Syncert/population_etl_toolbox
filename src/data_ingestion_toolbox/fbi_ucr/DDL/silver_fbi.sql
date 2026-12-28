@@ -454,6 +454,24 @@ COMMENT ON COLUMN silver_fbi.agency_revision.county_labels IS
 -- Return A master files (every agency's monthly offenses, one file a year)
 -- ---------------------------------------------------------------------------
 
+-- Seeded from agency_codes.csv. Permanent even when a whole release is removed.
+CREATE TABLE IF NOT EXISTS control.fbi_return_a_agency_code (
+    ori7 TEXT NOT NULL CHECK (ori7 ~ '^[A-Z]{2}[A-Z0-9]{5}$'),
+    agency_key TEXT NOT NULL,
+    ori TEXT NOT NULL UNIQUE,
+    canonical_name TEXT NOT NULL,
+    source_names TEXT[] NOT NULL,
+    first_data_year INTEGER NOT NULL CHECK (first_data_year BETWEEN 1960 AND 2100),
+    first_group TEXT NOT NULL,
+    first_counties INTEGER[] NOT NULL,
+    first_line BIGINT NOT NULL CHECK (first_line > 0),
+    first_sha256 TEXT NOT NULL CHECK (first_sha256 ~ '^[0-9a-f]{64}$'),
+    PRIMARY KEY (ori7, agency_key),
+    CONSTRAINT return_a_owner_shape CHECK (
+        substr(ori, 1, 7) = ori7 AND ori ~ '^[A-Z]{2}[A-Z0-9]{5}(00|[ZY][0-9A-Z])$'
+    )
+);
+
 -- One row per release and data year once that year's file is fully in silver.
 -- A load skips a year already here with the same payload, so a run that stops
 -- part way resumes at the first year it had not finished, and a rerun of a
@@ -469,6 +487,51 @@ CREATE TABLE IF NOT EXISTS control.fbi_return_a_year (
     unresolved_county_codes INTEGER NOT NULL CHECK (unresolved_county_codes >= 0),
     loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (release_key, data_year)
+);
+
+-- A replay reinterprets the same immutable capture. Legacy years fall
+-- back to the capture schema until their next successful load.
+ALTER TABLE control.fbi_return_a_year ADD COLUMN IF NOT EXISTS parser_contract TEXT;
+
+-- Decisions are immutable per interpretation. A later ledger capture or
+-- parser contract leaves the earlier pairs available for review. Neither
+-- physical index needs to be referenced by a newly written fact.
+CREATE TABLE IF NOT EXISTS control.fbi_return_a_dropped_line (
+    capture_id UUID NOT NULL REFERENCES raw_capture.response_capture(capture_id),
+    parser_contract TEXT NOT NULL,
+    source_row_index BIGINT NOT NULL CHECK (source_row_index > 0),
+    data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
+    state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
+    ori7 TEXT NOT NULL,
+    agency_name TEXT NOT NULL,
+    line_checksum TEXT NOT NULL CHECK (line_checksum ~ '^[0-9a-f]{64}$'),
+    covered_by TEXT,
+    kept_row_index BIGINT NOT NULL CHECK (kept_row_index > 0),
+    kept_checksum TEXT NOT NULL CHECK (kept_checksum ~ '^[0-9a-f]{64}$'),
+    kept_covered_by TEXT,
+    reason TEXT NOT NULL
+        CHECK (reason IN ('reporting', 'population', 'covered_by_sibling')),
+    PRIMARY KEY (capture_id, parser_contract, source_row_index),
+    CONSTRAINT return_a_distinct_lines CHECK (
+        source_row_index <> kept_row_index AND line_checksum <> kept_checksum
+    )
+);
+
+-- DQ-FBI-016 counts the ledger's dropped lines once per product and state.
+-- File lines = agencies + byte-identical repeats + these documented drops.
+CREATE TABLE IF NOT EXISTS control.fbi_return_a_state_total (
+    release_key TEXT NOT NULL CHECK (release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+    data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
+    product_id TEXT NOT NULL,
+    state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
+    line_count INTEGER NOT NULL CHECK (line_count >= 0),
+    repeated_lines INTEGER NOT NULL CHECK (repeated_lines >= 0),
+    agency_count INTEGER NOT NULL CHECK (agency_count >= 0),
+    reported_offenses BIGINT NOT NULL,
+    PRIMARY KEY (release_key, data_year, product_id, state_code),
+    FOREIGN KEY (release_key, data_year)
+        REFERENCES control.fbi_return_a_year (release_key, data_year)
+        ON DELETE CASCADE
 );
 
 -- The FBI numbers a state's counties 1, 2, 3 ... in its own order, not by
@@ -502,7 +565,7 @@ CREATE TABLE IF NOT EXISTS silver_fbi.return_a_county_crosswalk (
 -- and that one line yields up to 48 offense facts and 24 participation facts
 -- (two products, twelve months, two cards), all naming the same
 -- (capture_id, source_row_index = line number). So the line is the source
--- row, stored once: which capture, which line, which agency, and the line's
+-- row, stored once: which capture, which line, which ori7, and the line's
 -- SHA-256, so the exact bytes can be checked against raw_capture. A per-fact
 -- revision copy would have been ~20 million rows repeating the facts
 -- themselves. DQ-FBI-015 holds every fact to a source row of either kind.
@@ -512,9 +575,24 @@ CREATE TABLE IF NOT EXISTS silver_fbi.return_a_source_row (
     run_id UUID NOT NULL REFERENCES control.ingestion_run(run_id),
     release_key TEXT NOT NULL CHECK (release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
     data_year INTEGER NOT NULL CHECK (data_year BETWEEN 1960 AND 2100),
-    ori TEXT NOT NULL,
+    ori7 TEXT NOT NULL,
     line_checksum TEXT NOT NULL CHECK (line_checksum ~ '^[0-9a-f]{64}$'),
-    parser_contract_version TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (capture_id, source_row_index)
 );
+
+-- Upgrade the v1/v2 representation in place. Both assignments appended
+-- exactly two characters. Keep capture IDs, physical indices and hashes.
+DO $physical$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'silver_fbi' AND table_name = 'return_a_source_row'
+           AND column_name = 'ori'
+    ) THEN
+        ALTER TABLE silver_fbi.return_a_source_row RENAME COLUMN ori TO ori7;
+        UPDATE silver_fbi.return_a_source_row SET ori7 = LEFT(ori7, 7);
+        ALTER TABLE silver_fbi.return_a_source_row DROP COLUMN IF EXISTS parser_contract_version;
+    END IF;
+END;
+$physical$;

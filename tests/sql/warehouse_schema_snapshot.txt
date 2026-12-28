@@ -916,6 +916,72 @@ r control.epa_aqs_file
     index epa_aqs_file_capture_idx CREATE INDEX epa_aqs_file_capture_idx ON control.epa_aqs_file USING btree (capture_id)
     index epa_aqs_file_pkey CREATE UNIQUE INDEX epa_aqs_file_pkey ON control.epa_aqs_file USING btree (run_id)
 
+r control.fbi_return_a_agency_code
+    column ori7 text NOT NULL
+    column agency_key text NOT NULL
+    column ori text NOT NULL
+    column canonical_name text NOT NULL
+    column source_names text[] NOT NULL
+    column first_data_year integer NOT NULL
+    column first_group text NOT NULL
+    column first_counties integer[] NOT NULL
+    column first_line bigint NOT NULL
+    column first_sha256 text NOT NULL
+    constraint fbi_return_a_agency_code_first_data_year_check CHECK (((first_data_year >= 1960) AND (first_data_year <= 2100)))
+    constraint fbi_return_a_agency_code_first_line_check CHECK ((first_line > 0))
+    constraint fbi_return_a_agency_code_first_sha256_check CHECK ((first_sha256 ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_agency_code_ori7_check CHECK ((ori7 ~ '^[A-Z]{2}[A-Z0-9]{5}$'::text))
+    constraint fbi_return_a_agency_code_ori_key UNIQUE (ori)
+    constraint fbi_return_a_agency_code_pkey PRIMARY KEY (ori7, agency_key)
+    constraint return_a_owner_shape CHECK (((substr(ori, 1, 7) = ori7) AND (ori ~ '^[A-Z]{2}[A-Z0-9]{5}(00|[ZY][0-9A-Z])$'::text)))
+    index fbi_return_a_agency_code_ori_key CREATE UNIQUE INDEX fbi_return_a_agency_code_ori_key ON control.fbi_return_a_agency_code USING btree (ori)
+    index fbi_return_a_agency_code_pkey CREATE UNIQUE INDEX fbi_return_a_agency_code_pkey ON control.fbi_return_a_agency_code USING btree (ori7, agency_key)
+
+r control.fbi_return_a_dropped_line
+    column capture_id uuid NOT NULL
+    column parser_contract text NOT NULL
+    column source_row_index bigint NOT NULL
+    column data_year integer NOT NULL
+    column state_code text NOT NULL
+    column ori7 text NOT NULL
+    column agency_name text NOT NULL
+    column line_checksum text NOT NULL
+    column covered_by text
+    column kept_row_index bigint NOT NULL
+    column kept_checksum text NOT NULL
+    column kept_covered_by text
+    column reason text NOT NULL
+    constraint fbi_return_a_dropped_line_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fbi_return_a_dropped_line_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
+    constraint fbi_return_a_dropped_line_kept_checksum_check CHECK ((kept_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_dropped_line_kept_row_index_check CHECK ((kept_row_index > 0))
+    constraint fbi_return_a_dropped_line_line_checksum_check CHECK ((line_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_dropped_line_pkey PRIMARY KEY (capture_id, parser_contract, source_row_index)
+    constraint fbi_return_a_dropped_line_reason_check CHECK ((reason = ANY (ARRAY['reporting'::text, 'population'::text, 'covered_by_sibling'::text])))
+    constraint fbi_return_a_dropped_line_source_row_index_check CHECK ((source_row_index > 0))
+    constraint fbi_return_a_dropped_line_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    constraint return_a_distinct_lines CHECK (((source_row_index <> kept_row_index) AND (line_checksum <> kept_checksum)))
+    index fbi_return_a_dropped_line_pkey CREATE UNIQUE INDEX fbi_return_a_dropped_line_pkey ON control.fbi_return_a_dropped_line USING btree (capture_id, parser_contract, source_row_index)
+
+r control.fbi_return_a_state_total
+    column release_key text NOT NULL
+    column data_year integer NOT NULL
+    column product_id text NOT NULL
+    column state_code text NOT NULL
+    column line_count integer NOT NULL
+    column repeated_lines integer NOT NULL
+    column agency_count integer NOT NULL
+    column reported_offenses bigint NOT NULL
+    constraint fbi_return_a_state_total_agency_count_check CHECK ((agency_count >= 0))
+    constraint fbi_return_a_state_total_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
+    constraint fbi_return_a_state_total_line_count_check CHECK ((line_count >= 0))
+    constraint fbi_return_a_state_total_pkey PRIMARY KEY (release_key, data_year, product_id, state_code)
+    constraint fbi_return_a_state_total_release_key_check CHECK ((release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text))
+    constraint fbi_return_a_state_total_release_key_data_year_fkey FOREIGN KEY (release_key, data_year) REFERENCES control.fbi_return_a_year(release_key, data_year) ON DELETE CASCADE
+    constraint fbi_return_a_state_total_repeated_lines_check CHECK ((repeated_lines >= 0))
+    constraint fbi_return_a_state_total_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    index fbi_return_a_state_total_pkey CREATE UNIQUE INDEX fbi_return_a_state_total_pkey ON control.fbi_return_a_state_total USING btree (release_key, data_year, product_id, state_code)
+
 r control.fbi_return_a_year
     column release_key text NOT NULL
     column data_year integer NOT NULL
@@ -926,6 +992,7 @@ r control.fbi_return_a_year
     column participation_count bigint NOT NULL
     column unresolved_county_codes integer NOT NULL
     column loaded_at timestamp with time zone NOT NULL DEFAULT now()
+    column parser_contract text
     constraint fbi_return_a_year_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint fbi_return_a_year_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
     constraint fbi_return_a_year_observation_count_check CHECK ((observation_count >= 0))
@@ -20087,9 +20154,8 @@ r silver_fbi.return_a_source_row
     column run_id uuid NOT NULL
     column release_key text NOT NULL
     column data_year integer NOT NULL
-    column ori text NOT NULL
+    column ori7 text NOT NULL
     column line_checksum text NOT NULL
-    column parser_contract_version text NOT NULL
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     constraint return_a_source_row_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint return_a_source_row_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))

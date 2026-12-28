@@ -1004,6 +1004,276 @@ def fbi_return_a_matches_cde(
     ]
 
 
+#: A Return A state-year whose agencies sum to the CDE's state row within this
+#: many offenses, or this share of the CDE's value, passes. Beyond it the
+#: state-year warns, and beyond ``FBI_RETURN_A_STATE_FAIL_SHARE`` it fails.
+#: Not yet calibrated on the full load (the warehouse was off when the rule
+#: was written, 2026-12-27): the 2015-2016 national gap was near nothing, and
+#: the dropped Las Vegas Metro was over half of Nevada's violent crimes.
+FBI_RETURN_A_STATE_OFFENSES = 25
+FBI_RETURN_A_STATE_SHARE = 0.02
+FBI_RETURN_A_STATE_FAIL_SHARE = 0.10
+
+
+def fbi_return_a_state_gap(
+    product_id: str,
+    state_code: str,
+    year: int,
+    return_a: int,
+    cde: float,
+) -> tuple[str, str] | None:
+    """``(result, evidence line)`` for one state-year, or ``None`` if it agrees.
+
+    Agencies summing to nothing where the CDE has offenses always fails,
+    however small the CDE's figure.
+    """
+    gap = float(return_a) - float(cde)
+    share = abs(gap) / abs(float(cde)) if cde else (0.0 if not gap else 1.0)
+    line = (
+        f"{product_id} {state_code} {year}: agencies sum to {return_a}, "
+        f"the CDE state row to {cde:.0f} ({gap:+.0f}, {100 * share:.1f}%)"
+    )
+    if return_a == 0 and cde > 0:
+        return ("fail", line)
+    if abs(gap) <= max(
+        FBI_RETURN_A_STATE_OFFENSES, FBI_RETURN_A_STATE_SHARE * abs(float(cde))
+    ):
+        return None
+    return ("fail" if share > FBI_RETURN_A_STATE_FAIL_SHARE else "warn", line)
+
+
+def fbi_return_a_agencies_add_up(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-FBI-016 — account for every Return A line and compare state totals.
+
+    Three checks over the newest published Return A release:
+
+    1. ``control.fbi_return_a_state_total``, written with each loaded year:
+       in every state, the file's lines equal the agencies the year's rows
+       hold plus exact repeats plus dropped lines evidenced under the
+       current capture and parser contract. Older decisions cannot cover
+       a missing agency. A loaded year with no totals fails.
+    2. Each state-year the CDE publishes for all twelve months, from 2015 and
+       within the loaded years, is compared with the reported offenses of
+       that state's agencies in the product the Return A product mirrors.
+       A state-year with no Return A total fails. A gap beyond
+       ``FBI_RETURN_A_STATE_OFFENSES`` offenses or ``FBI_RETURN_A_STATE_SHARE``
+       warns, beyond ``FBI_RETURN_A_STATE_FAIL_SHARE`` fails, and agencies
+       summing to 0 against a CDE figure above 0 fails.
+       The agencies and offenses of each product-year are counted again
+       from the agency facts, so a fact lost after the load fails too.
+    3. An absent keeper or a shared identity outside its aliases warns.
+    """
+    from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
+
+    del scope
+    object_name = "control.fbi_return_a_state_total"
+    newest = _fbi_newest_release_keys(cursor)
+    mirrors = {item.product_id: item for item in RETURN_A_PRODUCTS}
+    return_a_keys = sorted(
+        {key for product_id in mirrors for key in newest.get(product_id, [])}
+    )
+    if not return_a_keys:
+        return [RuleOutcome(object_name, "not_applicable")]
+    cursor.execute(
+        """
+        SELECT DISTINCT data_year FROM control.fbi_return_a_year
+         WHERE release_key = ANY(%s) ORDER BY 1
+        """,
+        (return_a_keys,),
+    )
+    loaded_years = [int(year) for (year,) in cursor.fetchall()]
+    if not loaded_years:
+        return [RuleOutcome(object_name, "not_applicable")]
+    cursor.execute(
+        """
+        SELECT t.product_id, t.state_code, t.data_year, t.line_count, t.repeated_lines,
+               COUNT(d.source_row_index), t.agency_count, t.reported_offenses
+          FROM control.fbi_return_a_state_total AS t
+          JOIN control.fbi_return_a_year AS y USING (release_key, data_year)
+          LEFT JOIN control.fbi_return_a_dropped_line AS d
+            ON d.capture_id = y.capture_id AND d.parser_contract = y.parser_contract
+           AND d.data_year = t.data_year AND d.state_code = t.state_code
+         WHERE t.release_key = ANY(%s)
+         GROUP BY t.release_key, t.data_year, t.product_id, t.state_code
+         ORDER BY t.data_year, t.product_id, t.state_code
+        """,
+        (return_a_keys,),
+    )
+    totals = cursor.fetchall()
+
+    dropped: list[str] = []
+    with_totals = {int(row[2]) for row in totals}
+    for year in loaded_years:
+        if year not in with_totals:
+            dropped.append(f"{year}: no state totals (loaded before contract v2)")
+    for product_id, state, year, lines, repeats, decisions, agencies, _ in totals:
+        if lines != agencies + repeats + decisions:
+            dropped.append(
+                f"{product_id} {state} {year}: {lines} lines, {agencies} agencies,"
+                f" {repeats} repeated, {decisions} dropped"
+            )
+    # The counters are written with the year, so a fact lost afterwards
+    # would not move them: each product-year's agencies and reported
+    # offenses are counted again from the agency facts that are there now
+    # (one grouped pass over the Return A offense measure).
+    stored: dict[tuple[str, int], list[int]] = {}
+    for product_id, _, year, _, _, _, agencies, offenses in totals:
+        entry = stored.setdefault((product_id, int(year)), [0, 0])
+        entry[0] += int(agencies)
+        entry[1] += int(offenses)
+    cursor.execute(
+        """
+        SELECT product_id, EXTRACT(YEAR FROM period_start)::int,
+               COUNT(DISTINCT subject_code),
+               COALESCE(SUM(value) FILTER (WHERE value_status = 'reported'), 0)
+          FROM silver_fbi.fact_crime_observation
+         WHERE product_id = ANY(%s) AND release_key = ANY(%s)
+           AND measure_id = ANY(%s) AND subject_type = 'agency'
+         GROUP BY 1, 2
+        """,
+        (
+            list(mirrors),
+            return_a_keys,
+            [
+                f"{item.offense_code}:offense:absolute_total"
+                for item in RETURN_A_PRODUCTS
+            ],
+        ),
+    )
+    present = {
+        (product_id, int(year)): (int(agencies), int(offenses))
+        for product_id, year, agencies, offenses in cursor.fetchall()
+    }
+    for (product_id, year), (agencies, offenses) in sorted(stored.items()):
+        found = present.get((product_id, year), (0, 0))
+        if found != (agencies, offenses):
+            dropped.append(
+                f"{product_id} {year}: counted {agencies} agencies and {offenses}"
+                f" offenses when loaded, the facts now hold {found[0]} and"
+                f" {found[1]}"
+            )
+    lines_outcome = RuleOutcome(
+        object_name,
+        "fail" if dropped else "pass",
+        observed_count=len(dropped),
+        expected_count=0,
+        evidence=dropped[:EVIDENCE_LIMIT],
+    )
+
+    ours = {
+        (product_id, state, int(year)): int(offenses)
+        for product_id, state, year, *_, offenses in totals
+    }
+    cde: dict[tuple[str, str, int], float] = {}
+    for item in RETURN_A_PRODUCTS:
+        cde_keys = newest.get(item.mirrors_product_id)
+        if not cde_keys:
+            continue
+        # About 52 states x 12 months x 11 years per product: the state
+        # subjects of fbi_fact_measure_subject_period_idx, never agency rows.
+        # Only whole years: a year the CDE publishes in part is not a total.
+        cursor.execute(
+            """
+            SELECT subject_code, EXTRACT(YEAR FROM period_start)::int,
+                   SUM(value)
+              FROM silver_fbi.fact_crime_observation
+             WHERE product_id = %s AND release_key = ANY(%s)
+               AND measure_id = %s
+               AND subject_type = 'state'
+               AND value_status = 'reported'
+               AND period_start >= MAKE_DATE(%s, 1, 1)
+               AND period_start < MAKE_DATE(%s, 1, 1)
+             GROUP BY 1, 2
+            HAVING COUNT(DISTINCT period_start) = 12
+            """,
+            (
+                item.mirrors_product_id,
+                cde_keys,
+                f"{item.offense_code}:offense:absolute_total",
+                min(loaded_years),
+                max(loaded_years) + 1,
+            ),
+        )
+        for state, year, value in cursor.fetchall():
+            if int(year) in loaded_years:
+                cde[(item.product_id, str(state), int(year))] = float(value)
+
+    failed: list[str] = []
+    warned: list[str] = []
+    for (product_id, state, year), published in sorted(cde.items()):
+        offenses = ours.get((product_id, state, year))
+        if offenses is None:
+            if year in with_totals:
+                failed.append(
+                    f"{product_id} {state} {year}: no Return A agencies,"
+                    f" the CDE state row has {published:.0f}"
+                )
+            continue
+        found = fbi_return_a_state_gap(product_id, state, year, offenses, published)
+        if found is not None:
+            (failed if found[0] == "fail" else warned).append(found[1])
+    if not cde:
+        sum_outcome = RuleOutcome("silver_fbi.fact_crime_observation", "not_applicable")
+    else:
+        evidence = failed + warned
+        sum_outcome = RuleOutcome(
+            "silver_fbi.fact_crime_observation",
+            "fail" if failed else "warn" if warned else "pass",
+            observed_count=len(evidence),
+            expected_count=0,
+            evidence=evidence[:EVIDENCE_LIMIT],
+        )
+
+    # Compare only prefixes present in the year. A missing keeper leaves
+    # its code vacant even when a sibling is the only agency reporting.
+    cursor.execute(
+        """
+        WITH observed AS (
+            SELECT DISTINCT fact.release_key, EXTRACT(YEAR FROM period_start)::int AS yr,
+                   LEFT(subject_code, 7) AS ori7, subject_code, subject_label
+              FROM silver_fbi.fact_crime_observation AS fact
+             WHERE fact.product_id = %s AND fact.measure_id = %s
+               AND fact.subject_type = 'agency' AND fact.release_key = ANY(%s)
+               AND LEFT(subject_code, 7) IN (
+                   SELECT ori7 FROM control.fbi_return_a_agency_code)
+        )
+        SELECT obs.subject_code, STRING_AGG(DISTINCT obs.subject_label, ' / '
+                                             ORDER BY obs.subject_label)
+          FROM observed AS obs
+          LEFT JOIN control.fbi_return_a_agency_code AS owner ON owner.ori = obs.subject_code
+         GROUP BY obs.subject_code
+        HAVING BOOL_OR(owner.ori IS NULL OR NOT EXISTS (
+            SELECT 1 FROM unnest(owner.source_names) AS aliases(label)
+             WHERE upper(regexp_replace(trim(label), '[[:space:]]+', ' ', 'g')) =
+                   upper(regexp_replace(trim(obs.subject_label), '[[:space:]]+', ' ', 'g'))))
+        UNION ALL
+        SELECT DISTINCT keeper.ori, 'owner absent in ' || obs.yr
+          FROM observed AS obs
+          JOIN control.fbi_return_a_agency_code AS keeper ON keeper.ori = obs.ori7 || '00'
+         WHERE NOT EXISTS (
+             SELECT 1 FROM observed AS present WHERE present.yr = obs.yr
+                AND present.release_key = obs.release_key AND present.subject_code = keeper.ori)
+         ORDER BY 1, 2
+        """,
+        (
+            RETURN_A_PRODUCTS[0].product_id,
+            f"{RETURN_A_PRODUCTS[0].offense_code}:offense:absolute_total",
+            return_a_keys,
+        ),
+    )
+    changed = [f"{code}: {names}" for code, names in cursor.fetchall()]
+    keeper_outcome = RuleOutcome(
+        "control.fbi_return_a_agency_code",
+        "warn" if changed else "pass",
+        observed_count=len(changed),
+        expected_count=0,
+        evidence=changed[:EVIDENCE_LIMIT],
+    )
+    return [lines_outcome, sum_outcome, keeper_outcome]
+
+
 #: Each FBI fact table, the revision table its CDE facts are built from, and
 #: the Return A source-row table its master-file facts are built from.
 FBI_FACT_SOURCE_ROWS: tuple[tuple[str, str], ...] = (
@@ -1055,7 +1325,8 @@ def fbi_fact_source_rows(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutc
                    AND NOT EXISTS (
                        SELECT 1 FROM silver_fbi.return_a_source_row AS source_row
                         WHERE source_row.capture_id = fact.capture_id
-                          AND source_row.source_row_index = fact.source_row_index)
+                          AND source_row.source_row_index = fact.source_row_index
+                          AND source_row.ori7 = LEFT(fact.subject_code, 7))
                  GROUP BY fact.capture_id
                  ORDER BY 1, 2
                 """,
@@ -6426,6 +6697,7 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-FBI-011": fbi_return_a_matches_cde,
     "DQ-FBI-014": fbi_county_agency_rate_is_current,
     "DQ-FBI-015": fbi_fact_source_rows,
+    "DQ-FBI-016": fbi_return_a_agencies_add_up,
     "DQ-NASS-002": nass_slice_ledger,
     "DQ-NASS-003": nass_suppression_vocabulary,
     "DQ-ERS-002": ers_file_reconciliation,
