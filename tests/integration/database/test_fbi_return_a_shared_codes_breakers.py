@@ -2,9 +2,6 @@
 
 Covers: ETL-107, ETL-122
 
-Written by an independent reviewer (Codex) against PR 446 at 8653db6. The
-test marked ``xfail(strict=True)`` needs an agency identity that holds across
-years and against the agency directory, which is not in this PR.
 """
 
 from __future__ import annotations
@@ -36,8 +33,11 @@ CONTRIBUTORS = ["WI0050000", CITY, CAMPUS]
 
 
 @pytest.fixture
-def brown_lines():
+def brown_lines(monkeypatch):
     """Brown County identifies county 005 for the crosswalk. The other two share."""
+    from tests.support.return_a_identity import green_bay_owners
+
+    green_bay_owners(monkeypatch)
     lines = {
         row[3:10]: row
         for row in SAMPLE.read_text(encoding="latin-1").splitlines()
@@ -150,11 +150,6 @@ def test_q2_parquet_keeps_the_agency_join_key(fbi_warehouse, brown_lines, tmp_pa
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="needs agency identity (not in PR 446): a marked code is chosen "
-    "from the file alone and can equal an ORI the directory already holds",
-)
 def test_q2_existing_directory_key_is_not_reused(fbi_warehouse, brown_lines):
     """Covers: ETL-107 — A key already in the directory must remain separate after the load."""
     with closing(fbi_warehouse()) as writer:
@@ -200,12 +195,13 @@ def test_q4_same_year_replay_repairs_last_line_wins(
 ):
     """Covers: ETL-107 — Replay genuine last-line selection and verify the repaired name and evidence."""
 
-    def last_per_ori(records):
+    def last_per_ori(records, owners):
         by_ori = {r.ori: r for r in records}
         return [by_ori[key] for key in sorted(by_ori)]
 
     with monkeypatch.context() as legacy:
         legacy.setattr(load, "PARSER_VERSION", "fbi-return-a-v1")
+        legacy.setattr(load.identity, "reserve", lambda cursor: [])
         legacy.setattr(load, "_agencies", last_per_ori)
         legacy.setattr(load, "_record_state_totals", lambda *args: None)
         _load(fbi_warehouse, brown_lines)
@@ -302,3 +298,29 @@ def test_q6_missing_agency_facts_cannot_pass_reconciliation(fbi_warehouse, brown
         counts, sums, _ = fbi_return_a_agencies_add_up(cursor, {})
         writer.rollback()
     assert "fail" in (counts.result, sums.result)
+
+
+def test_marked_allocation_is_permanent_when_the_city_is_absent(
+    fbi_warehouse, brown_lines
+):
+    """Covers: ETL-107 — a lone sibling keeps its allocation across revisions."""
+    _load(fbi_warehouse, brown_lines)
+    _load(fbi_warehouse, brown_lines[2:], year=2022)
+    assert _rows(
+        fbi_warehouse,
+        """
+        SELECT DISTINCT subject_code FROM silver_fbi.fact_crime_observation
+        WHERE period = '02-2022' AND product_id = 'return_a_property_crime'
+    """,
+    ) == [(CAMPUS,)]
+    assert _rows(
+        fbi_warehouse,
+        """
+        SELECT ori FROM control.fbi_return_a_agency_code
+        WHERE canonical_name = 'GREEN BAY'
+    """,
+    ) == [(CITY,)]
+    with closing(fbi_warehouse()) as reader, reader.cursor() as cursor:
+        _, _, owners = fbi_return_a_agencies_add_up(cursor, {})
+    assert owners.result == "warn"
+    assert f"{CITY}: owner absent in 2022" in owners.evidence

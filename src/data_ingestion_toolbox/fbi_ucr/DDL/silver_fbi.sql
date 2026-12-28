@@ -454,6 +454,24 @@ COMMENT ON COLUMN silver_fbi.agency_revision.county_labels IS
 -- Return A master files (every agency's monthly offenses, one file a year)
 -- ---------------------------------------------------------------------------
 
+-- Seeded from agency_codes.csv. Permanent even when a whole release is removed.
+CREATE TABLE IF NOT EXISTS control.fbi_return_a_agency_code (
+    ori7 TEXT NOT NULL CHECK (ori7 ~ '^[A-Z]{2}[A-Z0-9]{5}$'),
+    agency_key TEXT NOT NULL,
+    ori TEXT NOT NULL UNIQUE,
+    canonical_name TEXT NOT NULL,
+    source_names TEXT[] NOT NULL,
+    first_data_year INTEGER NOT NULL CHECK (first_data_year BETWEEN 1960 AND 2100),
+    first_group TEXT NOT NULL,
+    first_counties INTEGER[] NOT NULL,
+    first_line BIGINT NOT NULL CHECK (first_line > 0),
+    first_sha256 TEXT NOT NULL CHECK (first_sha256 ~ '^[0-9a-f]{64}$'),
+    PRIMARY KEY (ori7, agency_key),
+    CONSTRAINT return_a_owner_shape CHECK (
+        substr(ori, 1, 7) = ori7 AND ori ~ '^[A-Z]{2}[A-Z0-9]{5}(00|[ZY][0-9A-Z])$'
+    )
+);
+
 -- One row per release and data year once that year's file is fully in silver.
 -- A load skips a year already here with the same payload, so a run that stops
 -- part way resumes at the first year it had not finished, and a rerun of a

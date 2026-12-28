@@ -17,14 +17,22 @@ from pathlib import Path
 import pytest
 
 from data_ingestion_toolbox.fbi_ucr.registry import ORI_PATTERN
-from data_ingestion_toolbox.fbi_ucr.return_a import load
+from data_ingestion_toolbox.fbi_ucr.return_a import identity, load
 from data_ingestion_toolbox.fbi_ucr.return_a.layout import (
     iter_records,
     violent_total,
 )
 from data_ingestion_toolbox.quality.sources import fbi_return_a_state_gap
 
+from tests.support.return_a_identity import green_bay_owners, v2_suffix
+
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def reviewed_owners(monkeypatch):
+    green_bay_owners(monkeypatch)
+
 
 SAMPLE = (
     Path(__file__).resolve().parents[2]
@@ -80,10 +88,11 @@ def test_the_file_order_does_not_decide_which_agency_keeps_the_code() -> None:
 def test_a_marked_code_follows_the_agency_name_and_never_clashes() -> None:
     """Covers: ETL-107 — the same name gets the same code; a clash moves on."""
     campus = _shared(CAMPUS)[0]
-    suffix = load._marked_suffix(campus, set())
-    assert suffix == load._marked_suffix(campus, {"WI0050200"})
-    moved = load._marked_suffix(campus, {f"{campus.ori7}{suffix}"})
-    assert moved != suffix and moved.startswith(load.SHARED_CODE_MARK)
+    suffix = v2_suffix(campus)
+    assert campus.ori7 + suffix == load._agencies([campus])[0].ori
+    owners = identity.allocate(identity.seed(), occupied={campus.ori7 + suffix})
+    moved = load._agencies([campus], owners)[0].ori_suffix
+    assert moved != suffix and moved.startswith("Z")
 
 
 def test_a_line_repeated_exactly_is_one_agency_not_two() -> None:

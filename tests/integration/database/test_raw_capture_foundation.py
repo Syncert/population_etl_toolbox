@@ -116,6 +116,7 @@ def test_capture_and_control_foundation_bootstraps(
         ("control", "cdc_dataset_release"),
         ("control", "cdc_release_page"),
         ("control", "fbi_ucr_release"),
+        ("control", "fbi_return_a_agency_code"),
         ("control", "fbi_return_a_year"),
         ("control", "fbi_return_a_state_total"),
         ("control", "usda_nass_release"),

@@ -74,6 +74,7 @@ from .fetch import (
     object_key,
     unzip_text,
 )
+from . import identity
 from .layout import ReturnARecord, iter_records
 from .registry import RETURN_A_PRODUCTS
 
@@ -184,30 +185,6 @@ def _copy(
     return count
 
 
-#: First character of the suffix that marks a second agency on a shared code.
-#: The CDE spells agencies with ``00`` (or digits) there; ``Z`` keeps a marked
-#: code apart from them and tells a reader the code is ours, not the FBI's.
-SHARED_CODE_MARK = "Z"
-_MARK_CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
-
-def _marked_suffix(record: ReturnARecord, taken: set[str]) -> str:
-    """A suffix for a line that shares its seven characters, stable by name.
-
-    Derived from the agency's name, not its place in the file, so the same
-    agency keeps the same code from year to year; a clash on one code moves
-    to the next free character.
-    """
-    start = int(hashlib.sha256(record.agency_name.encode()).hexdigest(), 16)
-    for step in range(len(_MARK_CHARACTERS)):
-        suffix = (
-            SHARED_CODE_MARK + _MARK_CHARACTERS[(start + step) % len(_MARK_CHARACTERS)]
-        )
-        if f"{record.ori7}{suffix}" not in taken:
-            return suffix
-    raise ValueError(f"more than {len(_MARK_CHARACTERS)} lines share {record.ori7}")
-
-
 class ReturnAConflictingLines(ValueError):
     """One agency's line appears twice with different figures: a person decides."""
 
@@ -243,8 +220,8 @@ def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
             if earlier.line_sha256 != record.line_sha256:
                 conflicts.append(
                     f"{record.ori7} {record.agency_name!r}: line"
-                    f" {earlier.line_number} ({earlier.line_sha256[:12]}) and line"
-                    f" {record.line_number} ({record.line_sha256[:12]})"
+                    f" {earlier.line_number} ({earlier.line_sha256}) and line"
+                    f" {record.line_number} ({record.line_sha256})"
                 )
                 continue
             repeats.append(earlier)
@@ -267,43 +244,48 @@ def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
     return _Lines(tuple(kept), tuple(repeats))
 
 
-def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
-    """Every line of the file as one agency, in ORI order: the rows a year loads.
-
-    The file names an agency by seven characters, and from 2017 a few small
-    agencies (a prosecutor, a university, a state hospital) share them with a
-    city police department: ``NV0020100`` is both Las Vegas Metro and the City
-    of Las Vegas Department of Public Safety. No line is dropped. The line
-    serving the most residents keeps the code (the first of them in the file
-    on a tie), so the police department keeps its own figures from year to
-    year; each other line gets a marked code, ``SHARED_CODE_MARK`` plus one
-    character (:func:`_marked_suffix`).
-    """
-    by_code: dict[str, list[ReturnARecord]] = {}
-    for record in _distinct_lines(records).kept:
-        by_code.setdefault(record.ori7, []).append(record)
-    agencies: list[ReturnARecord] = []
-    for lines in by_code.values():
-        keeper = max(lines, key=lambda line: (line.population, -line.line_number))
-        agencies.append(keeper)
-        taken = {keeper.ori}
-        for line in lines:
-            if line is keeper:
-                continue
-            marked = dataclasses.replace(line, ori_suffix=_marked_suffix(line, taken))
-            taken.add(marked.ori)
-            agencies.append(marked)
-            logger.debug(
-                "Return A %s line %s (%s) shares %s with line %s (%s): loaded as %s",
-                line.data_year,
-                line.line_number,
-                line.agency_name,
-                keeper.ori,
-                keeper.line_number,
-                keeper.agency_name,
-                marked.ori,
+def _agencies(
+    records: Iterable[ReturnARecord], owners: Sequence[identity.Owner] | None = None
+) -> list[ReturnARecord]:
+    """Resolve even a lone sibling against the complete, permanent crosswalk."""
+    lines = _distinct_lines(records).kept
+    if owners is None:
+        owners = identity.allocate(identity.seed())
+    aliases = {
+        (o.ori7, identity.normalize(name)): o.ori
+        for o in owners
+        for name in o.source_names
+    }
+    shared = {o.ori7 for o in owners}
+    agencies: dict[str, ReturnARecord] = {}
+    for record in lines:
+        prefix = record.ori7
+        if prefix in shared:
+            ori = aliases.get((prefix, identity.normalize(record.agency_name)))
+            if ori is None:
+                raise ValueError(
+                    f"unreviewed Return A name {prefix} {record.agency_name!r} on line {record.line_number}"
+                )
+        else:
+            ori = prefix + "00"
+        if earlier := agencies.get(ori):
+            raise ReturnAConflictingLines(
+                f"Return A {record.data_year} {ori}: {earlier.agency_name!r} line "
+                f"{earlier.line_number} ({earlier.line_sha256}) and {record.agency_name!r} "
+                f"line {record.line_number} ({record.line_sha256}) require review"
             )
-    return sorted(agencies, key=lambda record: record.ori)
+        agencies[ori] = dataclasses.replace(record, ori_suffix=ori[7:])
+    present = {r.ori7 for r in lines}
+    for owner in owners:
+        if (
+            owner.ori.endswith("00")
+            and owner.ori7 in present
+            and owner.ori not in agencies
+        ):
+            logger.warning(
+                "Return A %s: owner of %s absent", lines[0].data_year, owner.ori
+            )
+    return [agencies[ori] for ori in sorted(agencies)]
 
 
 def line_checksums(text: str, line_numbers: Iterable[int]) -> dict[int, str]:
@@ -851,7 +833,10 @@ def _load_year(
         "CREATE TEMP TABLE return_a_written_line (source_row_index BIGINT) "
         "ON COMMIT DROP"
     )
-    crosswalk = build_crosswalk(records, counties)
+    owners = identity.reserve(cursor)
+    agencies = _agencies(records, owners)
+    canonical = {o.ori: o.canonical_name for o in owners}
+    crosswalk = build_crosswalk(agencies, counties)
     _stage(
         cursor,
         CROSSWALK,
@@ -887,7 +872,6 @@ def _load_year(
         (row.state_code, row.fbi_county_code): row for row in crosswalk
     }
 
-    agencies = _agencies(records)
     marked = [record.ori for record in agencies if record.ori_suffix != "00"]
     if marked:
         logger.info(
@@ -917,8 +901,7 @@ def _load_year(
         """,
         (release_key, release_key),
     )
-    # One version per agency and release (the table's key): the first year
-    # loaded names it, as the directory's capture names a CDE release.
+    # Shared identities use their canonical label. Facts retain the source spelling.
     cursor.execute(
         """
         CREATE TEMP TABLE return_a_agency_version
@@ -942,7 +925,7 @@ def _load_year(
             (
                 record.ori,
                 release_key,
-                record.agency_name,
+                canonical.get(record.ori, record.agency_name),
                 _agency_type(record),
                 (STATE_CODE_CONTRACT.get(record.state_code) or (None,))[0],
                 "{"
@@ -952,7 +935,7 @@ def _load_year(
                 # (a new population group) is a change too.
                 _record_id(
                     record.ori,
-                    record.agency_name,
+                    canonical.get(record.ori, record.agency_name),
                     _agency_type(record),
                     record.county_codes,
                 ),
@@ -961,12 +944,9 @@ def _load_year(
             for record in agencies
         ),
     )
-    # A version the same year's file named before is corrected when that
-    # file is read again and names the code differently: up to parser
-    # contract v1 a shared code took the file's last line, so NV0020100 was
-    # named "City Of Las Vegas Dept" rather than Las Vegas Metro. A version
-    # another year's file named is left alone (the first year loaded names
-    # it), and an identical one is not touched (CHURN RULE).
+    # A same-year revision can repair all attributes. On a shared prefix
+    # also repair a legacy Return A label from another year. Never replace
+    # a CDE directory version merely because the crosswalk has a label.
     cursor.execute(
         """
         INSERT INTO silver_fbi.dim_agency_version AS version
@@ -979,10 +959,18 @@ def _load_year(
                attribute_checksum = EXCLUDED.attribute_checksum,
                evidence_capture_id = EXCLUDED.evidence_capture_id
          WHERE version.attribute_checksum <> EXCLUDED.attribute_checksum
-           AND (SELECT endpoint FROM raw_capture.response_capture
-                 WHERE capture_id = version.evidence_capture_id)
-             = (SELECT endpoint FROM raw_capture.response_capture
-                 WHERE capture_id = EXCLUDED.evidence_capture_id)
+           AND EXISTS (
+               SELECT 1 FROM raw_capture.response_capture AS prior
+               JOIN raw_capture.response_capture AS incoming
+                 ON incoming.capture_id = EXCLUDED.evidence_capture_id
+               WHERE prior.capture_id = version.evidence_capture_id
+                 AND (prior.endpoint = incoming.endpoint OR (
+                     prior.endpoint LIKE 'master_files/reta/reta-%.zip'
+                     AND version.agency_name <> EXCLUDED.agency_name
+                     AND EXISTS (SELECT 1 FROM control.fbi_return_a_agency_code AS owner
+                                  WHERE owner.ori = version.ori)
+                 ))
+           )
         """
     )
 
@@ -1686,7 +1674,10 @@ def load(
                     # back whole and the run carries on.
                     database.rollback()
                     logger.warning(
-                        "Return A %s could not be loaded: %s", fetched.data_year, error
+                        "Return A %s capture %s could not be loaded: %s",
+                        fetched.data_year,
+                        capture_id,
+                        error,
                     )
                     failed.append(
                         YearResult(fetched.data_year, "load_failed", error=repr(error))

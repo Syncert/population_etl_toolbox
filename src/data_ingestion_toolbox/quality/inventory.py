@@ -1666,6 +1666,16 @@ _CDC_OBJECTS: tuple[WarehouseObject, ...] = (
 
 _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
     _obj(
+        "control.fbi_return_a_agency_code",
+        "control",
+        "FBI_UCR",
+        grain="ori7, agency_key",
+        lineage="raw_capture.response_capture, silver_fbi.agency_revision",
+        scope_method="owners of shared Return A prefixes from agency_codes.csv",
+        cadence="seeded with the first load, extended on crosswalk revision",
+        empty_behavior="empty until the first Return A identity load",
+    ),
+    _obj(
         "control.fbi_return_a_year",
         "control",
         "FBI_UCR",
@@ -8365,12 +8375,12 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "whole (a state-year with no Return A total, or summing to 0 "
         "against more, fails): a gap beyond 25 "
         "offenses or 2 percent warns, beyond 10 percent fails, each "
-        "state-year named; a shared code whose keeping agency's name "
-        "differs between years warns.",
+        "state-year named. An absent owner or an unrecognized label on a "
+        "shared prefix warns.",
         (
             "control.fbi_return_a_state_total",
             "silver_fbi.fact_crime_observation",
-            "silver_fbi.dim_agency",
+            "control.fbi_return_a_agency_code",
         ),
     ),
     _rule(

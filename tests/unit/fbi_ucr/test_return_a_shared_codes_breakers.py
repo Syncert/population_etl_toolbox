@@ -8,11 +8,7 @@ adapted to the branch head: ``_state_totals`` now takes the year's rows (the
 lines of one agency with different figures stop the year
 (``ReturnAConflictingLines``), and DQ-FBI-016 compares only whole CDE years.
 
-The tests marked ``xfail(strict=True)`` need an agency identity that holds
-across years (a keeper or a marked code must not change hands when lines are
-reordered, removed or added, and a marked code must not equal a real ORI).
-That design is not in this PR; when it lands, these turn into passes and
-``strict`` makes the run say so.
+These regressions use a reviewed fixture for the fictional Green Bay prefix.
 """
 
 from __future__ import annotations
@@ -32,7 +28,7 @@ from data_ingestion_toolbox.fbi_ucr.registry import (
     SUMMARIZED_VIOLENT_CRIME,
     FbiSubject,
 )
-from data_ingestion_toolbox.fbi_ucr.return_a import fetch, load
+from data_ingestion_toolbox.fbi_ucr.return_a import fetch, identity, load
 from data_ingestion_toolbox.fbi_ucr.return_a.layout import (
     MONTH_LENGTH,
     ReturnARecord,
@@ -44,7 +40,15 @@ from data_ingestion_toolbox.fbi_ucr.silver_fbi.offenses import (
 )
 from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
 
+from tests.support.return_a_identity import green_bay_owners, v2_suffix
+
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def reviewed_owners(monkeypatch):
+    green_bay_owners(monkeypatch)
+
 
 SAMPLE = (
     Path(__file__).resolve().parents[2]
@@ -78,13 +82,6 @@ def _shared(lines, year, *codes) -> list[ReturnARecord]:
     return _records(year, *(_field(lines[code], 4, CITY) for code in codes))
 
 
-IDENTITY = pytest.mark.xfail(
-    strict=True,
-    reason="needs agency identity across years (not in PR 446): the keeper "
-    "and marked codes are chosen from one file at a time",
-)
-
-
 def _state_totals(records) -> dict[tuple[str, str], tuple[int, int, int, int]]:
     """(product, state) -> (lines, repeated lines, agencies, reported offenses)."""
     agencies = load._agencies(records)
@@ -102,29 +99,30 @@ def _state_totals(records) -> dict[tuple[str, str], tuple[int, int, int, int]]:
     }
 
 
-def _codes(records) -> dict[str, str]:
-    agencies = load._agencies(records)
+def _codes(records, directory=()) -> dict[str, str]:
+    owners = identity.allocate(identity.seed(), occupied=directory)
+    agencies = load._agencies(records, owners)
     assert len({a.ori for a in agencies}) == len(agencies) == len(records)
     return {a.agency_name: a.ori for a in agencies}
 
 
 @pytest.mark.parametrize("population", [105521, 0], ids=["positive", "zero"])
-def test_q1_first_line_wins_a_tie_in_each_file(lines, population):
-    """Covers: ETL-107 — ETL-107 gives 00 to the earliest tied line, even with no residents."""
+def test_q1_reviewed_owner_wins_a_tie_in_each_file(lines, population):
+    """Covers: ETL-107 — The reviewed owner keeps 00 even with no residents."""
     for code in (CITY, CAMPUS):
         lines[code] = _field(lines[code], 45, f"{population:09d}")
     for year, order in [(2022, (CITY, CAMPUS)), (2023, (CAMPUS, CITY))]:
         records = _shared(lines, year, *order)
         assert [r.population for r in records] == [population, population]
-        assert _codes(records)[records[0].agency_name] == "WI0050200"
+        assert _codes(records)["GREEN BAY"] == "WI0050200"
 
 
 @pytest.mark.parametrize(
     "city,campus",
     [
         pytest.param(105521, 0, id="larger"),
-        pytest.param(105521, 105521, id="tie", marks=IDENTITY),
-        pytest.param(0, 0, id="zero", marks=IDENTITY),
+        pytest.param(105521, 105521, id="tie"),
+        pytest.param(0, 0, id="zero"),
     ],
 )
 def test_q1_reordering_does_not_transfer_the_keeper(lines, city, campus):
@@ -136,7 +134,6 @@ def test_q1_reordering_does_not_transfer_the_keeper(lines, city, campus):
     assert after["GREEN BAY"] == before["GREEN BAY"] == "WI0050200"
 
 
-@IDENTITY
 def test_q1_absent_keeper_does_not_transfer_its_history(lines):
     """Covers: ETL-107 — A campus still reporting alone must not inherit the city's past crimes."""
     before = _codes(_shared(lines, 2022, CITY, CAMPUS))
@@ -147,7 +144,7 @@ def test_q1_absent_keeper_does_not_transfer_its_history(lines):
 def test_q2_clashing_names_get_distinct_codes_in_one_year(lines):
     """Covers: ETL-107 — The two real fixture names collide on ZM but both must load separately."""
     records = _shared(lines, 2022, CITY, DE_PERE, MADISON)
-    assert [load._marked_suffix(r, set()) for r in records[1:]] == ["ZM", "ZM"]
+    assert [v2_suffix(r) for r in records[1:]] == ["ZM", "ZM"]
     codes = _codes(records)
     assert codes["GREEN BAY"] == "WI0050200"
     assert len(codes) == 3
@@ -163,7 +160,6 @@ def test_q2_clashing_names_get_distinct_codes_in_one_year(lines):
     ],
     ids=["reordered", "removed", "added"],
 )
-@IDENTITY
 def test_q2_colliding_sibling_keeps_its_code_across_years(lines, old, new):
     """Covers: ETL-107 — Changing only a colliding peer's position or presence cannot renumber Madison."""
     before = _codes(_shared(lines, 2022, CITY, *old))
@@ -171,7 +167,6 @@ def test_q2_colliding_sibling_keeps_its_code_across_years(lines, old, new):
     assert after["UNIV OF WI: MADISON"] == before["UNIV OF WI: MADISON"]
 
 
-@IDENTITY
 def test_q2_marked_code_cannot_alias_a_directory_ori(lines, fbi_payload):
     """Covers: ETL-107 — A distinct, valid nine-character directory identity must remain separate."""
     directory = fbi_payload("agency_directory_WI")
@@ -182,7 +177,9 @@ def test_q2_marked_code_cannot_alias_a_directory_ori(lines, fbi_payload):
     )
     (existing,) = [row for row in parsed.agencies if row.agency_name == "OTHER POLICE"]
     assert existing.ori == "WI00502ZL"
-    codes = _codes(_shared(lines, 2023, CITY, CAMPUS))
+    records = _shared(lines, 2023, CITY, CAMPUS)
+    assert _codes(records)["UNIV OF WI: GREEN BAY"] == existing.ori
+    codes = _codes(records, directory={row.ori for row in parsed.agencies})
     assert codes["UNIV OF WI: GREEN BAY"] != existing.ori
 
 

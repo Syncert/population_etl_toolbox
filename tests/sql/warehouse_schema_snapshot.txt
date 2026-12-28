@@ -916,6 +916,27 @@ r control.epa_aqs_file
     index epa_aqs_file_capture_idx CREATE INDEX epa_aqs_file_capture_idx ON control.epa_aqs_file USING btree (capture_id)
     index epa_aqs_file_pkey CREATE UNIQUE INDEX epa_aqs_file_pkey ON control.epa_aqs_file USING btree (run_id)
 
+r control.fbi_return_a_agency_code
+    column ori7 text NOT NULL
+    column agency_key text NOT NULL
+    column ori text NOT NULL
+    column canonical_name text NOT NULL
+    column source_names text[] NOT NULL
+    column first_data_year integer NOT NULL
+    column first_group text NOT NULL
+    column first_counties integer[] NOT NULL
+    column first_line bigint NOT NULL
+    column first_sha256 text NOT NULL
+    constraint fbi_return_a_agency_code_first_data_year_check CHECK (((first_data_year >= 1960) AND (first_data_year <= 2100)))
+    constraint fbi_return_a_agency_code_first_line_check CHECK ((first_line > 0))
+    constraint fbi_return_a_agency_code_first_sha256_check CHECK ((first_sha256 ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_agency_code_ori7_check CHECK ((ori7 ~ '^[A-Z]{2}[A-Z0-9]{5}$'::text))
+    constraint fbi_return_a_agency_code_ori_key UNIQUE (ori)
+    constraint fbi_return_a_agency_code_pkey PRIMARY KEY (ori7, agency_key)
+    constraint return_a_owner_shape CHECK (((substr(ori, 1, 7) = ori7) AND (ori ~ '^[A-Z]{2}[A-Z0-9]{5}(00|[ZY][0-9A-Z])$'::text)))
+    index fbi_return_a_agency_code_ori_key CREATE UNIQUE INDEX fbi_return_a_agency_code_ori_key ON control.fbi_return_a_agency_code USING btree (ori)
+    index fbi_return_a_agency_code_pkey CREATE UNIQUE INDEX fbi_return_a_agency_code_pkey ON control.fbi_return_a_agency_code USING btree (ori7, agency_key)
+
 r control.fbi_return_a_state_total
     column release_key text NOT NULL
     column data_year integer NOT NULL

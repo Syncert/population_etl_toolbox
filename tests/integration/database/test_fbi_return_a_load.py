@@ -1069,10 +1069,14 @@ def _shared_code_text() -> str:
 
 def test_two_agencies_on_one_code_both_load_and_add_up_to_the_state(
     return_a_warehouse: Callable[[], connection],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Covers: ETL-107, DQ-FBI-016 — no line dropped; the police keep the code."""
     from data_ingestion_toolbox.quality.sources import fbi_return_a_agencies_add_up
 
+    from tests.support.return_a_identity import green_bay_owners
+
+    green_bay_owners(monkeypatch)
     summary = load(
         return_a_warehouse,
         [2023],
@@ -1217,7 +1221,7 @@ def test_a_state_far_from_the_cde_row_is_named(
     ]
 
 
-def _v1_agencies(records):  # noqa: ANN001, ANN202
+def _v1_agencies(records, owners):  # noqa: ANN001, ANN202
     """``_agencies`` as parser contract v1 had it: the file's last line per code."""
     return sorted(
         {record.ori: record for record in records}.values(), key=lambda r: r.ori
@@ -1231,9 +1235,13 @@ def test_a_v1_warehouse_is_repaired_by_rereading_the_stored_file_offline(
     """Covers: ETL-107, ETL-122 — a real v1 load, then `--from-stored`: no download, the dropped agency back."""
     from data_ingestion_toolbox.fbi_ucr.return_a import load as load_module
 
+    from tests.support.return_a_identity import green_bay_owners
+
+    green_bay_owners(monkeypatch)
     contract = load_module.PARSER_VERSION
     with monkeypatch.context() as v1:
         v1.setattr(load_module, "PARSER_VERSION", "fbi-return-a-v1")
+        v1.setattr(load_module.identity, "reserve", lambda cursor: [])
         v1.setattr(load_module, "_agencies", _v1_agencies)
         load(
             return_a_warehouse,

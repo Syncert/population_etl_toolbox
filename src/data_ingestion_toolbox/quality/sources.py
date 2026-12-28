@@ -1065,9 +1065,8 @@ def fbi_return_a_agencies_add_up(
        summing to 0 against a CDE figure above 0 fails.
        The agencies and offenses of each product-year are counted again
        from the agency facts, so a fact lost after the load fails too.
-    3. A shared code whose keeping agency's name differs between years warns.
+    3. An absent keeper or a shared identity outside its aliases warns.
     """
-    from data_ingestion_toolbox.fbi_ucr.return_a.load import SHARED_CODE_MARK
     from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
 
     del scope
@@ -1224,34 +1223,38 @@ def fbi_return_a_agencies_add_up(
             evidence=evidence[:EVIDENCE_LIMIT],
         )
 
-    # The line keeping a shared code is the one with the most residents that
-    # year, so if the FBI gave the other agency more in some year, the code's
-    # series would change agency without a gap in any sum. Every code with a
-    # marked sibling whose name differs between years is named (a warning:
-    # an agency can also be renamed).
+    # Compare only prefixes present in the year. A missing keeper leaves
+    # its code vacant even when a sibling is the only agency reporting.
     cursor.execute(
         """
-        WITH shared AS (
-            SELECT DISTINCT LEFT(ori, 7) || '00' AS ori
-              FROM silver_fbi.dim_agency
-             WHERE ori ~ ('^[A-Z]{2}[A-Z0-9]{5}' || %s || '[0-9A-Z]$')
+        WITH observed AS (
+            SELECT DISTINCT fact.release_key, EXTRACT(YEAR FROM period_start)::int AS yr,
+                   LEFT(subject_code, 7) AS ori7, subject_code, subject_label
+              FROM silver_fbi.fact_crime_observation AS fact
+             WHERE fact.product_id = %s AND fact.measure_id = %s
+               AND fact.subject_type = 'agency' AND fact.release_key = ANY(%s)
+               AND LEFT(subject_code, 7) IN (
+                   SELECT ori7 FROM control.fbi_return_a_agency_code)
         )
-        SELECT fact.subject_code,
-               STRING_AGG(DISTINCT fact.subject_label, ' / '
-                          ORDER BY fact.subject_label)
-          FROM shared
-          JOIN silver_fbi.fact_crime_observation AS fact
-            ON fact.product_id = %s
-           AND fact.measure_id = %s
-           AND fact.subject_type = 'agency'
-           AND fact.subject_code = shared.ori
-         WHERE fact.release_key = ANY(%s)
-         GROUP BY fact.subject_code
-        HAVING COUNT(DISTINCT fact.subject_label) > 1
-         ORDER BY 1
+        SELECT obs.subject_code, STRING_AGG(DISTINCT obs.subject_label, ' / '
+                                             ORDER BY obs.subject_label)
+          FROM observed AS obs
+          LEFT JOIN control.fbi_return_a_agency_code AS owner ON owner.ori = obs.subject_code
+         GROUP BY obs.subject_code
+        HAVING BOOL_OR(owner.ori IS NULL OR NOT EXISTS (
+            SELECT 1 FROM unnest(owner.source_names) AS aliases(label)
+             WHERE upper(regexp_replace(trim(label), '[[:space:]]+', ' ', 'g')) =
+                   upper(regexp_replace(trim(obs.subject_label), '[[:space:]]+', ' ', 'g'))))
+        UNION ALL
+        SELECT DISTINCT keeper.ori, 'owner absent in ' || obs.yr
+          FROM observed AS obs
+          JOIN control.fbi_return_a_agency_code AS keeper ON keeper.ori = obs.ori7 || '00'
+         WHERE NOT EXISTS (
+             SELECT 1 FROM observed AS present WHERE present.yr = obs.yr
+                AND present.release_key = obs.release_key AND present.subject_code = keeper.ori)
+         ORDER BY 1, 2
         """,
         (
-            SHARED_CODE_MARK,
             RETURN_A_PRODUCTS[0].product_id,
             f"{RETURN_A_PRODUCTS[0].offense_code}:offense:absolute_total",
             return_a_keys,
@@ -1259,7 +1262,7 @@ def fbi_return_a_agencies_add_up(
     )
     changed = [f"{code}: {names}" for code, names in cursor.fetchall()]
     keeper_outcome = RuleOutcome(
-        "silver_fbi.dim_agency",
+        "control.fbi_return_a_agency_code",
         "warn" if changed else "pass",
         observed_count=len(changed),
         expected_count=0,
