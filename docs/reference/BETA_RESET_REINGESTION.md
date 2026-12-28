@@ -1252,8 +1252,10 @@ docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.cens
 # FBI Return A master files: every agency's monthly offenses, one national
 # file a year. Apply the current FBI schema and review agency_codes.csv
 # before reset, preserving any local collision overrides. The first load
-# seeds owners. See the FBI operations guide for unresolved 2017–2025
-# conflicts. A disputed year rolls back even with a valid identity seed.
+# seeds owners. Review the v4 pair rule in the FBI operations guide before
+# replay. The load records dropped lines with both hashes and coverage.
+# Raw exports omit those decisions. Preserve earlier decisions separately
+# if needed across a reset. Unresolved conflicts roll back the year.
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015
 # After a contract change, reuse ledger-linked captures without downloading.
 # Restoring raw captures alone does not restore the standing year ledger.

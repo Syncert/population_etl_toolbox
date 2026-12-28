@@ -91,7 +91,7 @@ arson, and the rape definition changed in 2013.
   `silver_fbi.slice_quarantine` as `negative_measure_value`; they are never
   published, and never rewritten to zero.
 
-## Return A agencies that share a code (parser contract v3)
+## Return A agencies that share a code (parser contract v4)
 
 The seven-character agency field can name more than one organization.
 Version 1 kept the last line. Version 2 elected a keeper in each file.
@@ -99,7 +99,7 @@ Across 2015–2025, 204 prefixes were shared and 1,285 of 1,728 shared
 prefix-years tied at zero residents. One year's population cannot establish
 ownership.
 
-`fbi-return-a-v3-owners-1` uses the packaged
+`fbi-return-a-v4-owners-1` uses the packaged
 [agency crosswalk](../../src/data_ingestion_toolbox/fbi_ucr/return_a/agency_codes.csv).
 It proposes 514 permanent identities and four additional spellings. Review
 these assignments against existing verified warehouse and directory evidence
@@ -130,15 +130,48 @@ often share both.
   actual allocations to the CSV and carry any directory-driven overrides
   into the reviewed seed. Capture export omits the control table.
 
-Byte-identical repeats count once at the final physical occurrence. Distinct
-lines for the same name or resolved owner stop the year. The log gives
-capture, year, lines and checksums. Earlier accepted facts survive rollback.
-The 2015–2025 archive review found 609 such conflicting pairs across all nine
-years from 2017 through 2025. These years require separate adjudication.
-The identity crosswalk does not choose winning figures.
+### Review the proposed duplicate rule before replay
 
-DQ-FBI-016 reconciles lines to agencies plus exact repeats, recounts agencies
-and reported offenses from the facts and compares only whole CDE years.
+Group by the original seven characters and exact source name. Collapse
+byte-identical repeats at their highest physical index first. For two
+distinct lines from the same year and numeric state, keep one complete
+record. Never add the two lines or copy any fields between them.
+
+A blank requires an explicit zero in positions 42–43 and twelve empty
+month blocks. Empty means no inclusion reference, only inactive types
+(space, 0 or 4) across all five cards and absent or zero counts throughout.
+Check all 28 fields of each unfounded, actual, clearance and under-18 card
+(including unused positions), both officer death counts and officers
+assaulted. Inspect counts even on inactive cards. Update dates and P/T
+flags alone do not indicate a report. Any return, adjustment, unusable
+officer card, malformed count or nonzero field disqualifies a blank.
+
+| Pair | Keep | Recorded reason |
+|---|---|---|
+| One blank and one reporting header (1–12 months) | Reporting line, even if it has no active cards | `reporting` |
+| Both blank and only one with positive population | Populated line | `population` |
+| Both blank and tied on population presence | Lower SHA-256 of the original bytes excluding the line ending | `sha256` |
+| Both headers positive and unequal with all cards empty | More months | `more_months` |
+
+The header alone never establishes a reported count. Unavailable months stay
+unreported. Other distinct pairs, three or more distinct versions and
+different names resolving to one owner stop the year. Inspect the logged
+capture, year, line indices and checksums. Earlier facts survive rollback.
+
+The offline 2015–2025 review found 540 reporting decisions, two population
+decisions, 66 population ties resolved by hash and one decision based on
+months (DC00137 in 2025). All 66 ties differ in coverage. The rule keeps
+the covered record in 29 of them. Review those choices independently of agency ownership.
+
+`control.fbi_return_a_dropped_line` retains both physical indices, hashes,
+covered-by values and a reason per dropped index, capture and parser
+contract. Prior decisions survive later interpretations. To review current
+decisions, join to `control.fbi_return_a_year` on capture ID, year and
+parser contract. Bump `PARSER_VERSION` when the rule changes.
+
+DQ-FBI-016 checks each product and state against
+`lines = agencies + exact repeats + current documented drops`, recounts
+agencies and reported offenses from facts and compares only whole CDE years.
 A state gap beyond 25 offenses or 2 percent warns and beyond 10 percent
 fails. Use numeric state 26 for Nebraska (`NB` in the file, `NE` at CDE).
 A missing keeper on a present prefix or a label outside its aliases warns.

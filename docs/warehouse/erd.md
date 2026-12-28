@@ -2351,9 +2351,13 @@ erDiagram
 
 ## FBI crime: Crime Data Explorer and Return A master files
 
-FBI: schemas silver_fbi, gold_fbi. Run ledgers in control.fbi_ucr_release (Crime Data Explorer API) and control.fbi_return_a_year (Return A master files). The Return A load writes the same crime and participation facts as the API; return_a_source_row keeps one row per agency line read so every fact has a source row. Revisions keep every release; the latest view serves the newest; metric_publisher hands the metric list to the catalog.
+The Crime Data Explorer API and Return A master files share crime and participation facts.
+`control.fbi_ucr_release` tracks API releases. `control.fbi_return_a_year` identifies the current capture and interpretation for each Return A year.
+`silver_fbi.return_a_source_row` holds the physical lines referenced by facts.
+`control.fbi_return_a_dropped_line` preserves decisions for each interpretation, including the two covered-by values.
+DQ-FBI-016 counts current decisions against `control.fbi_return_a_state_total`.
 
-20 tables, 13 views.
+The diagram shows 23 FBI tables and 13 views. The Return A control changes await catalog verification.
 
 ```mermaid
 erDiagram
@@ -2363,6 +2367,26 @@ erDiagram
         text ori UK
         text canonical_name
         int first_data_year
+    }
+    control__fbi_return_a_dropped_line {
+        uuid capture_id PK,FK
+        text parser_contract PK
+        int8 source_row_index PK
+        int8 kept_row_index
+        text line_checksum
+        text kept_checksum
+        text covered_by
+        text kept_covered_by
+        text reason
+    }
+    control__fbi_return_a_state_total {
+        text release_key PK,FK
+        int data_year PK,FK
+        text product_id PK
+        text state_code PK
+        int line_count
+        int repeated_lines
+        int agency_count
     }
     control__fbi_return_a_year {
         text parser_contract
@@ -2636,6 +2660,8 @@ erDiagram
     raw_capture__response_capture ||--o{ silver_fbi__participation_revision : "capture_id"
     control__ingestion_run ||--o{ silver_fbi__participation_revision : "run_id"
     control__ingestion_run ||--o{ silver_fbi__slice_quarantine : "run_id"
+    control__fbi_return_a_year ||--o{ control__fbi_return_a_state_total : "release_key, data_year"
+    raw_capture__response_capture ||--o{ control__fbi_return_a_dropped_line : "capture_id"
     raw_capture__response_capture ||--o{ control__fbi_return_a_year : "capture_id"
     gold_fbi__county_agency_rate_month ||..o{ gold_fbi__county_agency_rate : "read by"
     silver_fbi__dim_offense_measure ||..o{ gold_fbi__county_agency_rate : "read by"
