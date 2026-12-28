@@ -15,12 +15,15 @@ Covers: ETL-141
 
 from __future__ import annotations
 
+import functools
 import importlib
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Self
 
 import duckdb
+import psycopg2
 import pytest
 
 from data_ingestion_toolbox.analytics_export import (
@@ -124,9 +127,70 @@ def test_the_glossary_copy_stays_available_and_is_read_once():
     assert not any("metric_publisher" in line for line in log)
 
 
-def test_a_reread_is_exported_when_rows_changed_and_rewrites_nothing_when_not(
-    tmp_path,
+def _cli(monkeypatch, tmp_path, gold: StandInGold, *flags: str) -> list[str]:
+    """Run the real command line against a fake database: the connection
+    answers the publication-state queries (glossary copy 12-15, the source's
+    view 12-28) and the reader's data methods come from `gold`. Returns the
+    statements sent."""
+    script = importlib.import_module("scripts.analytics_export")
+    log: list[str] = []
+    monkeypatch.setattr(script.psycopg2, "connect", lambda **_: _Connection(log))
+    monkeypatch.setattr(
+        _Cursor, "fetchall", lambda self: [("gold_fixture", *GLOSSARY_COPY)]
+    )
+    for method in ("columns", "partitions", "write_csv", "figures"):
+        monkeypatch.setattr(PostgresGoldReader, method, getattr(gold, method))
+    monkeypatch.setattr(script, "dataset", lambda key: FACTS)
+    monkeypatch.setattr(
+        script, "export_datasets", functools.partial(export_datasets, now=_clock())
+    )
+    monkeypatch.setattr(script, "build_catalog", lambda root, **_: root)
+    env = tmp_path / "stack.env"
+    env.write_text("ANALYTICS_EXPORT_DB_USER=export\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "analytics_export",
+            "--env-file",
+            str(env),
+            "--root",
+            str(tmp_path / "root"),
+            "--scratch",
+            str(tmp_path),
+            "--dataset",
+            FACTS.key,
+            *flags,
+        ],
+    )
+    assert script.main() == 0
+    return log
+
+
+def test_a_normal_command_line_run_exports_a_reread_the_glossary_has_not_seen(
+    monkeypatch, tmp_path, capsys
 ):
+    """Covers: ETL-141 — the 12-28 case end to end: the last export took the 12-15 publication, the source was reread on 12-28 with a changed row, the glossary still says 12-15; a plain run must read and export it."""
+    gold = StandInGold()
+    gold.add(
+        (1990, "55", "state:55|county:025", "m:a", 1, None, False),
+        (1980, "55", "state:55|county:025", "m:a", 2, None, False),
+    )
+    gold.state = (GLOSSARY_COPY[0], GLOSSARY_COPY[1].isoformat())
+    root = tmp_path / "root"
+    export_datasets(gold, root, [FACTS], now=_clock())  # the 12-21 export
+    gold.db.execute("UPDATE gold SET value = 3 WHERE year = 1980")  # the reread
+    reads = gold.csv_writes
+
+    _cli(monkeypatch, tmp_path, gold)
+
+    state = read_current_manifest(root).datasets[FACTS.key]
+    assert gold.csv_writes > reads, "the reread was skipped"
+    assert state.gold_published_at == VIEW_NOW[1].isoformat()
+    assert "changed" in capsys.readouterr().out
+
+
+def test_a_reread_with_no_changed_row_rewrites_nothing(tmp_path):
     """Covers: ETL-141 — a new publication time reads the source; only changed partitions get new files."""
     gold = StandInGold()
     gold.add(
@@ -147,12 +211,26 @@ def test_a_reread_is_exported_when_rows_changed_and_rewrites_nothing_when_not(
     assert summary.outcomes[0].status == "unchanged"
     assert summary.files_written == 0
 
-    # Reread that changed a row: that partition gets a new file.
-    gold.db.execute("UPDATE gold SET value = 3 WHERE year = 1980")
-    gold.state = ("2026-12-15", "2026-12-28T15:00:00+00:00")
-    summary = export_datasets(gold, tmp_path, [FACTS], now=_clock())
-    assert summary.outcomes[0].status == "changed"
-    assert summary.files_written == 1
+
+def test_the_dry_run_makes_the_export_s_own_skip_decision(
+    monkeypatch, tmp_path, capsys
+):
+    """Covers: ETL-141 — --dry-run says "read" where a run would read: --full, --only, an incomplete dataset, a missing file."""
+    gold = StandInGold()
+    gold.add((1990, "55", "state:55|county:025", "m:a", 1, None, False))
+    gold.state = (VIEW_NOW[0], VIEW_NOW[1].isoformat())
+    root = tmp_path / "root"
+    export_datasets(gold, root, [FACTS], now=_clock())
+
+    def verdict(*flags: str) -> str:
+        _cli(monkeypatch, tmp_path, gold, "--dry-run", *flags)
+        return capsys.readouterr().out.split()[1]
+
+    assert verdict() == "skip"
+    assert verdict("--full") == "read"
+    assert verdict("--only", "year=1990") == "read"
+    next((root / "data").rglob("*.parquet")).unlink()
+    assert verdict() == "read"
 
 
 # --- 2. a run cut off between datasets ------------------------------------
@@ -276,7 +354,7 @@ def test_replaced_files_stay_while_the_catalog_in_place_still_names_them(tmp_pat
     export_datasets(gold, tmp_path, [FACTS], now=_clock())
     files = list((tmp_path / "data").rglob("*.parquet"))
     state = read_current_manifest(tmp_path).datasets[FACTS.key]
-    assert sorted(str(p.relative_to(tmp_path)) for p in files) == sorted(
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in files) == sorted(
         item.path for item in state.files
     )
 
@@ -367,3 +445,32 @@ def test_the_schedule_passes_the_configured_duckdb_memory(tmp_path):
 
 
 assert COLUMNS  # the stand-in's columns are the shared fixture's
+
+
+# --- the stack stopping under a run ---------------------------------------
+
+
+class _Gone(_Connection):
+    """A connection the server closed: every call fails as psycopg2 does."""
+
+    def cursor(self) -> _Cursor:
+        raise psycopg2.OperationalError("server closed the connection unexpectedly")
+
+    def rollback(self) -> None:
+        raise psycopg2.InterfaceError("connection already closed")
+
+
+def test_a_closed_connection_keeps_the_first_error_and_keep_going_goes_on(tmp_path):
+    """Covers: ETL-141 — rollback on a connection the server closed must not replace the database error or escape keep_going."""
+    reader = PostgresGoldReader(lambda: _Gone([]), live_publication_state=True)
+    with pytest.raises(psycopg2.OperationalError, match="server closed"):
+        try:
+            reader.begin()
+        finally:
+            reader.end()
+
+    summary = export_datasets(
+        reader, tmp_path, [FACTS, OTHER], now=_clock(), keep_going=True
+    )
+    assert [o.status for o in summary.outcomes] == ["failed", "failed"]
+    assert "server closed" in summary.outcomes[0].error

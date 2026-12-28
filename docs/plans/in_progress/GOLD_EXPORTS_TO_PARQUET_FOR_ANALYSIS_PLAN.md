@@ -607,11 +607,25 @@ needed for the prototype:
    source's own `metric_publisher` view; the hourly schedule keeps the
    one-query copy (`--glossary-states` on the command line).
 2. A run cut off between datasets had moved replaced files to `superseded/`
-   while the catalog, built only at the end of a run, still named them. The
-   catalog is now rebuilt after each changed dataset, before its old files
-   move; a catalog held open keeps them in `data/` until one is in place.
-   The workspace UI catalog (`workspace/build_ui_catalog.py`, outside the
-   repository) is still rebuilt by hand.
+   while the catalog, built only at the end of a run, still named them.
+   Now a dataset whose new snapshot replaces files is first recorded in
+   `pending_moves.json`, then its manifest and `current.json` are published,
+   then the catalog is rebuilt, and only once that catalog is in place do its
+   old files move. Every run, skipped datasets or not, starts by finishing
+   that work: it builds the catalog if the one in place was not built from
+   the current manifest (`meta.catalog_build` records the manifest's
+   SHA-256) and moves what is still recorded. A catalog held open keeps the
+   files in `data/` until one is in place. A run that changes nothing and
+   finds the catalog already built from the current manifest rebuilds
+   nothing. The workspace UI catalog (`workspace/build_ui_catalog.py`,
+   outside the repository) is still rebuilt by hand.
+4. Found in review: the hourly run read the glossary's copy (12-15) after a
+   command-line run had exported the 12-28 publication, and would have set
+   the manifest back to 12-15 and read FBI again. A copy older than what a
+   dataset was exported with is now checked against the source's own view.
+5. Found in review: when the stack stopped under a run, the rollback on the
+   closed connection raised its own error, which hid the first one and
+   escaped `keep_going`. It is now logged and the dataset fails as any other.
 3. The memory watcher stopped the stack at 30.6 GiB during
    `fbi.observations_history`. DuckDB's default is now 1GB and 2 threads
    (was 4GB and 4), set by `--memory-limit`/`--threads` or

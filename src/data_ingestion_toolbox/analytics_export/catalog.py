@@ -20,6 +20,7 @@ from data_ingestion_toolbox.analytics_export.guide import (
 )
 from data_ingestion_toolbox.analytics_export.manifest import (
     Manifest,
+    manifest_digest,
     read_current_manifest,
 )
 from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
@@ -28,6 +29,49 @@ LOGGER = logging.getLogger(__name__)
 
 CATALOG_DIRECTORY = "catalog"
 CATALOG_NAME = "warehouse.duckdb"
+#: What a catalog was built from, so a run can tell whether the catalog in
+#: place names the current manifest: one row.
+BUILD_DDL = (
+    "CREATE TABLE meta.catalog_build (snapshot_id VARCHAR, manifest_sha256 VARCHAR, "
+    "reader_root VARCHAR, built_at TIMESTAMPTZ)"
+)
+
+
+def installed_build(root: Path) -> tuple[str, str] | None:
+    """(manifest digest, reader root) of the catalog in place, or `None`
+    when there is none, it predates the record, or it cannot be opened."""
+    import duckdb
+
+    path = root / CATALOG_DIRECTORY / CATALOG_NAME
+    if not path.is_file():
+        return None
+    try:
+        connection = duckdb.connect(str(path), read_only=True)
+    except duckdb.Error:
+        return None
+    try:
+        row = connection.execute(
+            "SELECT manifest_sha256, reader_root FROM meta.catalog_build"
+        ).fetchone()
+    except duckdb.Error:
+        return None
+    finally:
+        connection.close()
+    return None if row is None else (row[0], row[1] or "")
+
+
+def _retire_alternates(directory: Path) -> None:
+    """Remove catalogs left beside the main one while it was held open.
+    They are this export's own build files, never data, and they name a
+    snapshot whose replaced files are about to move. One still open stays,
+    with a warning: it may name files that are gone."""
+    for path in directory.glob("warehouse-*.duckdb*"):
+        try:
+            os.remove(path)
+        except OSError as error:
+            LOGGER.warning(
+                "%s is out of date and could not be removed: %s", path, error
+            )
 
 
 def _load_metric_definitions(catalog: object) -> None:
@@ -66,16 +110,31 @@ def build_catalog(
 
     The new catalog is built beside the old one and swapped in. If the old
     one is held open (Windows), the new one is left as
-    `warehouse-<snapshot>.duckdb` and its path returned.
+    `warehouse-<snapshot>.duckdb` and its path returned. That file is
+    temporary: the next build that is put in place removes it.
+
+    A catalog records the manifest it was built from (`meta.catalog_build`).
+    When a `manifest` is passed (the export does, at the start of every run
+    and after each dataset it replaces) and the catalog in place was built
+    from it with the same paths, nothing is rebuilt, so an hourly run with
+    no changes does not swap a catalog someone has open. Called without one
+    (`--rebuild-catalog`, the end of a run) it always rebuilds, which also
+    picks up changed metric definitions.
     """
     import duckdb
 
+    reuse = manifest is not None
     manifest = manifest or read_current_manifest(DirectoryTarget(root))
     if manifest is None:
         raise FileNotFoundError(f"no snapshot has been published under {root}")
     base = reader_root.replace("\\", "/").rstrip("/") + "/" if reader_root else ""
     directory = root / CATALOG_DIRECTORY
     directory.mkdir(parents=True, exist_ok=True)
+    digest = manifest_digest(manifest)
+    target = directory / CATALOG_NAME
+    if reuse and installed_build(root) == (digest, base):
+        _retire_alternates(directory)
+        return target  # already built from exactly this manifest
     built = directory / f"warehouse-{manifest.snapshot_id}.duckdb"
     if built.exists():
         os.remove(built)  # our own half-built catalog from an earlier attempt
@@ -86,6 +145,11 @@ def build_catalog(
             catalog.execute(f"SET file_search_path = '{root.as_posix()}'")
         catalog.execute("CREATE SCHEMA meta")
         catalog.execute(FRESHNESS_DDL)
+        catalog.execute(BUILD_DDL)
+        catalog.execute(
+            "INSERT INTO meta.catalog_build VALUES (?, ?, ?, now())",
+            [manifest.snapshot_id, digest, base],
+        )
         _load_metric_definitions(catalog)
         for state in sorted(manifest.datasets.values(), key=lambda item: item.key):
             catalog.execute(
@@ -138,12 +202,15 @@ def build_catalog(
     finally:
         catalog.close()
 
-    target = directory / CATALOG_NAME
     try:
         os.replace(built, target)
     except PermissionError:
         LOGGER.warning(
-            "%s is open in another program; the new catalog is %s", target, built
+            "%s is open in another program; the new catalog is %s. It is "
+            "temporary: the next export that puts a catalog in place removes it",
+            target,
+            built,
         )
         return built
+    _retire_alternates(directory)
     return target

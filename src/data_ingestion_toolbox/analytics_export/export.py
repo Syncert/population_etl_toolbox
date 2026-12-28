@@ -92,6 +92,9 @@ class GoldReader(Protocol):
     def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
         """(source watermark, publication time) of a source, or `None`."""
 
+    # Optional: `live_publisher_state(schema)`, the same pair from the
+    # source's own view, asked for when `publisher_state` goes backwards.
+
     def columns(
         self, dataset: Dataset, only: Mapping[str, str] | None = None
     ) -> list[Column]:
@@ -221,14 +224,18 @@ def export_datasets(
     started = now()
     snapshot_id = started.strftime("%Y%m%dT%H%M%SZ")
     summary = ExportSummary(snapshot_id=None)
-    #: Datasets whose replaced files wait for a catalog that names their
-    #: new ones.
-    deferred: dict[str, tuple[Dataset, DatasetState]] = {}
     try:
+        # Finish what an earlier run left: a catalog that does not name the
+        # current manifest yet, and replaced files still waiting to move.
+        # This runs even when every dataset is then skipped.
+        if current is not None:
+            _settle(catalog, target, current)
         for dataset in datasets:
             prior = current.datasets.get(dataset.key) if current else None
-            reader.begin()
             try:
+                # Inside the try: a database that is gone fails this dataset
+                # under keep_going, as a failed query does.
+                reader.begin()
                 state, outcome = _export_dataset(
                     engine,
                     reader,
@@ -265,36 +272,66 @@ def export_datasets(
                 created_at=started.isoformat(),
                 datasets=datasets_now,
             )
+            # Rule 10, in an order that survives a stop at any line: the
+            # files to move are recorded first, then the manifest names the
+            # new files, then the catalog does, and only then do the old
+            # files leave `data/`. A run that stops anywhere in between is
+            # finished by the next one (`_settle`), skipped or not.
+            moves = bool(_stray_files(target, dataset, state))
+            if moves:
+                _write_pending(target, _pending(target) | {dataset.key})
             publish_manifest(target, current)
             _finish_progress(target, dataset)
             summary.snapshot_id = snapshot_id
-            if not _stray_files(target, dataset, state):
-                continue
-            # Rule 10: the replaced files leave `data/`, so a folder read
-            # returns current gold, but only once the catalog in place
-            # names the new ones instead.
-            if _catalog_in_place(catalog, target, current):
-                _move_replaced_aside(target, dataset, state)
-                for waiting in deferred.values():
-                    _move_replaced_aside(target, *waiting)
-                deferred.clear()
-            else:
-                deferred[dataset.key] = (dataset, state)
-        if deferred and current is not None:
-            if _catalog_in_place(catalog, target, current):
-                for waiting in deferred.values():
-                    _move_replaced_aside(target, *waiting)
-            else:
-                LOGGER.warning(
-                    "replaced files of %s stay in data/ until a catalog naming "
-                    "snapshot %s is in place",
-                    ", ".join(sorted(deferred)),
-                    current.snapshot_id,
-                )
+            if moves:
+                _settle(catalog, target, current)
+        if current is not None and _pending(target):
+            _settle(catalog, target, current)  # one more try for what waits
     finally:
         engine.close()
         shutil.rmtree(scratch, ignore_errors=True)
     return summary
+
+
+#: Datasets whose replaced files wait in `data/` for a catalog that names
+#: their new ones. Written before the manifest that replaces them.
+PENDING_MOVES = "pending_moves.json"
+
+
+def _pending(target: DirectoryTarget) -> set[str]:
+    text = target.read_text(PENDING_MOVES)
+    return set(json.loads(text).get("datasets", [])) if text else set()
+
+
+def _write_pending(target: DirectoryTarget, keys: set[str]) -> None:
+    target.write_text(PENDING_MOVES, json.dumps({"datasets": sorted(keys)}))
+
+
+def _settle(
+    catalog: Callable[..., Path], target: DirectoryTarget, manifest: Manifest
+) -> bool:
+    """Put a catalog of `manifest` in place, then move every waiting
+    dataset's replaced files aside. True when nothing is left waiting.
+    Repeating it is harmless: an identical catalog is not rebuilt, and a
+    file already moved is not there to move."""
+    if not _catalog_in_place(catalog, target, manifest):
+        waiting = _pending(target)
+        if waiting:
+            LOGGER.warning(
+                "replaced files of %s stay in data/ until a catalog naming "
+                "snapshot %s is in place",
+                ", ".join(sorted(waiting)),
+                manifest.snapshot_id,
+            )
+        return False
+    waiting = _pending(target)
+    for key in sorted(waiting):
+        state = manifest.datasets.get(key)
+        if state is not None:
+            _move_replaced_aside(target, None, state)
+    if waiting:
+        _write_pending(target, set())
+    return True
 
 
 def check_memory_limit(value: str) -> str:
@@ -334,15 +371,62 @@ def _catalog_in_place(
 
 
 def _stray_files(
-    target: DirectoryTarget, dataset: Dataset, state: DatasetState
+    target: DirectoryTarget, dataset: Dataset | None, state: DatasetState
 ) -> list[str]:
     """Files under the dataset's folder that the snapshot does not name."""
     current = {item.path for item in state.files}
     return [
         path
-        for path in target.data_files(f"{dataset.source}/{dataset.name}")
+        for path in target.data_files(f"{state.source}/{state.dataset}")
         if path not in current
     ]
+
+
+def skip_decision(
+    reader: GoldReader,
+    target: DirectoryTarget,
+    dataset: Dataset,
+    prior: DatasetState | None,
+    *,
+    full: bool = False,
+    only: Mapping[str, str] | None = None,
+) -> tuple[tuple[str | None, str | None] | None, bool]:
+    """(publication state, skip?) for one dataset: rule 5, step 1. The
+    export and `--dry-run` both ask this, so a dry run reports what a run
+    with the same flags would do. Call it inside `reader.begin()`."""
+    only = dict(only or {})
+    for name in only:
+        if name not in dataset.partition_by:
+            raise AnalyticsExportError(
+                f"{dataset.key} is not partitioned by {name!r}; it cannot be "
+                "limited by it."
+            )
+    published = (
+        reader.publisher_state(dataset.publisher_schema)
+        if dataset.publisher_schema
+        else None
+    )
+    if published is not None and prior is not None and _older(published, prior):
+        # A copy older than what this dataset was exported at (the hourly
+        # run reads the glossary's copy, which can lag a command-line
+        # export of the live view). Ask the source's own view; only it may
+        # take the state back, as a real correction would.
+        live = getattr(reader, "live_publisher_state", None)
+        if live is not None:
+            published = live(dataset.publisher_schema)
+    watermark, published_at = published if published else (None, None)
+    skip = (
+        not full
+        and not only
+        and prior is not None
+        and prior.complete
+        and published is not None
+        and prior.registry_version == dataset.version
+        and (prior.source_watermark, prior.gold_published_at)
+        == (watermark, published_at)
+        and all(target.exists(item.path) for item in prior.files)
+    )
+    return published, skip
 
 
 def _export_dataset(
@@ -358,31 +442,12 @@ def _export_dataset(
     snapshot_id: str,
     now: Callable[[], datetime],
 ) -> tuple[DatasetState | None, DatasetOutcome]:
-    published = (
-        reader.publisher_state(dataset.publisher_schema)
-        if dataset.publisher_schema
-        else None
+    published, skip = skip_decision(
+        reader, target, dataset, prior, full=full, only=only
     )
     watermark, published_at = published if published else (None, None)
-
-    # Rule 5, step 1: a source that has published nothing since is not read.
-    for name in only:
-        if name not in dataset.partition_by:
-            raise AnalyticsExportError(
-                f"{dataset.key} is not partitioned by {name!r}; it cannot be "
-                "limited by it."
-            )
-    if (
-        not full
-        and not only
-        and prior is not None
-        and prior.complete
-        and published is not None
-        and prior.registry_version == dataset.version
-        and (prior.source_watermark, prior.gold_published_at)
-        == (watermark, published_at)
-        and all(target.exists(item.path) for item in prior.files)
-    ):
+    if skip:
+        assert prior is not None
         return None, DatasetOutcome(dataset.key, "skipped", rows=prior.rows)
 
     signature = {
@@ -540,6 +605,18 @@ def _export_dataset(
         files=files,
     )
     return state, outcome
+
+
+def _older(published: tuple[str | None, str | None], prior: DatasetState) -> bool:
+    """True when `published` is a publication time before the one the
+    dataset was last exported with."""
+    then, now = prior.gold_published_at, published[1]
+    if not then or not now:
+        return False
+    try:
+        return datetime.fromisoformat(now) < datetime.fromisoformat(then)
+    except (TypeError, ValueError):
+        return False
 
 
 def _progress_path(dataset: Dataset) -> str:
@@ -713,7 +790,7 @@ def _exact_sum(engine: Any, name: str) -> Decimal | None:
 
 
 def _move_replaced_aside(
-    target: DirectoryTarget, dataset: Dataset, state: DatasetState
+    target: DirectoryTarget, dataset: Dataset | None, state: DatasetState
 ) -> None:
     """Move every file under this dataset's folder that the current snapshot
     does not name into `superseded/`. That covers the files just replaced

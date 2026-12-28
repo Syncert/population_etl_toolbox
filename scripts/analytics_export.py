@@ -33,7 +33,9 @@ from data_ingestion_toolbox.analytics_export.export import (
     DEFAULT_THREADS,
     MEMORY_LIMIT_SETTING,
     THREADS_SETTING,
+    skip_decision,
 )
+from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import dataset
 from scripts.provision_api_readonly import load_env_file, value
@@ -182,24 +184,22 @@ def main() -> int:
     )
 
     if args.dry_run:
-        current = read_current_manifest(root) if root.exists() else None
+        # The same decision the export makes (rule 5, step 1), with the
+        # same --full and --only, completeness and missing files.
+        target = DirectoryTarget(root)
+        current = read_current_manifest(target) if root.exists() else None
+        only = dict(item.split("=", 1) for item in args.only)
         for entry in chosen:
             prior = current.datasets.get(entry.key) if current else None
-            state = None
-            if entry.publisher_schema:
-                reader.begin()
-                try:
-                    state = reader.publisher_state(entry.publisher_schema)
-                finally:
-                    reader.end()
-            unchanged = (
-                prior is not None
-                and state is not None
-                and prior.registry_version == entry.version
-                and (prior.source_watermark, prior.gold_published_at) == state
-            )
+            reader.begin()
+            try:
+                state, skip = skip_decision(
+                    reader, target, entry, prior, full=args.full, only=only
+                )
+            finally:
+                reader.end()
             print(
-                f"{entry.key:40} {'skip (not published since)' if unchanged else 'read'}"
+                f"{entry.key:40} {'skip (not published since)' if skip else 'read'}"
                 f"  gold published: {state[1] if state else 'n/a'}"
             )
         return 0

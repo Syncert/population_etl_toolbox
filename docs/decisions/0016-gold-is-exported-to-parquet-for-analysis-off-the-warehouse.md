@@ -377,7 +377,7 @@ reliably, and relies on none it does not:
 | It does | It never relies on |
 |---|---|
 | Create a new file under a temporary name, then rename it within the same folder | File locks, hard links or symlinks |
-| Write data files first, then the manifest, then the catalog, then replace `current.json` last | Timestamps to detect change (it compares the manifest's size and SHA-256) |
+| Write data files first, then the manifest, then replace `current.json`; record the files to move aside before that, build the catalog after it, and move them only once that catalog is in place (rule 10) | Timestamps to detect change (it compares the manifest's size and SHA-256) |
 | Skip a file already present with the manifest's size and hash | Overwriting a data file: names are fingerprints, so a name is written once |
 | Verify every copy (size and SHA-256) before it is listed in a manifest | Case-sensitive names, characters Windows forbids, or paths over 240 characters |
 | Retry the `current.json` replace when a reader has it open, then give up cleanly | Deleting anything on the share |
