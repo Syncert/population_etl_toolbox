@@ -20,7 +20,7 @@ needed.
 | 2004-2005 to 2010-2011 | Both directions, one zip | `countyYYYY.zip` (`county0405.zip`) | as above |
 | 1990-1991 to 2003-2004 | Both directions, one zip | `YYYYtoYYYYcountymigration.zip` | as above |
 
-All 33 pairs of filing years from 1990-1991 to 2022-2023 are registered,
+All 34 pairs of filing years from 1990-1991 to 2023-2024 are registered,
 in these layouts:
 
 | Pairs | Layout | `n2` (served as `individuals`) | Third measure | State summary rows |
@@ -118,8 +118,8 @@ pair of years about once a year and seldom revises an older one. Each
 scheduled run (`irs_migration.plan`) captures the newest two registered
 pairs again, and every registered pair whose inflow or outflow file has
 never been published under the parser contract that reads it now
-(`registry.PARSE_REVISIONS`). On a fresh warehouse that is every pair: 66 files
-through the one-slot `irs_soi_files` pool (24 CSVs of about 4.5 MB and,
+(`registry.PARSE_REVISIONS`). On a fresh warehouse that is every pair: 68 files
+through the one-slot `irs_soi_files` pool (26 CSVs of about 4.5 MB and,
 before 2011-2012, each pair's zip of 2.5 to 15 MB fetched once per
 direction and stored once). Once all are in it is four files a run. A file that failed or was quarantined is
 not published, so its pair is asked for again on the next run. No manual
@@ -198,7 +198,7 @@ FROM control.irs_migration_file ORDER BY created_at DESC;
 
 SELECT error_code, COUNT(*) FROM silver_irs_migration.flow_quarantine GROUP BY error_code;
 
--- Every registered pair published in both directions (33 rows, 1990-1991 on):
+-- Every registered pair published in both directions (34 rows, 1990-1991 on):
 SELECT year_pair, COUNT(DISTINCT direction) AS directions
 FROM control.irs_migration_file WHERE status = 'published'
 GROUP BY year_pair ORDER BY year_pair;

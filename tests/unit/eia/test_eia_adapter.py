@@ -205,6 +205,26 @@ def test_the_key_travels_only_in_the_query_and_never_in_an_error() -> None:
         refused.get("petroleum/pri/gnd/data/", [])
     assert denied.value.code == "key_refused" and KEY not in str(denied.value)
 
+    # The edge's page (as returned 2026-12-28) is not a key refusal.
+    edge_page = (
+        b"<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access "
+        b"Denied</H1> You don't have permission to access ... on this server."
+        b"</BODY> </HTML>"
+    )
+    edge = EiaClient(
+        _config(), client=_Client([_response(403, edge_page)]), sleep=lambda _s: None
+    )
+    with pytest.raises(EiaFetchError) as blocked:
+        edge.get("petroleum/pri/gnd/data/", [])
+    assert blocked.value.code == "edge_refused" and KEY not in str(blocked.value)
+    api_json = b'{"error": {"code": "API_KEY_INVALID", "message": "..."}}'
+    keyed = EiaClient(
+        _config(), client=_Client([_response(403, api_json)]), sleep=lambda _s: None
+    )
+    with pytest.raises(EiaFetchError) as invalid:
+        keyed.get("petroleum/pri/gnd/data/", [])
+    assert invalid.value.code == "key_refused"
+
     with pytest.raises(EiaFetchError) as smuggled:
         api.get("petroleum/pri/gnd/data/", [("api_key", "other")])
     assert smuggled.value.code == "key_in_parameters"
