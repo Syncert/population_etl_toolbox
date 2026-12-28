@@ -154,8 +154,8 @@ officer card, malformed count or nonzero field disqualifies a blank.
 | Both blank and only one with positive population | Populated line | `population` |
 | Both cards empty and exactly one line names its own seven characters as covering agency | The other line (the self-covered line says "the other line reports for me") | `covered_by_sibling` |
 
-A pair no rule settles stops the year, as does a kept line that names its
-own code as covering agency. There is no hash tie-break: a hash makes a
+A pair no rule settles stops the year, as does a pair whose kept line names
+its own code as covering agency (even beside a different agency). There is no hash tie-break: a hash makes a
 choice repeatable but is no reason. The months header is the last month
 reported, not a count, so 12 against 10 settles nothing by itself. The
 header alone never establishes a reported count. Unavailable months stay
@@ -172,8 +172,13 @@ kept the self-covered line, which gets no county link; the uncovered line
 kept now does, so `mapped_agency_count` is one higher in those Pennsylvania
 counties that year wherever the county resolves.
 
-A kept line that names its own seven characters as covering agency is
-loaded as covered (its figures are not published). With no other agency on
+The two checks on self-covered lines run in order. First the pair rule:
+when two lines of the same name on one code are settled and the line kept
+names its own seven characters as covering agency, the year stops, even if
+a different agency shares the code (none of the 609 real pairs did). Then,
+for the lines left after pairs are settled, a line that is not part of a
+pair and names its own code is loaded as covered (its figures are not
+published). With no other agency on
 that code in the year's file, nobody could be reporting for it, so the year
 stops. Beside other agencies on the code it loads covered, and a line that
 carries figures is logged as a warning naming its line and checksum: on the
