@@ -63,8 +63,21 @@ def expected_header(item: MigrationFile) -> tuple[str, ...]:
     )
 
 
+#: The UTF-8 byte order mark. SOI's 2023-2024 CSVs start with it; earlier
+#: CSVs do not.
+UTF8_BOM = b"\xef\xbb\xbf"
+
+
+def strip_utf8_bom(raw_bytes: bytes) -> tuple[bytes, bool]:
+    """The bytes without a leading UTF-8 byte order mark, and whether one was there."""
+    if raw_bytes.startswith(UTF8_BOM):
+        return raw_bytes[len(UTF8_BOM) :], True
+    return raw_bytes, False
+
+
 def read_header(raw_bytes: bytes) -> tuple[str, ...]:
-    first = raw_bytes.split(b"\n", 1)[0].decode("latin-1").strip().lstrip("﻿")
+    body, _had_bom = strip_utf8_bom(raw_bytes)
+    first = body.split(b"\n", 1)[0].decode("latin-1").strip()
     return tuple(cell.strip().strip('"').lower() for cell in first.split(","))
 
 
@@ -124,6 +137,12 @@ def fetch_file(
                 raw_bytes = response.content
                 headers = allowlisted_response_headers(dict(response.headers))
                 response.close()
+                if response.status_code == 206:
+                    # A partial answer to a whole-file request would publish
+                    # cut-off figures; refuse it rather than keep it.
+                    raise IrsMigrationFetchError(
+                        path, code="partial_content", status=206
+                    )
                 if response.status_code < 400:
                     check_header(raw_bytes, path, item)
                     return MigrationResponse(

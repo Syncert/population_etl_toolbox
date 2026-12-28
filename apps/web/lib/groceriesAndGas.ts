@@ -409,7 +409,7 @@ export function wageText(row: MinutesRow, placeName: string): string {
   if (!row.denominator || !Number.isFinite(weekly) || !/^\d{4}$/.test(year)) return "";
   const name = row.wage_geo_name || placeName;
   const newest = row.wage_year === "newest_published_year" ? ", the newest year published" : "";
-  return `${name}'s average wage, $${formatNumber(Math.round(weekly), { maximumFractionDigits: 0 })} a week in ${year}${newest}, over a 40-hour week. Source: ${SOURCE_NAMES.BLS}, QCEW, all jobs.`;
+  return `${name}'s average wage, $${formatNumber(Math.round(weekly), { maximumFractionDigits: 0 })} a week in ${year}${newest}, over a 40-hour week. Source: ${SOURCE_NAMES.BLS}, QCEW, all jobs. Minutes of work is this site's own calculation: each price, as its source publishes it, divided by that hourly wage, then multiplied by 60.`;
 }
 
 /** A minutes row's cell text, or why there is none. Never zero for missing. */

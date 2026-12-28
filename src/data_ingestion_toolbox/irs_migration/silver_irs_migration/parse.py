@@ -49,7 +49,7 @@ from decimal import Decimal
 
 from data_ingestion_toolbox.utility.xls import XlsFormatError, read_first_sheet
 
-from ..client import expected_header, member_suffix, read_header
+from ..client import expected_header, member_suffix, read_header, strip_utf8_bom
 from ..registry import (
     CATEGORY_CODES,
     CSV,
@@ -205,8 +205,16 @@ def _is_code(value: str | float) -> bool:
 _Row = tuple[int, list[str] | None, str | None]
 
 
+def _decode_csv(payload: bytes) -> str:
+    """The CSV text. A file that opens with a UTF-8 byte order mark declares
+    UTF-8 and is read as strict UTF-8 without the mark (2023-2024 on); a file
+    without one is read as before, so earlier captures parse unchanged."""
+    body, had_bom = strip_utf8_bom(payload)
+    return body.decode("utf-8") if had_bom else body.decode("latin-1")
+
+
 def _csv_rows(payload: bytes) -> Iterator[_Row]:
-    rows = list(csv.reader(io.StringIO(payload.decode("latin-1"))))
+    rows = list(csv.reader(io.StringIO(_decode_csv(payload))))
     for index, row in enumerate(rows[1:], start=1):
         if not any(cell.strip() for cell in row):
             continue
@@ -391,6 +399,10 @@ def parse_file(payload: bytes, *, item: MigrationFile) -> ParsedFile:
         return _rejected("the header is not the registered layout")
     try:
         rows = list(_rows(payload, item))
+    except UnicodeDecodeError as exc:
+        # A byte order mark declares UTF-8; bytes that are not are refused
+        # whole rather than guessed at.
+        return _rejected(f"marked UTF-8 but not UTF-8 at byte {exc.start}")
     except (LayoutError, zipfile.BadZipFile) as exc:
         return _rejected(str(exc)[:500])
     # In the zip layouts the subject is a column of the row, as in the CSV:

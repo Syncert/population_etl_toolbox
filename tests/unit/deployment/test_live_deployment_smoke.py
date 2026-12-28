@@ -98,11 +98,23 @@ def test_a_reachable_origin_is_accepted_as_given() -> None:
         assert validate_deployment_target({BASE_URL_VARIABLE: target}) == target
 
 
+#: The schedule is off while the deployment is reachable only on the
+#: operator's machine (no runner can see it, so every scheduled run was red).
+#: Flip this back to True in the same change that restores the cron.
+SCHEDULE_ENABLED = False
+
+
 def test_the_job_is_scheduled_and_can_be_run_on_demand() -> None:
-    """Covers: ENV-019 — it watches on its own and answers a human asking."""
+    """Covers: ENV-019 — it answers a human asking, and watches on its own
+    whenever a reachable deployment exists (``SCHEDULE_ENABLED``)."""
     trigger = _workflow()["on"]
-    assert "schedule" in trigger, "nothing runs this job on its own"
-    assert trigger["schedule"], "the schedule declares no cron expression"
+    if SCHEDULE_ENABLED:
+        assert "schedule" in trigger, "nothing runs this job on its own"
+        assert trigger["schedule"], "the schedule declares no cron expression"
+    else:
+        assert "schedule" not in trigger, (
+            "the schedule is back: set SCHEDULE_ENABLED = True in this file"
+        )
     assert "workflow_dispatch" in trigger, "an operator cannot run it on demand"
 
     # Deliberately not a pull-request or push gate. It observes a deployment

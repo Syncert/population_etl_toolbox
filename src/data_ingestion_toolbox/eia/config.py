@@ -46,7 +46,8 @@ class EiaConfig(BaseModel):
     #: How many weeks a routine read goes back, so a revised week is read again.
     refresh_weeks: int = 8
     user_agent: str = (
-        "population-etl-toolbox EIA retail gasoline ingestion (public-data warehouse)"
+        "population-etl-toolbox EIA retail gasoline ingestion (public-data warehouse; "
+        "+https://github.com/Syncert/population_etl_toolbox)"
     )
 
     @classmethod
