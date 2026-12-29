@@ -28,7 +28,7 @@ Before changing behavior, load only the parts of the applicable contract that go
 
 * Under 5,000 words: read it in full.
 * Longer: list its headings, then read every section that governs the change.
-* `TESTING_CONTRACT.md`: read every section except the catalog area tables under `Granular Test Catalog`. Read that section's opening rules and its `Implementation Status`, which hold the `Covers:` rules. Find catalog rows through the `Covers:` IDs in the affected tests, then by the provider's plain name ("New York Fed", not `nyfed`).
+* `TESTING_CONTRACT.md`: read every section except the table rows under `Granular Test Catalog`. Read all of that section's prose: its opening rules, its `Implementation Status`, which hold the `Covers:` rules, and the paragraph above each area table. Find catalog rows through the `Covers:` IDs in the affected tests, then by the provider's plain name ("New York Fed", not `nyfed`).
 * If nothing matches, say so in the plan. Never treat it as "no contract".
 * Record the sections and test IDs you used in the plan's checkpoint.
 
