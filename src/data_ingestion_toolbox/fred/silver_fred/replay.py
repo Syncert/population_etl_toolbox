@@ -125,7 +125,11 @@ _STORE_NEW_REVISIONS_SQL = f"""
         FROM (
             SELECT stored.value_source, stored.value_status
             FROM silver_fred.observation_revision AS stored
-            WHERE stored.domain IS NOT DISTINCT FROM incoming.domain
+            -- `=` / `IS NULL` rather than IS NOT DISTINCT FROM, which the
+            -- planner cannot match to observation_revision_current_idx: it
+            -- scanned every stored revision once per incoming row (PERF-007).
+            WHERE (stored.domain = incoming.domain
+                   OR (stored.domain IS NULL AND incoming.domain IS NULL))
               AND stored.series_id = incoming.series_id
               AND stored.observation_date = incoming.observation_date
               AND stored.capture_id <> incoming.capture_id
