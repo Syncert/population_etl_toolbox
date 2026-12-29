@@ -228,9 +228,8 @@ def main() -> int:
         )
     failed = False
     if summary.snapshot_id:
-        print(
-            f"snapshot {summary.snapshot_id}; catalog {install_catalog(root, build_catalog)}"
-        )
+        built = install_catalog(root, build_catalog, listing=summary.listing)
+        print(f"snapshot {summary.snapshot_id}; catalog {built}")
     else:
         print("nothing had been published since the current snapshot")
         if summary.catalog_error:
@@ -238,7 +237,7 @@ def main() -> int:
             # name the current snapshot and could not be rebuilt.
             print(f"the catalog is out of date: {summary.catalog_error}")
             failed = True
-    unknown = unrecorded_files(root)
+    unknown = unrecorded_files(root, listing=summary.listing)
     if unknown:
         # Left alone on purpose; said every run, because a read of the
         # folder (not of the catalog) counts these rows.

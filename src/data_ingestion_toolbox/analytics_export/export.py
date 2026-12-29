@@ -145,6 +145,21 @@ class DatasetOutcome:
 
 
 @dataclass
+class ExportListing:
+    """Candidate names for one run, never evidence of presence or ownership."""
+
+    data: set[str]
+    unpublished: set[str]
+
+    @classmethod
+    def scan(cls, target: DirectoryTarget) -> ExportListing:
+        return cls(
+            set(target.files(DATA_DIRECTORY)),
+            set(target.files(UNPUBLISHED_DIRECTORY)),
+        )
+
+
+@dataclass
 class ExportSummary:
     snapshot_id: str | None
     outcomes: list[DatasetOutcome] = field(default_factory=list)
@@ -152,6 +167,7 @@ class ExportSummary:
     #: build failed and the run's last try did too. The caller must fail.
     #: `None` when it is in place, or only held open by another program.
     catalog_error: str | None = None
+    listing: ExportListing | None = field(default=None, repr=False, compare=False)
 
     @property
     def files_written(self) -> int:
@@ -227,7 +243,13 @@ def export_datasets(
 
     target = open_target(root)
     target.root.mkdir(parents=True, exist_ok=True)
-    target.report_temporaries(PROGRESS_DIRECTORY, MANIFEST_DIRECTORY, CATALOG_DIRECTORY)
+    # One whole-root comparison, even on a skip. Share the names with the
+    # last install and the unrecorded-file report. Writes below add candidates
+    # as they happen. Skip, resume and promotion still inspect the files.
+    listing = ExportListing.scan(target)
+    target.report_temporaries(
+        listing.unpublished, PROGRESS_DIRECTORY, MANIFEST_DIRECTORY, CATALOG_DIRECTORY
+    )
     announce_placing_again()
     # Scratch is local and outside the root (rule 8): converting a partition
     # is many small writes, and the root may be a network share.
@@ -251,9 +273,9 @@ def export_datasets(
     current = read_current_manifest(target)
     started = now()
     snapshot_id = started.strftime("%Y%m%dT%H%M%SZ")
-    summary = ExportSummary(snapshot_id=None)
+    summary = ExportSummary(snapshot_id=None, listing=listing)
     try:
-        settled, summary.catalog_error = _settle(catalog, target, current)
+        settled, summary.catalog_error = _settle(catalog, target, current, listing)
         for dataset in datasets:
             prior = current.datasets.get(dataset.key) if current else None
             try:
@@ -267,6 +289,7 @@ def export_datasets(
                     scratch,
                     dataset,
                     prior,
+                    listing=listing,
                     full=full,
                     only=dict(only or {}),
                     snapshot_id=snapshot_id,
@@ -290,7 +313,7 @@ def export_datasets(
             if state is None:
                 continue
             try:
-                _promote(target, state)
+                _promote(target, state, listing)
             except ExportTargetError as error:
                 if not keep_going:
                     raise
@@ -307,13 +330,13 @@ def export_datasets(
             publish_manifest(target, current)
             _finish_progress(target, dataset.key)
             summary.snapshot_id = snapshot_id
-            if _stray_files(target, current, state):
+            if _stray_files(target, current, state, listing):
                 # The whole root when an earlier dataset's files still wait.
                 settled, summary.catalog_error = _settle(
-                    catalog, target, current, state if settled else None
+                    catalog, target, current, listing, state if settled else None
                 )
         if not settled:  # one more try for what waits
-            settled, summary.catalog_error = _settle(catalog, target, current)
+            settled, summary.catalog_error = _settle(catalog, target, current, listing)
     finally:
         for started in engines:
             started.close()
@@ -326,7 +349,9 @@ def _staged(path: str) -> str:
     return UNPUBLISHED_DIRECTORY + path[len(DATA_DIRECTORY) :]
 
 
-def _promote(target: DirectoryTarget, state: DatasetState) -> None:
+def _promote(
+    target: DirectoryTarget, state: DatasetState, listing: ExportListing
+) -> None:
     """Check the entire dataset before the first move. Never replace a live file."""
     ready = []
     for item in state.files:
@@ -343,13 +368,16 @@ def _promote(target: DirectoryTarget, state: DatasetState) -> None:
                 f"{item.path} is gone; is another export running?"
             )
     for staged in ready:
-        target.move(staged, DATA_DIRECTORY)
+        # Record each move, even if a later partition fails. An identical
+        # destination can leave both names, so keep the staging candidate.
+        listing.data.add(target.move(staged, DATA_DIRECTORY))
 
 
 def _settle(
     catalog: Callable[..., Path],
     target: DirectoryTarget,
     manifest: Manifest | None,
+    listing: ExportListing,
     state: DatasetState | None = None,
 ) -> tuple[bool, str | None]:
     """Bring the catalog and `data/` in line with `manifest`: at the start
@@ -374,25 +402,39 @@ def _settle(
         LOGGER.error("the catalog could not be built: %s", failure)
         in_place, error = False, f"{type(failure).__name__}: {failure}"
     if in_place:
-        _move_replaced_aside(target, manifest, state, unfinished)
+        _move_replaced_aside(target, manifest, state, unfinished, listing)
     else:
         LOGGER.warning("no file leaves data/ until the catalog is in place")
     return in_place, error
 
 
 def install_catalog(
-    root: str | Path, catalog: Callable[..., Path] = build_catalog
+    root: str | Path,
+    catalog: Callable[..., Path] = build_catalog,
+    *,
+    listing: ExportListing | None = None,
 ) -> Any:
-    """Rebuild the catalog for the current snapshot, as a caller does at the
-    end of a run, and settle `data/` if that put it in place: an earlier
-    try in the same run may have failed and left replaced files waiting."""
+    """Ensure the current catalog is installed and settle any deferred moves."""
     target = open_target(root)
-    built = catalog(target.root)
+    # Read the final pointer even after a successful settle. A later dataset
+    # can rewrite the same snapshot without replacing any files. Passing the
+    # manifest enables reuse only for its exact digest and reader root.
+    manifest = read_current_manifest(target)
+    if catalog is build_catalog:
+        built = catalog(target.root, manifest=manifest, refresh_definitions=True)
+    else:
+        # Custom final installers have always received just the root.
+        built = catalog(target.root)
     main = target.root / CATALOG_DIRECTORY / CATALOG_NAME
     if built is not None and Path(built) == main and not alternates(target.root):
-        manifest = read_current_manifest(target)
+        # The last try may be the first that succeeded. Reuse names only,
+        # with fresh checkpoint, path and byte checks before retirement.
         _move_replaced_aside(
-            target, manifest, None, _unfinished_files(target, manifest)
+            target,
+            manifest,
+            None,
+            _unfinished_files(target, manifest),
+            listing or ExportListing.scan(target),
         )
     return built
 
@@ -421,7 +463,7 @@ def check_threads(value: int | str) -> int:
 def _catalog_in_place(
     catalog: Callable[..., Path], target: DirectoryTarget, manifest: Manifest
 ) -> bool:
-    """Rebuild the catalog for `manifest`; True once it is the catalog in
+    """Ensure a catalog for `manifest`; True once it is the catalog in
     place, False when the old one is held open and the new one was left
     beside it. A build that fails raises."""
     built = catalog(target.root, manifest=manifest)
@@ -432,7 +474,10 @@ def _catalog_in_place(
 
 
 def _stray_files(
-    target: DirectoryTarget, manifest: Manifest | None, state: DatasetState | None
+    target: DirectoryTarget,
+    manifest: Manifest | None,
+    state: DatasetState | None,
+    listing: ExportListing | None = None,
 ) -> list[str]:
     """Files under `data/` (one dataset's, given `state`) named as the
     export names its files that `manifest` does not name. Windows aliases
@@ -446,21 +491,29 @@ def _stray_files(
         return "/".join(part.rstrip(". ") for part in path.split("/"))
 
     named = {live_name(item.path) for each in states for item in each.files}
-    folder = f"{DATA_DIRECTORY}/{state.source}/{state.dataset}" if state else ""
-    return [
+    folder = f"{DATA_DIRECTORY}/{state.source}/{state.dataset}/" if state else ""
+    candidates = listing.data if listing else target.files(DATA_DIRECTORY)
+    # Always compare against the latest manifest. A name can outlive its
+    # file in this run's listing. Only probe non-live candidates on disk.
+    return sorted(
         path
-        for path in target.files(folder or DATA_DIRECTORY)
-        if path.casefold() not in named and _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
-    ]
+        for path in candidates
+        if path.startswith(folder)
+        and path.casefold() not in named
+        and _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
+        and target.exists(path)
+    )
 
 
-def unrecorded_files(root: str | Path) -> list[str]:
+def unrecorded_files(
+    root: str | Path, *, listing: ExportListing | None = None
+) -> list[str]:
     """Files under `data/` named like the export's that the snapshot does
     not name and no record of this root says the export wrote. They are
     left where they are, so a reader of the folder (not of the catalog or
     the manifest) counts their rows; the caller reports them."""
     target = open_target(root)
-    strays = _stray_files(target, read_current_manifest(target), None)
+    strays = _stray_files(target, read_current_manifest(target), None, listing)
     unknown = sorted(set(strays) - _recorded(target, strays)) if strays else []
     for path in unknown:
         LOGGER.warning("%s is not a file this export wrote; left in data/", path)
@@ -570,6 +623,7 @@ def _export_dataset(
     dataset: Dataset,
     prior: DatasetState | None,
     *,
+    listing: ExportListing,
     full: bool,
     only: Mapping[str, str],
     snapshot_id: str,
@@ -706,6 +760,7 @@ def _export_dataset(
                     WRITTEN_LIST, f"{relative}\t{size}\t{checksum}"
                 ),
             )
+            listing.unpublished.add(_staged(relative))
             outcome.files_written += 1
             outcome.bytes_written += size
         files.append(
@@ -965,6 +1020,7 @@ def _move_replaced_aside(
     manifest: Manifest | None,
     state: DatasetState | None,
     unfinished: set[str],
+    listing: ExportListing,
 ) -> None:
     """Make `data/` equal the snapshot. A file the manifest does not name
     goes back to `unpublished/` when an unfinished pass wrote it (a run stopped
@@ -972,18 +1028,24 @@ def _move_replaced_aside(
     At the start of a run (`state` is None) the whole root is checked, and
     staged files no unfinished pass names go to `superseded/` too. Only a
     file the root's records name is moved (`_recorded`), and none is deleted."""
-    strays = _stray_files(target, manifest, state)
-    idle = [
+    strays = _stray_files(target, manifest, state, listing)
+    idle = sorted(
         path
-        for path in (() if state else target.files(UNPUBLISHED_DIRECTORY))
+        for path in (() if state else listing.unpublished)
         if _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
         and DATA_DIRECTORY + path[len(UNPUBLISHED_DIRECTORY) :] not in unfinished
-    ]
+        and target.exists(path)
+    )
+    # The snapshot only nominates paths. Check the actual bytes against
+    # this root's records again on each attempt, including deferred moves.
     ours = _recorded(target, [*strays, *idle]) if strays or idle else set()
     for path in strays:
         if path in ours:
             to = UNPUBLISHED_DIRECTORY if path in unfinished else SUPERSEDED_DIRECTORY
-            LOGGER.info("%s moved to %s", path, target.move(path, to))
+            moved = target.move(path, to)
+            if to == UNPUBLISHED_DIRECTORY:
+                listing.unpublished.add(_staged(path))
+            LOGGER.info("%s moved to %s", path, moved)
     for path in idle:
         if path in ours:
             target.move(path, SUPERSEDED_DIRECTORY)
