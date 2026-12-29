@@ -26,7 +26,7 @@ import os
 import re
 import shutil
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
 
@@ -167,7 +167,15 @@ class DirectoryTarget:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
 
-    def _resolve(self, relative: str) -> Path:
+    def check_paths(self, relatives: Iterable[str]) -> None:
+        """Check one batch of paths. Never carry trust across catalog checks."""
+        checked: set[tuple[str, ...]] = set()
+        for relative in relatives:
+            self._resolve(relative, checked_folders=checked)
+
+    def _resolve(
+        self, relative: str, *, checked_folders: set[tuple[str, ...]] | None = None
+    ) -> Path:
         pure = PurePosixPath(relative)
         if (
             not pure.parts
@@ -179,14 +187,21 @@ class DirectoryTarget:
         ):
             raise ExportTargetError(f"{relative!r} is not a path inside the root")
         path = self.root
-        for part in pure.parts:
+        for depth, part in enumerate(pure.parts, start=1):
             path /= part
+            # Exact spelling, even on Windows. Only a parent we actually
+            # inspected in this batch can be skipped, never the leaf.
+            parents = checked_folders if depth < len(pure.parts) else None
+            if parents is not None and pure.parts[:depth] in parents:
+                continue
             try:
                 info = path.lstat()
             except FileNotFoundError:
                 break
             if _redirected(info):
                 raise ExportTargetError(f"{path} is a link or reparse point")
+            if parents is not None and stat.S_ISDIR(info.st_mode):
+                parents.add(pure.parts[:depth])
         return self.root.joinpath(*pure.parts)
 
     def exists(self, relative: str) -> bool:
@@ -286,9 +301,11 @@ class DirectoryTarget:
                         found.append(Path(entry.path).relative_to(self.root).as_posix())
         return sorted(found)
 
-    def report_temporaries(self, *metadata_directories: str) -> None:
+    def report_temporaries(
+        self, unpublished: Iterable[str], *metadata_directories: str
+    ) -> None:
         """Report possible interrupted writes. A name never proves ownership."""
-        for path in self.files(UNPUBLISHED_DIRECTORY):
+        for path in sorted(unpublished):
             if _TEMPORARY.fullmatch(Path(path).name):
                 LOGGER.warning("Left temporary file %s", path)
         for directory in ("", *metadata_directories):

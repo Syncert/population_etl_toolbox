@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -152,7 +153,11 @@ def _load_metric_definitions(catalog: object) -> None:
 
 
 def build_catalog(
-    root: Path, *, reader_root: str | None = None, manifest: Manifest | None = None
+    root: Path,
+    *,
+    reader_root: str | None = None,
+    manifest: Manifest | None = None,
+    refresh_definitions: bool = False,
 ) -> Path:
     """Write `catalog/warehouse.duckdb` for the current snapshot.
 
@@ -171,12 +176,10 @@ def build_catalog(
     else in the folder (`_alternate_list`).
 
     A catalog records the manifest it was built from (`meta.catalog_build`).
-    When a `manifest` is passed (the export does, at the start of every run
-    and after each dataset it replaces) and the catalog in place was built
-    from it with the same paths, nothing is rebuilt, so an hourly run with
-    no changes does not swap a catalog someone has open. Called without one
-    (`--rebuild-catalog`, the end of a run) it always rebuilds, which also
-    picks up changed metric definitions.
+    The export supplies the manifest at startup, after replacements and at
+    final install. A matching digest and reader root allow reuse. Only a
+    publishing run asks to refresh definitions at final install. The
+    standalone `scripts.analytics_catalog` omits the manifest to force a build.
     """
 
     reuse = manifest is not None
@@ -187,21 +190,34 @@ def build_catalog(
     base = reader_root.replace("\\", "/").rstrip("/") + "/" if reader_root else ""
     # Reject aliases and redirected paths before opening a view or clearing
     # the way for retirement, even for an unselected dataset on a skip.
-    for state in manifest.datasets.values():
-        for item in state.files:
-            files._resolve(item.path)
+    files.check_paths(
+        item.path for state in manifest.datasets.values() for item in state.files
+    )
     target = files._resolve(f"{CATALOG_DIRECTORY}/{CATALOG_NAME}")
     directory = target.parent
     directory.mkdir(parents=True, exist_ok=True)
     digest = manifest_digest(manifest)
-    if reuse and installed_build(root) == (digest, base):
+    current = reuse and installed_build(root) == (digest, base)
+    if current and not refresh_definitions:
         _retire_alternates(directory)
         return target  # already built from exactly this manifest
     # DuckDB creates both the database and its WAL. Reserve their namespace
     # exclusively instead of deleting either name left by another run.
     with tempfile.TemporaryDirectory(dir=directory) as work:
         built = Path(work) / BUILDING_NAME
-        _populate(built, root, manifest, digest, base)
+        if current:
+            # Keep the final metric refresh even if the last dataset already
+            # installed the right views. Definitions can change independently
+            # of gold. Update a private copy so readers see a complete catalog
+            # throughout, without recreating views or binding Parquet files.
+            import duckdb
+
+            shutil.copyfile(target, built)
+            with duckdb.connect(str(built)) as connection:
+                connection.execute("DROP TABLE IF EXISTS meta.metric_definitions")
+                _load_metric_definitions(connection)
+        else:
+            _populate(built, root, manifest, digest, base)
         try:
             os.replace(built, target)
         except PermissionError:

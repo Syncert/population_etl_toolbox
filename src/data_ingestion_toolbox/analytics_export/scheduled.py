@@ -171,9 +171,10 @@ def run_scheduled_export(
         # hour anyway (its source still reads as unpublished to it), so the
         # weekly pass is not repeated for it.
         _record_full_pass(root, now())
+    listing = getattr(summary, "listing", None)
     if summary.snapshot_id:
-        install_catalog(root, catalog)
-    unrecorded_files(root)  # logged: a folder read counts them
+        install_catalog(root, catalog, listing=listing)
+    unrecorded_files(root, listing=listing)  # logged: a folder read counts them
     if summary.failures:
         # After the record and the catalog, so what finished is usable; the
         # task still fails, so the failure is seen in Airflow.

@@ -245,8 +245,27 @@ file read-only with the DuckDB CLI, Python, or any DuckDB client, and queries
 `census_acs.observations`, `bls.observations`, `meta.freshness`. The views
 hold paths relative to the root, so the catalog is opened from the root
 folder (or after `SET file_search_path`), and the same catalog works on the
-share and on any mirror of it. It is small (views
-only) and can be rebuilt from the manifest at any time.
+share and on any mirror of it. It holds views and small metadata tables
+and can be rebuilt from the manifest at any time.
+
+**Catalog reuse (2026-12-29).** At startup, after a replacement and at
+final install, the command and the hourly export compare the manifest's
+SHA-256 and the reader root with `meta.catalog_build`. Both must match.
+Several datasets can publish under one snapshot ID, so the final install
+reads the current manifest again. A mismatch or a missing catalog requires
+a full build. Each check, even before reuse, checks each distinct existing
+parent folder once and each file path for links and junctions. A missing
+parent earns no trust. These checks apply only to that batch of paths.
+
+Every full build loads `meta.metric_definitions` from
+`docs/semantics/metric_definitions.json`. If the last replacement already
+installed the current views, final installation reuses them and refreshes
+only that table in a private copy. The same atomic swap keeps readers
+safe if the refresh stops. This preserves the final update for definitions
+that changed during the export without binding every Parquet file again.
+A run that skips all datasets leaves a matching catalog alone. To pick up
+definitions immediately without a publication, run
+`python -m scripts.analytics_catalog --root <root>` for a full rebuild.
 
 The catalog is a convenience and never the only way in. Without it, any
 tool reads `data/<source>/<dataset>` as a Parquet dataset (rule 3), and
@@ -299,6 +318,22 @@ built, no file moves and the run exits non-zero, even when it skipped every
 dataset. The command and the hourly run end with the same step, so a
 catalog that could only be put in place at the last try still leaves the
 folder settled.
+
+**One listing per run (2026-12-29).** Both entry points still walk all of
+`data/` and `unpublished/` at startup, including on a skip. The temporary
+file warnings, startup recovery, each dataset's cleanup, retries, final
+install and report of unrecorded files share those names. The writer adds
+new staged and promoted names as it goes, including files moved back to
+staging. This list lasts only for the run. It supplies candidates, never
+proof that a file exists, is absent or belongs to the export.
+
+Each cleanup compares the candidates with the then-current manifest,
+checks the actual paths and verifies ownership and bytes before moving
+anything. Checkpoints are read afresh. A missing candidate is ignored.
+Resume, adoption and no-replace installation still inspect the actual
+files, so a later arrival cannot be overwritten on the strength of the
+listing. An unrelated file added after the walk may first be reported
+on the next run. The one-writer rule below still applies.
 
 **The export moves only files it can verify.** After checking a temporary
 copy and before staging it, the writer appends the data path, byte count
