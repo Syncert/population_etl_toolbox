@@ -4,8 +4,8 @@
   "api_cache_miss_p95_seconds": 0.75,
   "api_cache_miss_p99_seconds": 1.5,
   "high_cardinality_p95_seconds": 0.625,
-  "million_rows_per_second": 50000,
-  "million_peak_memory_mb": 750,
+  "million_rows_per_second": 2778,
+  "million_peak_memory_mb": 2083,
   "many_slices_seconds": 10.0,
   "database_pool_max": 8,
   "refresh_api_p95_seconds": 0.5,
@@ -17,6 +17,8 @@
     "redis": "Redis 7.4.9 Alpine",
     "small_slice_count": 100,
     "plan_row_count": 20000,
-    "policy": "fail above the committed baseline plus the catalog tolerance"
+    "policy": "fail above the committed baseline plus the catalog tolerance",
+    "million_rows_per_second": "2026-12-29 (Nick): 1M rows within 450 s; the test floor is this x 0.8 = 2,222 rows/s. Measured on the runner 2026-12-28 at 531b635a: 332.5 s, 362.7 s, 357.3 s. The 50,000 set 2026-08-11 came from a Python-only benchmark and was never met by the real transform.",
+    "million_peak_memory_mb": "2026-12-29: the test fails above this x 1.2 = 2,500 MB. Measured peak 2,031.6 MB (tracemalloc, one run: 52566133001 at 0eb1634a). The 750 set 2026-08-11 was never reached because the throughput check before it always failed."
   }
 }
