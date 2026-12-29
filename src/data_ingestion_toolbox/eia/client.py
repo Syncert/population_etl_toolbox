@@ -4,8 +4,9 @@ The key is a query parameter, so this module is the only place a URL with
 the key is built, and nothing it raises or returns carries one: an error
 names the route and status only, and a response is checked not to echo the
 key before it is kept. Calls are spaced; ``429`` and server errors retry
-with backoff, and any other client error fails at once (``401``/``403`` as a
-refused key).
+with backoff, and any other client error fails at once. A ``401``/``403``
+is named by the system that sent it: ``key_refused`` for EIA's own JSON
+refusal, ``edge_refused`` for the HTML page of the network in front of it.
 """
 
 from __future__ import annotations
@@ -36,6 +37,20 @@ class EiaFetchError(RuntimeError):
 
 class EiaPayloadError(EiaFetchError):
     """A successful response that is not the registered answer."""
+
+
+def refusal_code(raw_bytes: bytes) -> str:
+    """Which system refused a 401/403, from the body alone (never logged).
+
+    EIA's API answers a refused key with JSON (``{"error": {"code": ...}}``);
+    the network in front of it answers with an HTML "Access Denied" page,
+    which says nothing about the key. Naming them apart shows in CI which of
+    the two refused us (2026-12-19: the edge, not the key).
+    """
+    head = raw_bytes[:2048].lstrip().lower()
+    if head.startswith(b"<") and b"access denied" in head:
+        return "edge_refused"
+    return "key_refused"
 
 
 @dataclass(frozen=True)
@@ -130,7 +145,9 @@ class EiaClient:
                     return EiaResponse(route, raw_bytes, headers, 200)
                 if response.status_code in (401, 403):
                     raise EiaFetchError(
-                        route, code="key_refused", status=response.status_code
+                        route,
+                        code=refusal_code(raw_bytes),
+                        status=response.status_code,
                     )
                 if response.status_code != 429 and response.status_code < 500:
                     raise EiaFetchError(

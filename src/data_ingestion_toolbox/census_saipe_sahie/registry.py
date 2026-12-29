@@ -90,7 +90,7 @@ SAIPE = SaeDataset(
     label="Small Area Income and Poverty Estimates",
     api_path="/timeseries/poverty/saipe",
     first_year=1989,
-    last_year=2024,
+    last_year=2025,
     measures=(
         SaeMeasure(
             "SAEPOVRTALL",
@@ -129,7 +129,7 @@ SAHIE = SaeDataset(
     label="Small Area Health Insurance Estimates",
     api_path="/timeseries/healthins/sahie",
     first_year=2006,
-    last_year=2023,
+    last_year=2024,
     measures=(
         SaeMeasure(
             "PCTUI",

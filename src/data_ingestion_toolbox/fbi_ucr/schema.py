@@ -37,6 +37,8 @@ DDL_FILES = [
 
 REQUIRED_RELATIONS = (
     "control.fbi_ucr_release",
+    "control.fbi_return_a_agency_code",
+    "control.fbi_return_a_dropped_line",
     "silver_fbi.observation_revision",
     "silver_fbi.dim_agency",
     "silver_fbi.agency_geography_relationship",
@@ -51,6 +53,9 @@ REQUIRED_RELATIONS = (
     "gold_fbi.latest_county_agency_rate",
     "gold_fbi.latest_release_fact",
     "gold_fbi.release_fact_count",
+    "gold_fbi.return_a_agency_usual",
+    "gold_fbi.return_a_low_report_month",
+    "gold_fbi.county_low_report_month",
     "gold_fbi.product_refresh",
     "gold_fbi.measure_export",
     "gold_fbi.metric_publisher",

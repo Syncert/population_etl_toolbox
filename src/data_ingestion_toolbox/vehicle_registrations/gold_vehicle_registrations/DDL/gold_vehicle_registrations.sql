@@ -130,6 +130,45 @@ WITH served AS (
            value.capture_id,
            value.release_id
     FROM silver_vehicle_registrations.fhwa_mv1_figure AS value
+    UNION ALL
+    -- The nation as the sum of the 50 states' and DC's newest MV-1 figures,
+    -- a derived figure kept apart from FHWA's own Total (printed only in the
+    -- 2015-2024 workbooks). Served for a year only when all 51 are reported,
+    -- and before 2000 only when none is 0 (the series' note: a 0 then may
+    -- mean not reported). It carries the newest of the figures it adds, so
+    -- it is revised whenever one of them is.
+    SELECT 'fhwa_mv1_state_sum:' || state_sum.vehicle_class || ':' || state_sum.ownership,
+           state_sum.data_year,
+           'us:1',
+           'nation',
+           '50 states and DC (sum)',
+           state_sum.value,
+           'valid',
+           'sum of ' || state_sum.areas || ' state figures',
+           ARRAY[]::TEXT[],
+           state_sum.data_year::TEXT || '|mv1_state_sum|' || state_sum.vehicle_class
+               || '|' || state_sum.ownership,
+           state_sum.capture_id,
+           state_sum.release_id
+    FROM (
+        SELECT latest.data_year,
+               latest.vehicle_class,
+               latest.ownership,
+               SUM(latest.value) AS value,
+               COUNT(*) AS areas,
+               (ARRAY_AGG(latest.capture_id ORDER BY latest.published_at DESC,
+                          latest.release_id DESC))[1] AS capture_id,
+               (ARRAY_AGG(latest.release_id ORDER BY latest.published_at DESC,
+                          latest.release_id DESC))[1] AS release_id
+        FROM gold_vehicle_registrations.fhwa_mv1_latest AS latest
+        WHERE latest.geo_type = 'state'
+          AND latest.geo_id <> 'state:72'
+        GROUP BY latest.data_year, latest.vehicle_class, latest.ownership
+        HAVING COUNT(*) = 51
+           AND COUNT(DISTINCT latest.geo_id) = 51
+           AND BOOL_AND(latest.value_status = 'valid' AND latest.value IS NOT NULL)
+           AND (MIN(latest.data_year) >= 2000 OR BOOL_AND(latest.value > 0))
+    ) AS state_sum
 )
 SELECT served.measure_id,
        served.measure_id AS metric_key,
@@ -190,4 +229,4 @@ COMMENT ON VIEW gold_vehicle_registrations.wisdot_registration_latest IS
 COMMENT ON VIEW gold_vehicle_registrations.fhwa_mv1_latest IS
     'The newest published FHWA MV-1 registration figure of each year, state and vehicle class, as published.';
 COMMENT ON VIEW gold_vehicle_registrations.registration_latest IS
-    'The newest published registration figure of each served county, state or the nation, year and measure, as WisDOT or FHWA published it.';
+    'The newest published registration figure of each served county, state or the nation, year and measure, as WisDOT or FHWA published it; fhwa_mv1_state_sum:* is the derived sum of the 50 states and DC.';

@@ -57,11 +57,17 @@ name: live-deployment-smoke
 # tier to end. If there is no deployment to watch yet, disable this workflow
 # rather than leaving it unconfigured.
 
+#
+# The schedule is OFF (2026-12-28): the deployment runs only on the operator's
+# own machine, so no GitHub-hosted runner can reach it and every scheduled run
+# was red with the instructions above. Run it by hand (workflow_dispatch with
+# base_url). To turn the schedule back on once DEPLOYMENT_SMOKE_BASE_URL (or a
+# self-hosted DEPLOYMENT_SMOKE_RUNNER) exists, restore:
+#   schedule:
+#     - cron: "47 7 * * *"
+# and set SCHEDULE_ENABLED = True in tests/unit/deployment/test_live_deployment_smoke.py.
+
 on:
-  schedule:
-    # Daily, offset from the external-contract run at 09:23 so the two do not
-    # compete for a runner.
-    - cron: "47 7 * * *"
   workflow_dispatch:
     inputs:
       base_url:

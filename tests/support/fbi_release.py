@@ -132,6 +132,8 @@ SEEDED_GEO_IDS: tuple[str, ...] = (
 #: Source-owned silver and control relations, in foreign-key-safe order.
 CLEANUP_STATEMENTS: tuple[str, ...] = (
     "DELETE FROM control.publisher_ready_event WHERE source_code = 'FBI_UCR'",
+    "DELETE FROM control.fbi_return_a_agency_code",
+    "DELETE FROM control.fbi_return_a_dropped_line",
     "DELETE FROM control.fbi_return_a_year",
     # The publication-time tables, recomputed per product on publish.
     "DELETE FROM gold_fbi.county_agency_rate_month",

@@ -16,6 +16,9 @@ import os
 import httpx
 import pytest
 
+from data_ingestion_toolbox.census_saipe_sahie.capture import (
+    require_registry_is_current,
+)
 from data_ingestion_toolbox.census_saipe_sahie.client import (
     SaeFetchError,
     fetch_slice,
@@ -70,6 +73,19 @@ def test_newest_registered_year_still_publishes_every_registered_variable(
     assert parsed.row_count >= 51
     valid = [item for item in parsed.estimates if item.value_status == "valid"]
     assert len(valid) >= 51 * len(dataset.measures) * 0.9
+
+
+@pytest.mark.parametrize("dataset", DATASETS, ids=[d.dataset_id for d in DATASETS])
+def test_no_newer_year_is_published_than_the_registry_lists(
+    dataset: SaeDataset,
+) -> None:
+    """Covers: EXT-015 — the registry holds the Bureau's newest year."""
+    config = _live_config()
+    observe_external_call(
+        f"census_sae:{dataset.dataset_id}:{dataset.last_year + 1}",
+        lambda: require_registry_is_current(dataset, config=config),
+        logger=LOGGER,
+    )
 
 
 @pytest.mark.parametrize(

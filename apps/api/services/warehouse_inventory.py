@@ -137,21 +137,27 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         publisher="U.S. Census Bureau",
         topic="People and population",
         module="census_acs (decennial.py, load_1990.py)",
-        dag="acs_ingest (2000); operator load (1990 discs)",
+        dag="acs_ingest (2000); operator load (1990 discs, 1980 STF 3A)",
         cadence="One-time history load",
         release="Fixed historical releases",
         grains={"nation": "n", "state": "n", "county": "n", "place": "n", "tract": "n"},
-        years=[(1990, 1990), (2000, 2000)],
-        years_note="2000 SF1 and SF3 from the Data API; 1990 STF1A and STF3A from the Bureau's archived discs",
+        years=[(1980, 1980), (1990, 1990), (2000, 2000)],
+        years_note=(
+            "2000 SF1 and SF3 from the Data API; 1990 STF1A and STF3A from the Bureau's "
+            "archived discs; 1980 STF 3A (vehicles available, states and counties) from "
+            "the Bureau's archive"
+        ),
         datasets=[
             "dec2000sf1 (100-percent counts)",
             "dec2000sf3 (long-form sample)",
             "dec1990stf1",
             "dec1990stf3",
+            "dec1980stf3 (vehicles available)",
         ],
         measures=(
             "The ACS curated tables, crosswalked to the 2000 and 1990 tables (decennial_crosswalk.json, "
-            "decennial_1990_crosswalk.json). No margins of error."
+            "decennial_1990_crosswalk.json); 1980 vehicles available as ACS B08201 (stf1980.py). "
+            "No margins of error."
         ),
         raw=["raw_census.acs_variables"],
         control=["control.acs_ingestion_slices"],
@@ -222,9 +228,9 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         cadence="Monthly, 5th 15:00 UTC",
         release="One new year pair a year",
         grains={"county": "n"},
-        years=[(1991, 2023)],
+        years=[(1991, 2024)],
         years_note=(
-            "Filing-year pairs 1990-1991 to 2022-2023; before 2018-2019 the individuals "
+            "Filing-year pairs 1990-1991 to 2023-2024; before 2018-2019 the individuals "
             "count is exemptions claimed, before 2011-2012 returns processed by late "
             "September, and before 1995-1996 no AGI"
         ),
@@ -453,8 +459,8 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         cadence="Monthly, 15th 06:00 UTC",
         release="SAIPE each December, SAHIE each spring",
         grains={"nation": "n", "state": "n", "county": "n"},
-        years=[(1989, 2024)],
-        years_note="SAIPE 1989-2024; SAHIE 2006-2023",
+        years=[(1989, 2025)],
+        years_note="SAIPE 1989-2025; SAHIE 2006-2024",
         datasets=[
             "saipe (/timeseries/poverty/saipe)",
             "sahie (/timeseries/healthins/sahie)",
@@ -989,6 +995,219 @@ WAREHOUSE_SOURCES: tuple[WarehouseSource, ...] = (
         gold=["gold_eia.observation_revision", "gold_eia.observation_latest"],
         credential="EIA_API_KEY",
         catalog_source_code="EIA",
+    ),
+    WarehouseSource(
+        code="BLS_ATUS",
+        name="How people spend the day",
+        publisher="Bureau of Labor Statistics",
+        topic="People and population",
+        module="bls_atus",
+        dag="bls_atus_ingest",
+        cadence="Monthly, 15th 14:00 UTC",
+        release="Once a year, in late June, for the year before",
+        grains={"nation": "n"},
+        years=[(2003, 2019), (2021, 2025)],
+        years_note=(
+            "2003-2025; BLS publishes no annual figure for 2020, when collection "
+            "stopped for two months. National only: the survey publishes no state figures"
+        ),
+        datasets=["American Time Use Survey series (LABSTAT tu database, api.bls.gov)"],
+        measures=(
+            "People aged 15 and over: average hours per day in each main activity "
+            "and the share who did it, by sex, age, work status and children, and "
+            "waking hours spent alone or with others, as BLS publishes them."
+        ),
+        raw=[],
+        control=["control.bls_atus_request"],
+        silver=[
+            "silver_bls_atus.fact_figure",
+            "silver_bls_atus.series_catalog",
+            "silver_bls_atus.quarantine",
+        ],
+        gold=[
+            "gold_bls_atus.series_definition",
+            "gold_bls_atus.observation_revision",
+            "gold_bls_atus.observation_latest",
+        ],
+        credential="BLS_API_KEY",
+        catalog_source_code="BLS_ATUS",
+    ),
+    WarehouseSource(
+        code="AHRQ_MEPS_IC",
+        name="Employer health premiums and deductibles",
+        publisher="Agency for Healthcare Research and Quality",
+        topic="Prices and the national economy",
+        module="ahrq_meps_ic",
+        dag="ahrq_meps_ic_ingest",
+        cadence="Monthly, 13th 16:00 UTC",
+        release="Once a year, in summer, for the survey year before; replaced now and then",
+        grains={"nation": "n", "state": "n"},
+        years=[(1996, 2006), (2008, 2025)],
+        years_note=(
+            "1996-2006 and 2008-2025; no survey was held for 2007. Every state from "
+            "2003; before that 40 to 43 states each year. Deductibles from 2002"
+        ),
+        datasets=[
+            "Medical Expenditure Panel Survey, Insurance Component, state tables "
+            "II.C.1-3, II.D.1-3 and II.F.2-3 (180 pages and 260 workbooks)",
+        ],
+        measures=(
+            "Private-sector employers of every size: the average yearly premium for "
+            "single and family coverage, what the employee pays of it in dollars and "
+            "in percent, and the average deductible of plans that have one, each "
+            "with its standard error."
+        ),
+        raw=[],
+        control=["control.ahrq_meps_ic_file"],
+        silver=[
+            "silver_ahrq_meps_ic.fact_figure",
+            "silver_ahrq_meps_ic.figure_place",
+            "silver_ahrq_meps_ic.quarantine",
+        ],
+        gold=[
+            "gold_ahrq_meps_ic.observation_revision",
+            "gold_ahrq_meps_ic.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="AHRQ_MEPS_IC",
+    ),
+    WarehouseSource(
+        code="NYFED_HHDC",
+        name="Household debt and delinquency",
+        publisher="Federal Reserve Bank of New York",
+        topic="Prices and the national economy",
+        module="nyfed_hhdc",
+        dag="nyfed_hhdc_ingest",
+        cadence="Monthly, 15th 15:00 UTC",
+        release=(
+            "Quarterly report five to seven weeks after each quarter; state workbook "
+            "once a year, in February"
+        ),
+        grains={"nation": "n", "state": "n"},
+        years=[(2003, 2026)],
+        years_note=(
+            "The nation every quarter from 2003 Q1; every state, the District of "
+            "Columbia and Puerto Rico at the fourth quarter of each year from 2003 "
+            "(Puerto Rico's rows stop part way)"
+        ),
+        datasets=[
+            "Quarterly Report on Household Debt and Credit, data workbook (pages 3, "
+            "11, 12, 13 and 14)",
+            "State Level Household Debt Statistics workbook",
+        ],
+        measures=(
+            "What households owe on mortgages, home equity lines, auto loans, credit "
+            "cards, student loans and other debt; the share of it in each stage of "
+            "delinquency; the share 90 or more days late; and the shares newly 30 and "
+            "90 days late. By state: debt per consumer with a credit report by loan "
+            "type and the share 90 or more days late. Source: New York Fed Consumer "
+            "Credit Panel / Equifax."
+        ),
+        raw=[],
+        control=["control.nyfed_hhdc_file"],
+        silver=[
+            "silver_nyfed_hhdc.fact_figure",
+            "silver_nyfed_hhdc.figure_place",
+            "silver_nyfed_hhdc.quarantine",
+        ],
+        gold=[
+            "gold_nyfed_hhdc.observation_revision",
+            "gold_nyfed_hhdc.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="NYFED_HHDC",
+    ),
+    WarehouseSource(
+        code="CDC_INJURY_DEATHS",
+        name="Suicide, homicide and firearm injury deaths",
+        publisher="Centers for Disease Control and Prevention",
+        topic="Health",
+        module="cdc_injury_deaths",
+        dag="cdc_injury_deaths_ingest",
+        cadence="Monthly, 22nd 16:00 UTC",
+        release="Monthly: the trailing twelve months each month, the years now and then",
+        grains={"nation": "n", "state": "n", "county": "n"},
+        years=[(2019, 2026)],
+        years_note=(
+            "Calendar years 2019-2024 for counties and states (2019-2025 for the "
+            "nation), the latest trailing twelve months, and national months from "
+            "January 2019. Recent periods are provisional"
+        ),
+        datasets=[
+            "Mapping Injury, Overdose, and Violence - County (psx4-wq38), State "
+            "(fpsi-y8tj) and National (t6u2-f84c)",
+        ],
+        measures=(
+            "Deaths and deaths per 100,000 people from suicide, homicide, any "
+            "firearm injury, firearm suicide and firearm homicide. Counts of 1 to 9 "
+            "are withheld by CDC; modeled county rates are not shown."
+        ),
+        raw=[],
+        control=[
+            "control.cdc_injury_deaths_snapshot",
+            "control.cdc_injury_deaths_page",
+        ],
+        silver=[
+            "silver_cdc_injury_deaths.fact_figure",
+            "silver_cdc_injury_deaths.figure_place",
+            "silver_cdc_injury_deaths.quarantine",
+        ],
+        gold=[
+            "gold_cdc_injury_deaths.observation_revision",
+            "gold_cdc_injury_deaths.observation_latest",
+        ],
+        credential="none",
+        catalog_source_code="CDC_INJURY_DEATHS",
+    ),
+    WarehouseSource(
+        code="CMS_MARKETPLACE",
+        name="Marketplace health plan premiums and enrollment",
+        publisher="Centers for Medicare & Medicaid Services",
+        topic="Prices and the national economy",
+        module="cms_marketplace",
+        dag="cms_marketplace_ingest",
+        cadence="Monthly, 11th 15:00 UTC",
+        release=(
+            "Plans: a new plan year each autumn, corrected through the following "
+            "summer. Open enrollment: once a year, after it closes"
+        ),
+        grains={"nation": "n", "state": "n", "county": "n"},
+        years=[(2014, 2027)],
+        years_note=(
+            "Plan years 2014-2027, for the states that sold plans through "
+            "HealthCare.gov that year (36 in 2014, 29 in 2027); states with their "
+            "own exchange are not in the files. Open enrollment 2015-2026 by county "
+            "for HealthCare.gov states and 2017-2026 for every state and the nation"
+        ),
+        datasets=[
+            "Individual market medical plan landscape files (19 workbooks)",
+            "Open Enrollment Period Public Use Files, county and state (22 files)",
+        ],
+        measures=(
+            "Listed monthly premium of the lowest-cost bronze, silver and gold plan "
+            "and of the second-lowest-cost silver plan at ages 21, 27, 30, 40, 50 "
+            "and 60, before any tax credit; that silver plan's deductible and "
+            "out-of-pocket maximum; the numbers of insurers and plans; the "
+            "county's rating area. From open enrollment: people who selected a plan, "
+            "those with a premium tax credit, the average premium per person before "
+            "and after credits, and the average credit."
+        ),
+        raw=[],
+        control=["control.cms_marketplace_file"],
+        silver=[
+            "silver_cms_marketplace.enrollment_place",
+            "silver_cms_marketplace.county_listing",
+            "silver_cms_marketplace.fact_figure",
+            "silver_cms_marketplace.quarantine",
+        ],
+        gold=[
+            "gold_cms_marketplace.observation_revision",
+            "gold_cms_marketplace.observation_latest",
+            "gold_cms_marketplace.county_rating_area",
+            "gold_cms_marketplace.state_coverage",
+        ],
+        credential="none",
+        catalog_source_code="CMS_MARKETPLACE",
     ),
     WarehouseSource(
         code="DOL_CHILDCARE",

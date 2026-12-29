@@ -24,7 +24,15 @@ Preserve unrelated user changes in the working tree.
 
 `AGENTS.md` contains repository-wide operating rules. Detailed contracts live under `docs/reference/`; do not duplicate them here.
 
-Before changing behavior, read the applicable contract in full:
+Before changing behavior, load only the parts of the applicable contract that govern the change:
+
+* Under 5,000 words: read it in full.
+* Longer: list its headings, then read every section that governs the change.
+* `TESTING_CONTRACT.md`: read every section except the rows of the area tables under `Granular Test Catalog`. Read all of that section's prose: its opening rules, its `Implementation Status` (which holds the `Covers:` rules), and the prose above each area table. Find catalog rows through the `Covers:` IDs in the affected tests, then by the provider's plain name ("New York Fed", not `nyfed`).
+* If nothing matches, say so in the plan. Never treat it as "no contract".
+* Record the sections and test IDs you used in the plan's checkpoint.
+
+Contracts:
 
 * `docs/reference/TESTING_CONTRACT.md` — test layers, markers, fixtures, isolation, infrastructure, quality gates, and behavioral catalog.
 * `docs/reference/ADDING_A_DATA_SOURCE.md` — required adapter contract and checklist for public-data sources.
@@ -55,7 +63,7 @@ When the user asks to implement the backlog:
 1. Inventory Markdown plans in `in_progress/` and `to_do/`. `docs/plans/README.md` is guidance, not a plan.
 2. Resume `in_progress/` work first. If several plans exist, prefer dependency-unblocking work, then oldest by Git history, then filename order.
 3. Otherwise choose an unblocked `to_do/` plan according to documented dependencies and `docs/plans/README.md`, move exactly one plan to `in_progress/`, and update its status/checkpoint.
-4. Read the selected plan completely and the applicable reference contracts.
+4. Read the selected plan completely and the parts of the applicable reference contracts that the reading rule above selects.
 5. Inspect only the implementation and tests needed to establish the current gap.
 6. Implement and validate the plan incrementally.
 7. Keep the active plan current with verified progress, decisions, evidence, remaining work, and blockers.

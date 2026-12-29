@@ -207,6 +207,31 @@
       "path": "src/data_ingestion_toolbox/eia/DDL/silver_eia.sql"
     },
     {
+      "id": "silver-ahrq-meps-ic",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql"
+    },
+    {
+      "id": "silver-bls-atus",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/bls_atus/DDL/silver_bls_atus.sql"
+    },
+    {
+      "id": "silver-nyfed-hhdc",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/DDL/silver_nyfed_hhdc.sql"
+    },
+    {
+      "id": "silver-cdc-injury-deaths",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql"
+    },
+    {
+      "id": "silver-cms-marketplace",
+      "phase": "silver",
+      "path": "src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql"
+    },
+    {
       "id": "silver-dol-childcare",
       "phase": "silver",
       "path": "src/data_ingestion_toolbox/dol_childcare/DDL/silver_dol_childcare.sql"
@@ -347,6 +372,11 @@
       "path": "sql/migrations/043_acs_focus_county_slices.sql"
     },
     {
+      "id": "migration-044",
+      "phase": "source-fix",
+      "path": "sql/migrations/044_census_1980_dataset.sql"
+    },
+    {
       "id": "gold-census",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/census_acs/gold_census/DDL/gold_acs.sql"
@@ -440,6 +470,31 @@
       "id": "gold-eia",
       "phase": "gold",
       "path": "src/data_ingestion_toolbox/eia/gold_eia/DDL/gold_eia.sql"
+    },
+    {
+      "id": "gold-ahrq-meps-ic",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/gold_ahrq_meps_ic.sql"
+    },
+    {
+      "id": "gold-bls-atus",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/gold_bls_atus.sql"
+    },
+    {
+      "id": "gold-nyfed-hhdc",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/gold_nyfed_hhdc.sql"
+    },
+    {
+      "id": "gold-cdc-injury-deaths",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/gold_cdc_injury_deaths.sql"
+    },
+    {
+      "id": "gold-cms-marketplace",
+      "phase": "gold",
+      "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql"
     },
     {
       "id": "gold-dol-childcare",
@@ -650,6 +705,31 @@
       "id": "publisher-eia",
       "phase": "publisher",
       "path": "src/data_ingestion_toolbox/eia/gold_eia/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-ahrq-meps-ic",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-bls-atus",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-nyfed-hhdc",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-cdc-injury-deaths",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/publisher.sql"
+    },
+    {
+      "id": "publisher-cms-marketplace",
+      "phase": "publisher",
+      "path": "src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/publisher.sql"
     },
     {
       "id": "publisher-dol-childcare",

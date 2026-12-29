@@ -59,6 +59,10 @@ PROVIDER_POOLS: tuple[str, ...] = (
     "census_cbp_files",
     "irs_soi_files",
     "dol_childcare_files",
+    "ahrq_meps_ic_files",
+    "nyfed_hhdc_files",
+    "cdc_injury_deaths_files",
+    "cms_marketplace_files",
     "census_bps_files",
     "bls_qcew_api",
     "bea_files",
@@ -1349,6 +1353,96 @@ def stub_irs_soi(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(soi_capture, "fetch_file", fetch)
 
 
+def stub_bls_atus(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answer every registered ATUS request from the kept BLS answers."""
+    from data_ingestion_toolbox.bls_atus import capture as atus_capture
+    from data_ingestion_toolbox.bls_atus.client import fetch_request
+    from data_ingestion_toolbox.bls_atus.silver_bls_atus import load
+    from tests.support.bls_atus import FixtureClient, fixture_config
+
+    def one_request(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_request(item, config=fixture_config(), client=FixtureClient())
+
+    monkeypatch.setattr(atus_capture, "fetch_request", one_request)
+    monkeypatch.setattr(load, "_pause", lambda _seconds: None)
+
+
+def stub_ahrq_meps_ic(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the kept MEPS tables; any other registered file answers with its
+    layout's fixture under its own year and place, so every file publishes."""
+    from data_ingestion_toolbox.ahrq_meps_ic import capture as meps_capture
+    from data_ingestion_toolbox.ahrq_meps_ic.client import fetch_file
+    from data_ingestion_toolbox.ahrq_meps_ic.config import AhrqMepsIcConfig
+    from data_ingestion_toolbox.ahrq_meps_ic.silver_ahrq_meps_ic import load
+    from tests.support.ahrq_meps_ic import FixtureClient
+
+    def one_file(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_file(
+            item,
+            config=AhrqMepsIcConfig(min_spacing_seconds=0, max_attempts=1),
+            client=FixtureClient(fill=True),
+        )
+
+    monkeypatch.setattr(meps_capture, "fetch_file", one_file)
+    monkeypatch.setattr(load, "_pause", lambda _seconds: None)
+
+
+def stub_nyfed_hhdc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the kept household debt workbooks; a later quarter's report
+    answers 404, as one not posted yet does."""
+    from data_ingestion_toolbox.nyfed_hhdc import capture as hhdc_capture
+    from data_ingestion_toolbox.nyfed_hhdc.client import fetch_file
+    from data_ingestion_toolbox.nyfed_hhdc.config import NyfedHhdcConfig
+    from tests.support.nyfed_hhdc import FixtureClient
+
+    def one_file(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_file(
+            item,
+            config=NyfedHhdcConfig(min_spacing_seconds=0, max_attempts=1),
+            client=FixtureClient(),
+        )
+
+    monkeypatch.setattr(hhdc_capture, "fetch_file", one_file)
+
+
+def stub_cdc_injury_deaths(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the kept CDC rows and view documents for every dataset."""
+    from data_ingestion_toolbox.cdc_injury_deaths import capture as injury_capture
+    from data_ingestion_toolbox.cdc_injury_deaths.client import fetch_page, fetch_view
+    from data_ingestion_toolbox.cdc_injury_deaths.silver_cdc_injury_deaths import load
+    from tests.support.cdc_injury_deaths import FixtureClient
+
+    client = FixtureClient()
+
+    def view(dataset: Any, **kwargs: Any):  # noqa: ANN202
+        return fetch_view(dataset, config=kwargs.get("config"), client=client)
+
+    def page(dataset: Any, offset: int, **kwargs: Any):  # noqa: ANN202
+        return fetch_page(dataset, offset, config=kwargs.get("config"), client=client)
+
+    monkeypatch.setattr(injury_capture, "fetch_view", view)
+    monkeypatch.setattr(injury_capture, "fetch_page", page)
+    monkeypatch.setattr(load, "_pause", lambda _seconds: None)
+
+
+def stub_cms_marketplace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the cut landscape files; a year without one answers with its
+    layout's nearest fixture, so every registered file captures and publishes."""
+    from data_ingestion_toolbox.cms_marketplace import capture as marketplace_capture
+    from data_ingestion_toolbox.cms_marketplace.client import fetch_file
+    from data_ingestion_toolbox.cms_marketplace.config import CmsMarketplaceConfig
+    from tests.support.cms_marketplace import FixtureClient
+
+    def one_file(item: Any, **_kwargs: Any):  # noqa: ANN202
+        return fetch_file(
+            item,
+            config=CmsMarketplaceConfig(min_spacing_seconds=0, max_attempts=1),
+            client=FixtureClient(fill=True),
+        )
+
+    monkeypatch.setattr(marketplace_capture, "fetch_file", one_file)
+
+
 def stub_dol_childcare(monkeypatch: pytest.MonkeyPatch) -> None:
     """Answer DOL's API from the reviewed NDCP fixture records, as the API pages them."""
     from data_ingestion_toolbox.dol_childcare import capture as ndcp_capture
@@ -2192,6 +2286,11 @@ def iter_provider_stubs() -> Iterable[tuple[str, Callable[[pytest.MonkeyPatch], 
         ("irs_migration", stub_irs_migration),
         ("irs_soi", stub_irs_soi),
         ("dol_childcare", stub_dol_childcare),
+        ("ahrq_meps_ic", stub_ahrq_meps_ic),
+        ("bls_atus", stub_bls_atus),
+        ("nyfed_hhdc", stub_nyfed_hhdc),
+        ("cdc_injury_deaths", stub_cdc_injury_deaths),
+        ("cms_marketplace", stub_cms_marketplace),
         ("census_saipe_sahie", stub_census_saipe_sahie),
         ("census_decennial", stub_census_decennial),
         ("cms_ltc", stub_cms_ltc),

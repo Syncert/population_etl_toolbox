@@ -44,6 +44,7 @@ offenses cleared by arrest, measure ids as the CDE products spell them.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import hashlib
 import io
 import json
@@ -56,12 +57,13 @@ from uuid import UUID, uuid4
 
 from data_ingestion_toolbox.capture import (
     CaptureControl,
+    load_captured_payload,
     ResponseCapture,
     persist_response_capture,
 )
 
 from ..registry import STATE_CODE_CONTRACT
-from .crosswalk import CountyRef, CrosswalkRow, build_crosswalk
+from .crosswalk import CountyRef, CrosswalkRow, build_crosswalk, contract_state
 from data_ingestion_toolbox.fbi_ucr.gold_fbi.publisher import refresh_county_agency_rate
 
 from .fetch import (
@@ -69,15 +71,18 @@ from .fetch import (
     FetchedFile,
     ReturnAFetchError,
     fetch_year,
+    object_key,
     unzip_text,
 )
+from . import identity
 from .layout import ReturnARecord, iter_records
 from .registry import RETURN_A_PRODUCTS
 
 logger = logging.getLogger(__name__)
 
 SOURCE_CODE = "FBI_UCR"
-PARSER_VERSION = "fbi-return-a-v1"
+# Bump the crosswalk revision on every change to agency_codes.csv.
+PARSER_VERSION = "fbi-return-a-v4-owners-3"
 UCR_PROGRAM = "SRS_RETURN_A"
 LOCK_KEY = 0x46424952  # "FBIR": one Return A load at a time.
 DOCUMENTATION_URL = "https://cde.ucr.cjis.gov/LATEST/webapp/#/pages/downloads"
@@ -113,6 +118,11 @@ class YearResult:
     updated: int = 0
     deleted: int = 0
     error: str | None = None
+    #: The year's per-state totals, recorded with its ledger row; not part
+    #: of the run summary.
+    state_totals: dict[tuple[str, str], _StateTotal] = dataclasses.field(
+        default_factory=dict, repr=False
+    )
 
 
 class YearsFailed(RuntimeError):
@@ -173,34 +183,300 @@ def _copy(
     return count
 
 
-def _agencies(records: Iterable[ReturnARecord]) -> list[ReturnARecord]:
-    """One record per ORI, the file's last, in ORI order: the rows a year loads."""
-    return sorted(
-        {record.ori: record for record in records}.values(),
-        key=lambda record: record.ori,
+class ReturnAConflictingLines(ValueError):
+    """The distinct records require human review before this year can load."""
+
+
+@dataclass(frozen=True)
+class _Decision:
+    kept: ReturnARecord
+    dropped: ReturnARecord
+    reason: str
+
+
+def _self_covered(record: ReturnARecord) -> bool:
+    """The line names its own seven characters as the agency reporting for it."""
+    return record.covered_by == record.ori7
+
+
+def _resolve_pair(a: ReturnARecord, b: ReturnARecord) -> _Decision | None:
+    """Keep one of two different lines with one exact name and prefix, or None.
+
+    Only a line whose five cards hold nothing may be dropped (``can_discard``).
+    In order:
+
+    * ``reporting``: one line has a months header above zero, the other zero.
+    * ``population``: both headers zero, only one line has residents.
+    * ``covered_by_sibling``: both lines hold no figures and exactly one names
+      its own code as covering agency, so it says "the other line reports for
+      me"; that one is dropped. (The months header is the last month
+      reported, not a count, so 12 against 10 proves nothing by itself.)
+
+    Anything else, or a kept line that is itself self-covered, returns None
+    and the year stops for a person. Never a hash, never a sum.
+    """
+    if a.data_year != b.data_year or a.numeric_state != b.numeric_state:
+        return None
+    if b.months_reported > a.months_reported:
+        a, b = b, a
+    if not b.can_discard or a.months_reported > 12:
+        return None
+    decision: _Decision | None = None
+    if a.months_reported and not b.months_reported:
+        decision = _Decision(a, b, "reporting")
+    elif not a.can_discard:
+        return None
+    elif not a.months_reported and bool(a.population) != bool(b.population):
+        decision = (
+            _Decision(a, b, "population")
+            if a.population
+            else _Decision(b, a, "population")
+        )
+    else:
+        covered = [r for r in (a, b) if _self_covered(r)]
+        if len(covered) == 1:
+            dropped = covered[0]
+            decision = _Decision(
+                b if dropped is a else a, dropped, "covered_by_sibling"
+            )
+    if decision is None or _self_covered(decision.kept):
+        return None
+    return decision
+
+
+@dataclass(frozen=True)
+class _Lines:
+    kept: tuple[ReturnARecord, ...]
+    repeats: tuple[ReturnARecord, ...]
+    dropped: tuple[_Decision, ...]
+
+
+def _distinct_lines(records: Iterable[ReturnARecord]) -> _Lines:
+    """Collapse exact copies first, then decide only audited two-line cases."""
+    groups: dict[tuple[str, str], dict[str, ReturnARecord]] = {}
+    repeats: list[ReturnARecord] = []
+    for record in records:
+        versions = groups.setdefault((record.ori7, record.agency_name), {})
+        if copy := versions.get(record.line_sha256):
+            if copy.line_number > record.line_number:
+                record, copy = copy, record
+            repeats.append(copy)
+            logger.warning(
+                "Return A %s line %s repeats line %s (%s %s) exactly: counted once",
+                record.data_year,
+                record.line_number,
+                copy.line_number,
+                record.ori7,
+                record.agency_name,
+            )
+        versions[record.line_sha256] = record
+
+    kept: list[ReturnARecord] = []
+    dropped: list[_Decision] = []
+    conflicts: list[str] = []
+    for (prefix, name), versions in groups.items():
+        if len(versions) == 1:
+            kept.append(next(iter(versions.values())))
+            continue
+        rows = sorted(versions.values(), key=lambda r: r.line_number)
+        if len(rows) == 2 and (decision := _resolve_pair(rows[0], rows[1])):
+            kept.append(decision.kept)
+            dropped.append(decision)
+            continue
+        evidence = " and ".join(f"line {r.line_number} ({r.line_sha256})" for r in rows)
+        conflicts.append(f"{prefix} {name!r}: {evidence}")
+    if conflicts:
+        raise ReturnAConflictingLines(
+            f"Return A {record.data_year}: {len(conflicts)} agencies appear twice with"
+            f" different figures or require review: {'; '.join(conflicts)}."
+            f" {_STOPPED} What to do: compare the lines in the stored file"
+            " (analyse_return_a_files.py lists both); if one is right, change the"
+            " pair rule in return_a/load.py (_resolve_pair) with a parser-contract"
+            " bump, then rerun this year with --from-stored."
+        )
+    _check_self_covered(kept)
+    return _Lines(
+        tuple(sorted(kept, key=lambda r: r.line_number)),
+        tuple(sorted(repeats, key=lambda r: r.line_number)),
+        tuple(sorted(dropped, key=lambda d: d.dropped.line_number)),
     )
 
 
-def line_checksums(text: str, line_numbers: Iterable[int]) -> dict[int, str]:
-    """SHA-256 of each named line of a year's file, as ``iter_records`` read it."""
-    lines = text.split("\n")
-    return {
-        number: hashlib.sha256(
-            lines[number - 1].rstrip("\r").encode("latin-1")
-        ).hexdigest()
-        for number in line_numbers
+def _check_self_covered(kept: Sequence[ReturnARecord]) -> None:
+    """A kept line naming its own seven characters as the agency reporting for it.
+
+    Such a line is loaded as covered: its figures are not published, so they
+    cannot count twice. That is only believable when another agency in the
+    year's file has the same seven characters and could be the one reporting
+    (the real files hold 355 such lines a year or fewer, 354 with empty
+    cards). With no other agency on the code, nobody could be reporting for
+    it, so the year stops. Where another agency shares the code and the line
+    carries figures, each one is logged as a warning: the figures stay
+    unpublished, but a person should check that a sibling reports them (in
+    2023 Castro Valley, CA00199ZM, carries 22 property offenses while the
+    code's own CA0019900 line reports nothing that year).
+    """
+    names: dict[str, set[str]] = {}
+    for record in kept:
+        names.setdefault(record.ori7, set()).add(record.agency_name)
+    alone = []
+    for record in kept:
+        if not _self_covered(record):
+            continue
+        if len(names[record.ori7]) == 1:
+            alone.append(record)
+        elif not record.can_discard:
+            logger.warning(
+                "Return A %s line %s (%s) %s %r names its own code as the agency"
+                " reporting for it; %s other agencies share the code. Its figures"
+                " are not published (covered), so nothing counts twice; check that"
+                " one of them reports these months.",
+                record.data_year,
+                record.line_number,
+                record.line_sha256,
+                record.ori7,
+                record.agency_name,
+                len(names[record.ori7]) - 1,
+            )
+    if alone:
+        evidence = "; ".join(
+            f"{r.ori7} {r.agency_name!r}: line {r.line_number} ({r.line_sha256})"
+            for r in alone
+        )
+        raise ReturnAConflictingLines(
+            f"Return A {alone[0].data_year}: {len(alone)} lines name their own"
+            " seven characters as the agency reporting for them, and no other"
+            f" agency in the file has that code: {evidence}. {_STOPPED} What to"
+            " do: look at the line in the stored file and decide whether its"
+            " figures count; then add a rule for it in return_a/load.py"
+            " (_check_self_covered) with a parser-contract bump, and rerun this"
+            " year with --from-stored."
+        )
+
+
+_STOPPED = (
+    "This year stopped and keeps the rows it had; the other years load and publish."
+)
+_ADD_TO_LIST = (
+    "What to do: add the agency to fbi_ucr/return_a/agency_codes.csv (a new row"
+    " for a new agency, or the name in `aliases` if it is a respelling of an"
+    " owner already listed), change PARSER_VERSION in return_a/load.py, merge,"
+    " then rerun this year with --from-stored. The weekly run fails on this year"
+    " until then."
+)
+
+
+def _agencies(
+    records: Iterable[ReturnARecord] | _Lines,
+    owners: Sequence[identity.Owner] | None = None,
+) -> list[ReturnARecord]:
+    """Resolve even a lone sibling against the complete, permanent crosswalk."""
+    lines = (
+        records.kept if isinstance(records, _Lines) else _distinct_lines(records).kept
+    )
+    if owners is None:
+        owners = identity.allocate(identity.seed())
+    aliases = {
+        (o.ori7, identity.normalize(name)): o.ori
+        for o in owners
+        for name in o.source_names
     }
+    shared = {o.ori7 for o in owners}
+    agencies: dict[str, ReturnARecord] = {}
+    for record in lines:
+        prefix = record.ori7
+        if prefix in shared:
+            ori = aliases.get((prefix, identity.normalize(record.agency_name)))
+            if ori is None:
+                raise ValueError(
+                    f"unreviewed Return A name {prefix} {record.agency_name!r} on line"
+                    f" {record.line_number} ({record.line_sha256}) of"
+                    f" {record.data_year}: a name the shared-code list does not know."
+                    f" {_STOPPED} {_ADD_TO_LIST}"
+                )
+        else:
+            ori = prefix + "00"
+        if earlier := agencies.get(ori):
+            raise ReturnAConflictingLines(
+                f"Return A {record.data_year} {ori}: {earlier.agency_name!r} line "
+                f"{earlier.line_number} ({earlier.line_sha256}) and {record.agency_name!r} "
+                f"line {record.line_number} ({record.line_sha256}) share a code the"
+                f" shared-code list does not hold. {_STOPPED} {_ADD_TO_LIST}"
+            )
+        agencies[ori] = dataclasses.replace(record, ori_suffix=ori[7:])
+    present = {r.ori7 for r in lines}
+    for owner in owners:
+        if (
+            owner.ori.endswith("00")
+            and owner.ori7 in present
+            and owner.ori not in agencies
+        ):
+            logger.warning(
+                "Return A %s: owner of %s absent", lines[0].data_year, owner.ori
+            )
+    return [agencies[ori] for ori in sorted(agencies)]
+
+
+def _write_dropped_lines(
+    cursor: Any, capture_id: UUID, decisions: Sequence[_Decision]
+) -> None:
+    """Keep one immutable decision per capture, interpretation and dropped index.
+
+    The loader lock serializes these writes. A replay may fill missing rows,
+    but a new interpretation must use a new parser contract.
+    """
+    key = (str(capture_id), PARSER_VERSION)
+    cursor.execute(
+        """
+        SELECT source_row_index, data_year, state_code, ori7, agency_name,
+               line_checksum, covered_by, kept_row_index, kept_checksum,
+               kept_covered_by, reason
+          FROM control.fbi_return_a_dropped_line
+         WHERE capture_id = %s AND parser_contract = %s
+        """,
+        key,
+    )
+    stored = set(cursor.fetchall())
+    expected = set()
+    for decision in decisions:
+        line, kept = decision.dropped, decision.kept
+        expected.add(
+            (
+                line.line_number,
+                line.data_year,
+                line.postal_state,
+                line.ori7,
+                line.agency_name,
+                line.line_sha256,
+                line.covered_by,
+                kept.line_number,
+                kept.line_sha256,
+                kept.covered_by,
+                decision.reason,
+            )
+        )
+    if stored - expected:
+        raise ValueError(f"Return A capture {capture_id} changed dropped-line evidence")
+    if missing := expected - stored:
+        cursor.executemany(
+            """
+            INSERT INTO control.fbi_return_a_dropped_line (
+                capture_id, parser_contract, source_row_index, data_year,
+                state_code, ori7, agency_name, line_checksum, covered_by,
+                kept_row_index, kept_checksum, kept_covered_by, reason
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            """,
+            [(*key, *row) for row in sorted(missing)],
+        )
 
 
 def _write_source_rows(
     cursor: Any,
     *,
-    run_id: UUID,
     release_key: str,
     year: int,
     capture_id: UUID,
     agencies: Sequence[ReturnARecord],
-    checksums: Mapping[int, str],
     only_written: bool = False,
 ) -> int:
     """Record the line every fact of these agencies was built from.
@@ -213,41 +489,28 @@ def _write_source_rows(
     """
     cursor.execute(
         """
-        CREATE TEMP TABLE return_a_source_row_stage
-            (LIKE silver_fbi.return_a_source_row INCLUDING DEFAULTS) ON COMMIT DROP
+        CREATE TEMP TABLE return_a_source_row_stage (
+            source_row_index BIGINT, ori7 TEXT, line_checksum TEXT
+        ) ON COMMIT DROP
         """
     )
     _copy(
         cursor,
         "return_a_source_row_stage",
-        (
-            "capture_id",
-            "source_row_index",
-            "run_id",
-            "release_key",
-            "data_year",
-            "ori",
-            "line_checksum",
-            "parser_contract_version",
-        ),
-        (
-            (
-                str(capture_id),
-                record.line_number,
-                str(run_id),
-                release_key,
-                year,
-                record.ori,
-                checksums[record.line_number],
-                PARSER_VERSION,
-            )
-            for record in agencies
-        ),
+        ("source_row_index", "ori7", "line_checksum"),
+        ((r.line_number, r.ori7, r.line_sha256) for r in agencies),
     )
+    # On a replay the transformation run belongs on the facts. The run
+    # that captured the bytes is stable through replay and backfill alike.
     cursor.execute(
         """
-        INSERT INTO silver_fbi.return_a_source_row
-        SELECT * FROM return_a_source_row_stage AS stage
+        INSERT INTO silver_fbi.return_a_source_row (
+            capture_id, source_row_index, run_id, release_key, data_year, ori7, line_checksum
+        )
+        SELECT %(capture)s::uuid, stage.source_row_index,
+               (SELECT run_id FROM raw_capture.response_capture WHERE capture_id = %(capture)s),
+               %(release)s, %(year)s, stage.ori7, stage.line_checksum
+          FROM return_a_source_row_stage AS stage
         """
         + (
             """
@@ -258,11 +521,28 @@ def _write_source_rows(
             else ""
         )
         + """
-        ORDER BY capture_id, source_row_index
+        ORDER BY stage.source_row_index
         ON CONFLICT (capture_id, source_row_index) DO NOTHING
-        """
+        """,
+        {"capture": str(capture_id), "release": release_key, "year": year},
     )
     inserted = cursor.rowcount
+    cursor.execute(
+        """
+        SELECT stage.source_row_index
+          FROM return_a_source_row_stage AS stage
+          JOIN silver_fbi.return_a_source_row AS stored USING (source_row_index)
+         WHERE stored.capture_id = %s
+           AND (stage.ori7, stage.line_checksum, %s)
+            IS DISTINCT FROM (stored.ori7, stored.line_checksum, stored.data_year)
+         LIMIT 1
+        """,
+        (str(capture_id), year),
+    )
+    if mismatch := cursor.fetchone():
+        raise ValueError(
+            f"Return A capture {capture_id} line {mismatch[0]} changed evidence"
+        )
     cursor.execute("DROP TABLE return_a_source_row_stage")
     return inserted
 
@@ -617,6 +897,100 @@ def _remove_unnamed_source_rows(cursor: Any, release_key: str, year: int) -> int
     return int(cursor.rowcount)
 
 
+def _fact_rows(
+    agencies: Sequence[ReturnARecord],
+    geography: Mapping[str, tuple[Any, str]],
+    *,
+    year: int,
+    release_key: str,
+    run_id: UUID,
+    capture_id: UUID,
+) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    """The year's participation and offense rows, one per agency-month-measure."""
+    participation_rows: list[tuple[Any, ...]] = []
+    observation_rows: list[tuple[Any, ...]] = []
+    for record in agencies:
+        status = geography[record.ori][1]
+        population = record.population
+        for product in PRODUCTS:
+            for month in record.months:
+                period, period_start, period_end = _period(year, month.month)
+                reported = month.is_reported and not record.covered_by
+                participation_rows.append(
+                    (
+                        product.product_id,
+                        release_key,
+                        UCR_PROGRAM,
+                        "agency",
+                        record.ori,
+                        record.agency_name,
+                        f"fbi_agency:{record.ori}",
+                        period,
+                        period_start,
+                        period_end,
+                        f"agency:{record.ori}",
+                        None,
+                        status,
+                        population,
+                        population if reported else 0,
+                        None,
+                        "return_a_agency_population",
+                        "full_participation" if reported else "no_participation",
+                        str(run_id),
+                        str(capture_id),
+                        record.line_number,
+                        PARSER_VERSION,
+                    )
+                )
+                for basis, card in MEASURES:
+                    measure_id = f"{product.offense_code}:{basis}:absolute_total"
+                    has_value = reported and (
+                        month.is_reported
+                        if card == "actual"
+                        else month.clearances_reported
+                    )
+                    value = (
+                        product.total(
+                            month.actual if card == "actual" else month.cleared
+                        )
+                        if has_value
+                        else None
+                    )
+                    observation_rows.append(
+                        (
+                            product.product_id,
+                            release_key,
+                            _record_id(
+                                product.product_id,
+                                release_key,
+                                record.ori,
+                                measure_id,
+                                period,
+                            ),
+                            measure_id,
+                            "agency",
+                            record.ori,
+                            record.agency_name,
+                            f"fbi_agency:{record.ori}",
+                            period,
+                            period_start,
+                            period_end,
+                            f"agency:{record.ori}",
+                            None,
+                            status,
+                            "return_a_card_" + card if has_value else None,
+                            value,
+                            "reported" if has_value else "not_reported",
+                            population,
+                            str(run_id),
+                            str(capture_id),
+                            record.line_number,
+                            PARSER_VERSION,
+                        )
+                    )
+    return participation_rows, observation_rows
+
+
 def _load_year(
     cursor: Any,
     *,
@@ -626,13 +1000,17 @@ def _load_year(
     capture_id: UUID,
     records: list[ReturnARecord],
     counties: list[CountyRef],
-    checksums: Mapping[int, str],
 ) -> YearResult:
     cursor.execute(
         "CREATE TEMP TABLE return_a_written_line (source_row_index BIGINT) "
         "ON COMMIT DROP"
     )
-    crosswalk = build_crosswalk(records, counties)
+    lines = _distinct_lines(records)
+    owners = identity.reserve(cursor)
+    agencies = _agencies(lines, owners)
+    _write_dropped_lines(cursor, capture_id, lines.dropped)
+    canonical = {o.ori: o.canonical_name for o in owners}
+    crosswalk = build_crosswalk(agencies, counties)
     _stage(
         cursor,
         CROSSWALK,
@@ -668,7 +1046,14 @@ def _load_year(
         (row.state_code, row.fbi_county_code): row for row in crosswalk
     }
 
-    agencies = _agencies(records)
+    marked = [record.ori for record in agencies if record.ori_suffix != "00"]
+    if marked:
+        logger.info(
+            "Return A %s: %s lines share a code and load under a marked one: %s",
+            year,
+            len(marked),
+            ", ".join(marked),
+        )
     cursor.execute(
         "CREATE TEMP TABLE return_a_agency (ori TEXT, state_code TEXT) ON COMMIT DROP"
     )
@@ -676,7 +1061,7 @@ def _load_year(
         cursor,
         "return_a_agency",
         ("ori", "state_code"),
-        ((record.ori, record.state_code) for record in agencies),
+        ((record.ori, contract_state(record)) for record in agencies),
     )
     cursor.execute(
         """
@@ -684,14 +1069,17 @@ def _load_year(
                                            last_seen_release)
         SELECT ori, state_code, %s, %s FROM return_a_agency ORDER BY ori
         ON CONFLICT (ori) DO UPDATE
-           SET last_seen_release = EXCLUDED.last_seen_release,
+           SET last_seen_release = GREATEST(
+                   silver_fbi.dim_agency.last_seen_release,
+                   EXCLUDED.last_seen_release),
+               state_code = EXCLUDED.state_code,
                updated_at = NOW()
          WHERE silver_fbi.dim_agency.last_seen_release < EXCLUDED.last_seen_release
+            OR silver_fbi.dim_agency.state_code IS DISTINCT FROM EXCLUDED.state_code
         """,
         (release_key, release_key),
     )
-    # One version per agency and release (the table's key): the first year
-    # loaded names it, as the directory's capture names a CDE release.
+    # Shared identities use their canonical label. Facts retain the source spelling.
     cursor.execute(
         """
         CREATE TEMP TABLE return_a_agency_version
@@ -715,23 +1103,55 @@ def _load_year(
             (
                 record.ori,
                 release_key,
-                record.agency_name,
+                canonical.get(record.ori, record.agency_name),
                 _agency_type(record),
-                (STATE_CODE_CONTRACT.get(record.state_code) or (None,))[0],
+                (STATE_CODE_CONTRACT.get(contract_state(record)) or (None,))[0],
                 "{"
                 + ",".join(f'"FBI county {code:03d}"' for code in record.county_codes)
                 + "}",
-                _record_id(record.ori, record.agency_name, record.county_codes),
+                # Every attribute the row holds, so a corrected type alone
+                # (a new population group) or a corrected state alone
+                # (Nebraska's NB lines, which had none) is a change too.
+                _record_id(
+                    record.ori,
+                    canonical.get(record.ori, record.agency_name),
+                    _agency_type(record),
+                    record.county_codes,
+                    contract_state(record),
+                    (STATE_CODE_CONTRACT.get(contract_state(record)) or (None,))[0],
+                ),
                 str(capture_id),
             )
             for record in agencies
         ),
     )
+    # A same-year revision can repair all attributes. On a shared prefix
+    # also repair a legacy Return A label from another year. Never replace
+    # a CDE directory version merely because the crosswalk has a label.
     cursor.execute(
         """
-        INSERT INTO silver_fbi.dim_agency_version
+        INSERT INTO silver_fbi.dim_agency_version AS version
         SELECT * FROM return_a_agency_version ORDER BY ori
-        ON CONFLICT (ori, release_key) DO NOTHING
+        ON CONFLICT (ori, release_key) DO UPDATE
+           SET agency_name = EXCLUDED.agency_name,
+               agency_type = EXCLUDED.agency_type,
+               state_name = EXCLUDED.state_name,
+               county_labels = EXCLUDED.county_labels,
+               attribute_checksum = EXCLUDED.attribute_checksum,
+               evidence_capture_id = EXCLUDED.evidence_capture_id
+         WHERE version.attribute_checksum <> EXCLUDED.attribute_checksum
+           AND EXISTS (
+               SELECT 1 FROM raw_capture.response_capture AS prior
+               JOIN raw_capture.response_capture AS incoming
+                 ON incoming.capture_id = EXCLUDED.evidence_capture_id
+               WHERE prior.capture_id = version.evidence_capture_id
+                 AND (prior.endpoint = incoming.endpoint OR (
+                     prior.endpoint LIKE 'master_files/reta/reta-%.zip'
+                     AND version.agency_name <> EXCLUDED.agency_name
+                     AND EXISTS (SELECT 1 FROM control.fbi_return_a_agency_code AS owner
+                                  WHERE owner.ori = version.ori)
+                 ))
+           )
         """
     )
 
@@ -739,9 +1159,9 @@ def _load_year(
     geography: dict[str, tuple[str | None, str]] = {}
     relationships: list[tuple[Any, ...]] = []
     for record in agencies:
-        state = STATE_CODE_CONTRACT.get(record.state_code)
+        state = STATE_CODE_CONTRACT.get(contract_state(record))
         resolved = [
-            by_code.get((record.state_code, code)) for code in record.county_codes
+            by_code.get((contract_state(record), code)) for code in record.county_codes
         ]
         # An agency in two counties with one unresolved must not read as a
         # single-county agency of the other: none of its counties resolve.
@@ -754,7 +1174,7 @@ def _load_year(
                     (
                         record.ori,
                         "state",
-                        record.state_code,
+                        contract_state(record),
                         f"state:{state[1]}",
                         None,
                         "exact_state_code",
@@ -857,87 +1277,14 @@ def _load_year(
         relationships,
     )
 
-    participation_rows: list[tuple[Any, ...]] = []
-    observation_rows: list[tuple[Any, ...]] = []
-    for record in agencies:
-        status = geography[record.ori][1]
-        population = record.population
-        for product in PRODUCTS:
-            for month in record.months:
-                period, period_start, period_end = _period(year, month.month)
-                reported = month.is_reported and not record.covered_by
-                participation_rows.append(
-                    (
-                        product.product_id,
-                        release_key,
-                        UCR_PROGRAM,
-                        "agency",
-                        record.ori,
-                        record.agency_name,
-                        f"fbi_agency:{record.ori}",
-                        period,
-                        period_start,
-                        period_end,
-                        f"agency:{record.ori}",
-                        None,
-                        status,
-                        population,
-                        population if reported else 0,
-                        None,
-                        "return_a_agency_population",
-                        "full_participation" if reported else "no_participation",
-                        str(run_id),
-                        str(capture_id),
-                        record.line_number,
-                        PARSER_VERSION,
-                    )
-                )
-                for basis, card in MEASURES:
-                    measure_id = f"{product.offense_code}:{basis}:absolute_total"
-                    has_value = reported and (
-                        month.is_reported
-                        if card == "actual"
-                        else month.clearances_reported
-                    )
-                    value = (
-                        product.total(
-                            month.actual if card == "actual" else month.cleared
-                        )
-                        if has_value
-                        else None
-                    )
-                    observation_rows.append(
-                        (
-                            product.product_id,
-                            release_key,
-                            _record_id(
-                                product.product_id,
-                                release_key,
-                                record.ori,
-                                measure_id,
-                                period,
-                            ),
-                            measure_id,
-                            "agency",
-                            record.ori,
-                            record.agency_name,
-                            f"fbi_agency:{record.ori}",
-                            period,
-                            period_start,
-                            period_end,
-                            f"agency:{record.ori}",
-                            None,
-                            status,
-                            "return_a_card_" + card if has_value else None,
-                            value,
-                            "reported" if has_value else "not_reported",
-                            population,
-                            str(run_id),
-                            str(capture_id),
-                            record.line_number,
-                            PARSER_VERSION,
-                        )
-                    )
+    participation_rows, observation_rows = _fact_rows(
+        agencies,
+        geography,
+        year=year,
+        release_key=release_key,
+        run_id=run_id,
+        capture_id=capture_id,
+    )
     participation = _stage(
         cursor,
         PARTICIPATION,
@@ -1030,12 +1377,10 @@ def _load_year(
     # then the lines no fact names any more.
     _write_source_rows(
         cursor,
-        run_id=run_id,
         release_key=release_key,
         year=year,
         capture_id=capture_id,
         agencies=agencies,
-        checksums=checksums,
         only_written=True,
     )
     if updated or deleted:
@@ -1051,6 +1396,13 @@ def _load_year(
         inserted=inserted,
         updated=updated,
         deleted=deleted,
+        state_totals=_state_totals(
+            records,
+            participation_rows,
+            observation_rows,
+            repeats=lines.repeats,
+            agencies=agencies,
+        ),
     )
 
 
@@ -1091,7 +1443,7 @@ def _ledger(cursor: Any, release_key: str) -> dict[int, _LedgerYear]:
     cursor.execute(
         """
         SELECT loaded.data_year, loaded.payload_checksum,
-               capture.payload_schema_version, loaded.loaded_at
+               COALESCE(loaded.parser_contract, capture.payload_schema_version), loaded.loaded_at
         FROM control.fbi_return_a_year AS loaded
         LEFT JOIN raw_capture.response_capture AS capture
           ON capture.capture_id = loaded.capture_id
@@ -1147,8 +1499,8 @@ def _record_ledger(
         """
         INSERT INTO control.fbi_return_a_year (
             release_key, data_year, capture_id, payload_checksum, record_count,
-            observation_count, participation_count, unresolved_county_codes
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            observation_count, participation_count, unresolved_county_codes, parser_contract
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (release_key, data_year) DO UPDATE SET
             capture_id = EXCLUDED.capture_id,
             payload_checksum = EXCLUDED.payload_checksum,
@@ -1156,6 +1508,7 @@ def _record_ledger(
             observation_count = EXCLUDED.observation_count,
             participation_count = EXCLUDED.participation_count,
             unresolved_county_codes = EXCLUDED.unresolved_county_codes,
+            parser_contract = EXCLUDED.parser_contract,
             loaded_at = NOW()
         """,
         (
@@ -1167,8 +1520,128 @@ def _record_ledger(
             result.observations,
             result.participation,
             result.unresolved_county_codes,
+            PARSER_VERSION,
         ),
     )
+
+
+@dataclass
+class _StateTotal:
+    """One product's figures for one state in one year's file."""
+
+    lines: int = 0
+    repeated_lines: int = 0
+    agencies: set[str] = dataclasses.field(default_factory=set)
+    reported_offenses: int = 0
+
+
+def _state_totals(
+    records: Sequence[ReturnARecord],
+    participation_rows: Iterable[Sequence[Any]],
+    observation_rows: Iterable[Sequence[Any]],
+    *,
+    repeats: Sequence[ReturnARecord],
+    agencies: Sequence[ReturnARecord] | None = None,
+) -> dict[tuple[str, str], _StateTotal]:
+    """(product, state) -> the file's lines and what the year's rows hold.
+
+    Lines come from the file; agencies and reported offenses from the very
+    participation and offense rows the year writes (after the diff, the
+    stored rows). DQ counts dropped lines directly from the decisions for
+    the ledger capture and parser contract, once for each product.
+    """
+    totals: dict[tuple[str, str], _StateTotal] = {}
+    # States as the CDE spells them, from the file's numeric state code: an
+    # ORI's first two characters are the FBI's spelling (Nebraska ``NB``).
+    # Keyed by the kept agency's full nine-character ORI: a federal agency
+    # (numeric 98, FS) and a local one can share the seven characters, as the
+    # Tennessee Valley Authority and Knoxville do in 2025, and each keeps its
+    # own state whichever line comes last (Codex, PR 449 review).
+    if agencies is None:
+        agencies = _agencies(records)
+    state_of = {agency.ori: agency.postal_state for agency in agencies}
+
+    def state(subject_code: str) -> str:
+        return state_of.get(subject_code, subject_code[:2])
+
+    def total(product_id: str, state: str) -> _StateTotal:
+        return totals.setdefault((product_id, state), _StateTotal())
+
+    for product in PRODUCTS:
+        for record in records:
+            total(product.product_id, record.postal_state).lines += 1
+        for record in repeats:
+            total(product.product_id, record.postal_state).repeated_lines += 1
+    for row in participation_rows:
+        product_id, subject_code = row[0], row[4]
+        total(product_id, state(subject_code)).agencies.add(subject_code)
+    for row in observation_rows:
+        product_id, measure_id, subject_code, value = row[0], row[3], row[5], row[15]
+        if value is not None and measure_id.endswith(":offense:absolute_total"):
+            total(product_id, state(subject_code)).reported_offenses += int(value)
+    return totals
+
+
+def _record_state_totals(
+    cursor: Any,
+    release_key: str,
+    year: int,
+    totals: Mapping[tuple[str, str], _StateTotal],
+) -> None:
+    """Write the year's per-state totals; an unchanged row is not touched."""
+    cursor.execute(
+        "DELETE FROM control.fbi_return_a_state_total"
+        " WHERE release_key = %s AND data_year = %s"
+        " AND NOT ((product_id, state_code) IN %s)",
+        (release_key, year, tuple(totals) or (("", ""),)),
+    )
+    for (product_id, state), item in sorted(totals.items()):
+        cursor.execute(
+            """
+            INSERT INTO control.fbi_return_a_state_total AS total (
+                release_key, data_year, product_id, state_code, line_count,
+                repeated_lines, agency_count, reported_offenses
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (release_key, data_year, product_id, state_code)
+            DO UPDATE SET line_count = EXCLUDED.line_count,
+                          repeated_lines = EXCLUDED.repeated_lines,
+                          agency_count = EXCLUDED.agency_count,
+                          reported_offenses = EXCLUDED.reported_offenses
+             WHERE (total.line_count, total.repeated_lines,
+                    total.agency_count, total.reported_offenses)
+                   IS DISTINCT FROM (EXCLUDED.line_count,
+                                     EXCLUDED.repeated_lines,
+                                     EXCLUDED.agency_count,
+                                     EXCLUDED.reported_offenses)
+            """,
+            (
+                release_key,
+                year,
+                product_id,
+                state,
+                item.lines,
+                item.repeated_lines,
+                len(item.agencies),
+                item.reported_offenses,
+            ),
+        )
+
+
+def _loaded_since_published(cursor: Any, release_key: str) -> bool:
+    """Whether a year of the release was loaded after the release was published."""
+    cursor.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM control.fbi_return_a_year AS loaded
+             WHERE loaded.release_key = %s
+               AND loaded.loaded_at > (
+                   SELECT MIN(published_at)
+                     FROM silver_fbi.dim_ucr_dataset_release
+                    WHERE release_key = %s AND product_id = ANY(%s)))
+        """,
+        (release_key, release_key, [product.product_id for product in PRODUCTS]),
+    )
+    return bool(cursor.fetchone()[0])
 
 
 def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> None:
@@ -1177,6 +1650,9 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
     ``refresh_date`` (the newest file's ``Last-Modified``) moves the
     release's refresh date forward, never back.
     """
+    # Months far below an agency's usual (ADR-0012 amendment), read by each
+    # product's rate refresh below.
+    cursor.execute("SELECT gold_fbi.refresh_return_a_low_reports(%s)", (release_key,))
     for product in PRODUCTS:
         cursor.execute(
             """
@@ -1196,6 +1672,14 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
                    refresh_date = GREATEST(
                        release.refresh_date,
                        COALESCE(%(refresh)s::date, release.refresh_date)),
+                   parser_contract_version = COALESCE((
+                       SELECT STRING_AGG(DISTINCT COALESCE(loaded.parser_contract, capture.payload_schema_version),
+                                         ',' ORDER BY COALESCE(loaded.parser_contract, capture.payload_schema_version))
+                         FROM control.fbi_return_a_year AS loaded
+                         JOIN raw_capture.response_capture AS capture
+                           ON capture.capture_id = loaded.capture_id
+                        WHERE loaded.release_key = %(release)s),
+                       release.parser_contract_version),
                    status = 'published', reconciled_at = NOW(),
                    published_at = NOW(), updated_at = NOW()
               FROM extent
@@ -1210,6 +1694,80 @@ def publish(cursor: Any, release_key: str, refresh_date: date | None = None) -> 
             },
         )
         refresh_county_agency_rate(cursor, product.product_id)
+
+
+@dataclass(frozen=True)
+class _AlreadyLoaded:
+    data_year: int
+    last_modified: date | None
+
+
+@dataclass(frozen=True)
+class _StoredFiles:
+    connection_factory: Callable[[], Any]
+
+    def __call__(self, year: int) -> FetchedFile:
+        fetched, _, _ = self.read(year, None, None)
+        assert isinstance(fetched, FetchedFile)
+        return fetched
+
+    def read(
+        self, year: int, ledger: _LedgerYear | None, newest_county: datetime | None
+    ) -> tuple[FetchedFile | _AlreadyLoaded, UUID, str]:
+        """Check standing-release evidence before touching a potentially large blob."""
+        connection_factory = self.connection_factory
+        database = connection_factory()
+        try:
+            with database.cursor() as cursor:
+                standing = _standing_release(cursor)
+                row = None
+                if standing is not None:
+                    cursor.execute(
+                        """
+                        SELECT capture.capture_id, capture.endpoint,
+                               capture.http_status, capture.response_headers,
+                               capture.source_revision, capture.payload_checksum,
+                               loaded.payload_checksum
+                          FROM control.fbi_return_a_year AS loaded
+                          JOIN raw_capture.response_capture AS capture
+                            ON capture.capture_id = loaded.capture_id
+                         WHERE loaded.release_key = %s AND loaded.data_year = %s
+                        """,
+                        (standing[0], year),
+                    )
+                    row = cursor.fetchone()
+        finally:
+            database.close()
+        if row is None:
+            raise ReturnAFetchError(f"no stored Return A file for {year}")
+        capture_id, endpoint, http_status, headers, revision, checksum, expected = row
+        capture_id = UUID(str(capture_id))
+        if endpoint != object_key(year):
+            raise ReturnAFetchError(f"stored capture for {year} is {endpoint!r}")
+        if checksum != expected:
+            raise ReturnAFetchError(
+                f"stored capture checksum disagrees with ledger for {year}"
+            )
+        modified = date.fromisoformat(revision[:10]) if revision else None
+        if unchanged(ledger, checksum, newest_county):
+            return _AlreadyLoaded(year, modified), capture_id, checksum
+        if isinstance(headers, str):
+            headers = json.loads(headers)
+        fetched = FetchedFile(
+            data_year=year,
+            object_key=endpoint,
+            payload=load_captured_payload(connection_factory, capture_id),
+            last_modified=modified,
+            http_status=int(http_status),
+            response_headers=dict(headers or {}),
+        )
+
+        return fetched, capture_id, checksum
+
+
+def stored_files(connection_factory: Callable[[], Any]) -> _StoredFiles:
+    """Replay only the ledger's original capture. Never create a provider request."""
+    return _StoredFiles(connection_factory)
 
 
 def load(
@@ -1231,11 +1789,15 @@ def load(
     # ``fetch_year`` reaches the scheduled task too.
     fetch = fetch or fetch_year
     lock = connection_factory()
-    lock.autocommit = True
-    with lock.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_lock(%s)", (LOCK_KEY,))
-    control = CaptureControl(connection_factory, source_code=SOURCE_CODE)
-    run_id = control.start_run(watermark={"return_a_years": list(years)})
+    try:
+        lock.autocommit = True
+        with lock.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock(%s)", (LOCK_KEY,))
+        control = CaptureControl(connection_factory, source_code=SOURCE_CODE)
+        run_id = control.start_run(watermark={"return_a_years": list(years)})
+    except BaseException:
+        lock.close()
+        raise
     results: list[YearResult] = []
     failed: list[YearResult] = []
     release_key: str | None = None
@@ -1246,6 +1808,9 @@ def load(
             with database.cursor() as cursor:
                 standing = _standing_release(cursor)
                 ledger = _ledger(cursor, standing[0]) if standing else {}
+                unpublished_load = standing is not None and _loaded_since_published(
+                    cursor, standing[0]
+                )
                 newest_county = _newest_county_added(cursor)
             database.commit()
 
@@ -1255,6 +1820,11 @@ def load(
                 # request is marked failed in the capture ledger) and the run
                 # moves on to the next year; a rerun picks it up.
                 try:
+                    if isinstance(fetch, _StoredFiles):
+                        captured.append(
+                            fetch.read(year, ledger.get(year), newest_county)
+                        )
+                        continue
                     captured.append(
                         _capture_year(
                             connection_factory,
@@ -1291,7 +1861,9 @@ def load(
                     counties = _county_reference(cursor)
                 database.commit()
             for fetched, capture_id, checksum in captured:
-                if unchanged(ledger.get(fetched.data_year), checksum, newest_county):
+                if isinstance(fetched, _AlreadyLoaded) or unchanged(
+                    ledger.get(fetched.data_year), checksum, newest_county
+                ):
                     results.append(YearResult(fetched.data_year, "already_loaded"))
                     continue
                 try:
@@ -1311,9 +1883,6 @@ def load(
                             capture_id=capture_id,
                             records=records,
                             counties=counties,
-                            checksums=line_checksums(
-                                text, (r.line_number for r in _agencies(records))
-                            ),
                         )
                         _record_ledger(
                             cursor,
@@ -1323,13 +1892,19 @@ def load(
                             checksum,
                             result,
                         )
+                        _record_state_totals(
+                            cursor, release_key, fetched.data_year, result.state_totals
+                        )
                     database.commit()
                 except Exception as error:
                     # One bad file never costs the other years: its rows roll
                     # back whole and the run carries on.
                     database.rollback()
                     logger.warning(
-                        "Return A %s could not be loaded: %s", fetched.data_year, error
+                        "Return A %s capture %s could not be loaded: %s",
+                        fetched.data_year,
+                        capture_id,
+                        error,
                     )
                     failed.append(
                         YearResult(fetched.data_year, "load_failed", error=repr(error))
@@ -1340,8 +1915,17 @@ def load(
                     raise
                 logger.info("Return A %s loaded: %s", fetched.data_year, result)
                 results.append(result)
+                earlier = ledger.get(fetched.data_year)
+                # A year read again under a new parser contract changes what
+                # the release says it was read with, even with no row changed.
                 changed = changed or bool(
-                    result.inserted or result.updated or result.deleted
+                    result.inserted
+                    or result.updated
+                    or result.deleted
+                    or (
+                        earlier is not None
+                        and earlier.parser_contract != PARSER_VERSION
+                    )
                 )
             # The release publishes only once every requested year is in, and
             # only when a row changed or it was not published yet: an
@@ -1350,6 +1934,10 @@ def load(
             # failed keeps its earlier rows and the rows that did change must
             # reach the county rates now; a first release waits for every year.
             serving = standing is not None and standing[2] == "published"
+            # A run that stopped after loading a year but before publishing
+            # left the county rates behind it; this run finds the year
+            # already loaded, so it must still publish.
+            changed = changed or unpublished_load
             if (
                 publish_release
                 and captured
@@ -1368,7 +1956,10 @@ def load(
                 status="failed",
                 error=YearsFailed(
                     "years not loaded: "
-                    + ", ".join(f"{r.data_year} ({r.status})" for r in failed)
+                    + ", ".join(
+                        f"{r.data_year} ({r.status}: {(r.error or '')[:2000]})"
+                        for r in failed
+                    )
                 ),
             )
         else:
@@ -1386,7 +1977,10 @@ def load(
         "run_id": str(run_id),
         "release_key": release_key,
         "published": published,
-        "years": [vars(result) for result in sorted(results + failed, key=_by_year)],
+        "years": [
+            {key: value for key, value in vars(result).items() if key != "state_totals"}
+            for result in sorted(results + failed, key=_by_year)
+        ],
         "failed_years": [result.data_year for result in failed],
     }
 
@@ -1416,6 +2010,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-publish", action="store_true", help="load without publishing the release"
     )
     parser.add_argument("--skip-rollups", action="store_true")
+    parser.add_argument(
+        "--from-stored",
+        action="store_true",
+        help="reread each year's file from raw_capture instead of downloading it",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
 
@@ -1424,7 +2023,10 @@ def main(argv: list[str] | None = None) -> int:
     hook = _get_hook()
     ensure_fbi_schema(hook)
     summary = load(
-        hook.get_conn, parse_years(args.years), publish_release=not args.no_publish
+        hook.get_conn,
+        parse_years(args.years),
+        fetch=stored_files(hook.get_conn) if args.from_stored else None,
+        publish_release=not args.no_publish,
     )
     print(json.dumps(summary, indent=2, default=str))
     if summary["failed_years"]:

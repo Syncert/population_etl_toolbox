@@ -1,5 +1,5 @@
 {
-  "description": "Census 2000 variables that measure what an ACS variable measures. Only a variable named here is requested from a census dataset, and it joins the ACS variable's series under its own dataset code (decennial-2000-and-1990-history). Labels were read from each dataset's variables.json on 2026-10-26.",
+  "description": "Census 2000 variables that measure what an ACS variable measures. Only a variable named here is requested from a census dataset, and it joins the ACS variable's series under its own dataset code (decennial-2000-and-1990-history). Labels were read from each dataset's variables.json on 2026-10-26 (the vehicles-available tables H044 and H046 on 2026-12-21, label for label against ACS B25044 and B25046).",
   "datasets": {
     "dec2000sf1": {
       "P001001": {"acs": "B01003_001E", "label": "Total population"},
@@ -24,7 +24,25 @@
       "P030002": {"acs": "B08301_002E", "label": "Commute by car, truck, or van"},
       "P030003": {"acs": "B08301_003E", "label": "Drove alone to work"},
       "H063001": {"acs": "B25064_001E", "label": "Median gross rent", "dollars_of": 2000, "note": "Specified renter-occupied units paying cash rent"},
-      "H085001": {"acs": "B25077_001E", "label": "Median home value, owner-occupied units", "dollars_of": 2000}
+      "H085001": {"acs": "B25077_001E", "label": "Median home value, owner-occupied units", "dollars_of": 2000},
+      "H044001": {"acs": "B25044_001E", "label": "Total, occupied housing units by tenure and vehicles available"},
+      "H044002": {"acs": "B25044_002E", "label": "Total, Owner occupied"},
+      "H044003": {"acs": "B25044_003E", "label": "Total, Owner occupied, No vehicle available"},
+      "H044004": {"acs": "B25044_004E", "label": "Total, Owner occupied, 1 vehicle available"},
+      "H044005": {"acs": "B25044_005E", "label": "Total, Owner occupied, 2 vehicles available"},
+      "H044006": {"acs": "B25044_006E", "label": "Total, Owner occupied, 3 vehicles available"},
+      "H044007": {"acs": "B25044_007E", "label": "Total, Owner occupied, 4 vehicles available"},
+      "H044008": {"acs": "B25044_008E", "label": "Total, Owner occupied, 5 or more vehicles available"},
+      "H044009": {"acs": "B25044_009E", "label": "Total, Renter occupied"},
+      "H044010": {"acs": "B25044_010E", "label": "Total, Renter occupied, No vehicle available"},
+      "H044011": {"acs": "B25044_011E", "label": "Total, Renter occupied, 1 vehicle available"},
+      "H044012": {"acs": "B25044_012E", "label": "Total, Renter occupied, 2 vehicles available"},
+      "H044013": {"acs": "B25044_013E", "label": "Total, Renter occupied, 3 vehicles available"},
+      "H044014": {"acs": "B25044_014E", "label": "Total, Renter occupied, 4 vehicles available"},
+      "H044015": {"acs": "B25044_015E", "label": "Total, Renter occupied, 5 or more vehicles available"},
+      "H046001": {"acs": "B25046_001E", "label": "Aggregate number of vehicles available"},
+      "H046002": {"acs": "B25046_002E", "label": "Aggregate number of vehicles available, Owner occupied"},
+      "H046003": {"acs": "B25046_003E", "label": "Aggregate number of vehicles available, Renter occupied"}
     }
   }
 }

@@ -2,8 +2,11 @@
 
 A release is one run. It reads WisDOT's two vehicle-information pages, then
 every Report 28 calendar year they link, then FHWA's MV-1 workbook for each
-year from the configured first year to the current one, each request a pause
-apart and each body committed before anything parses it. An MV-1 year FHWA
+year from the configured first year to the current one (only when
+``read_fhwa_workbooks`` is on; it is off by default), then FHWA's whole
+MV-1 series from the DOT open-data portal (which supplies the years no
+workbook covers), each request a pause apart and each body committed before
+anything parses it. An MV-1 year FHWA
 has not posted answers 404 and is recorded as not published. A document whose
 bytes repeat its newest published capture is recorded ``unchanged`` and is
 not parsed again; a release whose every document is unchanged is itself
@@ -28,6 +31,7 @@ from data_ingestion_toolbox.capture import (
 from .client import NotPublished, fetch_document, report28_links
 from .config import (
     FHWA_MV1_PATH,
+    MV1_SERIES_PATH,
     SOURCE_CODE,
     WISDOT_INDEX_PATHS,
     VehicleRegistrationsConfig,
@@ -35,6 +39,7 @@ from .config import (
 from .registry import (
     INDEX_CONTRACT_VERSION,
     MV1_CONTRACT_VERSION,
+    MV1_SERIES_CONTRACT_VERSION,
     RPT28_CONTRACT_VERSION,
 )
 
@@ -44,7 +49,11 @@ CONTRACTS = {
     "index": INDEX_CONTRACT_VERSION,
     "rpt28": RPT28_CONTRACT_VERSION,
     "mv1": MV1_CONTRACT_VERSION,
+    "mv1_series": MV1_SERIES_CONTRACT_VERSION,
 }
+
+#: The one document of the MV-1 series.
+MV1_SERIES_KEY = "fhwa_mv1_series"
 
 
 class VehicleRegistrationsCaptureError(RuntimeError):
@@ -257,7 +266,12 @@ def capture_release(
                 year,
                 optional=False,
             )
-        for year in range(runtime.fhwa_first_year, today().year + 1):
+        workbook_years = (
+            range(runtime.fhwa_first_year, today().year + 1)
+            if runtime.read_fhwa_workbooks
+            else range(0)
+        )
+        for year in workbook_years:
             read(
                 runtime.fhwa_base_url,
                 FHWA_MV1_PATH.format(year=year),
@@ -266,6 +280,14 @@ def capture_release(
                 year,
                 optional=True,
             )
+        read(
+            runtime.open_data_base_url,
+            MV1_SERIES_PATH,
+            "mv1_series",
+            MV1_SERIES_KEY,
+            None,
+            optional=False,
+        )
         status = "captured" if changed else "unchanged"
         _execute(
             factory,

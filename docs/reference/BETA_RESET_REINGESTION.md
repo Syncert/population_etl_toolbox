@@ -518,7 +518,21 @@ and every MV-1 year from 2015, about 15 requests
 ([operations](../user-guides/VEHICLE_REGISTRATIONS_PIPELINE_OPERATIONS.md)).
 Unpause and trigger `religion_census_ingest` after the shared geography loads:
 it has no schedule, and one run reads all 26 study files
-([operations](../user-guides/RELIGION_CENSUS_PIPELINE_OPERATIONS.md)). Trigger
+([operations](../user-guides/RELIGION_CENSUS_PIPELINE_OPERATIONS.md)).
+Unpause `cms_marketplace_ingest` after the shared geography loads: unpausing
+starts one run at once, which reads all 19 HealthCare.gov plan files and 22
+open enrollment files, about 1.0 GB, one at a time ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md)).
+Unpause `ahrq_meps_ic_ingest` the same way: its first run reads all 440 MEPS
+employer premium files, about 43 MB ([operations](../user-guides/AHRQ_MEPS_IC_PIPELINE_OPERATIONS.md)).
+Unpause `bls_atus_ingest` after `bls_ingest` has had its monthly run: its
+first run reads both 20-year windows of the American Time Use Survey series
+through api.bls.gov, two requests per 50 series, out of the BLS key's 500 a day
+([operations](../user-guides/BLS_ATUS_PIPELINE_OPERATIONS.md)).
+Unpause `nyfed_hhdc_ingest` after the shared geography loads: its first run reads the New York
+Fed state workbook and the newest quarterly report, about 1.1 MB ([operations](../user-guides/NYFED_HHDC_PIPELINE_OPERATIONS.md)). Trigger
+Unpause `cdc_injury_deaths_ingest` and trigger it: one run reads CDC's county,
+state and national injury death datasets, about 52 MB of JSON in pages
+([operations](../user-guides/CDC_INJURY_DEATHS_PIPELINE_OPERATIONS.md)). Trigger
 `census_govfin_ingest` once after BEA loads: a plain run captures every
 registered annual finance year, QTAX year and Census of Governments edition
 not yet answered, so there is no history run
@@ -1226,10 +1240,26 @@ python scripts/run_acs_backfill.py --grain area --years 2000
 # transform, gold dimensions, serve. Resumes by state.
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1990
 
+# A 1990 table added to the crosswalk after the first load (vehicles
+# available, B25044/B25046): reads only its segment, in states lacking it.
+docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1990 --datasets dec1990stf3 --tables B25044,B25046
+
+# The 1980 census's vehicles available (STF 3A, one zip per state; states
+# and counties). Apply migration 044 first. Resumes by state; a county the
+# geography reference lacks is left out and named in the output.
+docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.census_acs.load_1980
+
 # FBI Return A master files: every agency's monthly offenses, one national
-# file a year. Apply migration 040 first. Resumes by year; a rerun skips a
-# year already loaded from the same file. Then back to 1985 the same way.
+# file a year. Apply the current FBI schema and review agency_codes.csv
+# before reset, preserving any local collision overrides. The first load
+# seeds owners. Review the v4 pair rule in the FBI operations guide before
+# replay. The load records dropped lines with both hashes and coverage.
+# Raw exports omit those decisions. Preserve earlier decisions separately
+# if needed across a reset. Unresolved conflicts roll back the year.
 docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015
+# After a contract change, reuse ledger-linked captures without downloading.
+# Restoring raw captures alone does not restore the standing year ledger.
+docker exec docker-airflow-scheduler-1     python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015 --from-stored
 
 # LEHD LODES history: every state, 2002 onwards. Optional: the DAG's
 # scheduled run backfills unanswered years on its own. Resumes by

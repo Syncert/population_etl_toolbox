@@ -5,8 +5,8 @@ small-area programs from the Census Data API:
 
 | Dataset | API path | Years | Measures |
 | --- | --- | --- | --- |
-| Small Area Income and Poverty Estimates (`saipe`) | `/timeseries/poverty/saipe` | 1989 to 2024 | poverty rate and count, all ages and under 18; median household income |
-| Small Area Health Insurance Estimates (`sahie`) | `/timeseries/healthins/sahie` | 2006 to 2023 | uninsured share and count, people under 65 |
+| Small Area Income and Poverty Estimates (`saipe`) | `/timeseries/poverty/saipe` | 1989 to 2025 | poverty rate and count, all ages and under 18; median household income |
+| Small Area Health Insurance Estimates (`sahie`) | `/timeseries/healthins/sahie` | 2006 to 2024 | uninsured share and count, people under 65 |
 
 SAHIE publishes by age, income-to-poverty, sex and race category. The first
 release onboards only the all-incomes, both-sexes, all-races figure for people
@@ -36,6 +36,11 @@ in its conf re-captures every registered year, answered or not:
 ```text
 airflow dags trigger census_saipe_sahie_ingest --conf '{"history": true}'
 ```
+
+After publishing, `check_newer_year_<dataset>` asks for the nation's figure for
+the year after the newest registered one. When the Bureau already serves it,
+that task and the run fail with the year's name; the registered years are
+loaded and served all the same. A `204` means there is no newer year.
 
 When the Bureau publishes a new year, raise `last_year` on the dataset in
 `src/data_ingestion_toolbox/census_saipe_sahie/registry.py`; the live contract

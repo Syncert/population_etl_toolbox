@@ -268,3 +268,160 @@ def test_the_loader_builds_1990s_gold_dimensions_before_serving(monkeypatch) -> 
     order.clear()
     assert load_1990.main(["--skip-serving"]) == 0
     assert order == ["load", "transform [1990]", "elements [1990]"]
+
+
+def test_a_table_added_later_is_read_alone_for_a_loaded_state(monkeypatch) -> None:
+    """Covers: ETL-098 -- `tables` reads only the vehicle segment and replays only its measures."""
+    vehicle_cells = sorted(
+        requested_cells("dec1990stf3", frozenset({"B25044", "B25046"}))
+    )
+    assert vehicle_cells == [f"H03700{i:02d}" for i in range(1, 13)] + [
+        "H0380001",
+        "H0380002",
+    ]
+    other_cells = sorted(requested_cells("dec1990stf3") - set(vehicle_cells))
+    tables = _tables_dbf(
+        {
+            **{cell: "STF330" for cell in vehicle_cells},
+            **{c: "STF314" for c in other_cells},
+        }
+    )
+    header = _dbf(HEADER_FIELDS, [STATE])
+    segment = _dbf(
+        [("LOGRECNU", 6)] + [(cell, 9) for cell in vehicle_cells],
+        [[STATE[2]] + [str(i + 1) for i in range(len(vehicle_cells))]],
+    )
+    files = {"tables.dbf": tables, "stf300vt.dbf": header, "stf330vt.dbf": segment}
+    monkeypatch.setattr(
+        load_1990, "discs_1990", lambda: {"dec1990stf3": {"vt": ["DISC_A"]}}
+    )
+    fetched: list[str] = []
+    inserted: list[dict] = []
+
+    def capture(url: str, parameters: dict) -> CapturedFile:
+        name = url.rsplit("/", 1)[-1]
+        fetched.append(name)
+        return CapturedFile(uuid4(), files[name])
+
+    def insert(capture_id, rows):
+        inserted.extend(rows)
+        return len(rows)
+
+    load_state(
+        "dec1990stf3",
+        "vt",
+        capture=capture,
+        insert=insert,
+        tables=frozenset({"B25044", "B25046"}),
+    )
+    # The income, poverty and commute segment (STF314) is never asked for.
+    assert sorted(fetched) == ["stf300vt.dbf", "stf330vt.dbf", "tables.dbf"]
+    values = {row["variable_name"]: row["value"] for row in inserted}
+    assert {name.split("_")[0] for name in values} == {"B25044", "B25046"}
+    assert values["B25044_003E"] == 1  # owner occupied, no vehicle (H0370001)
+    assert values["B25044_002E"] == sum(range(1, 7))
+    assert values["B25044_009E"] == sum(range(7, 13))
+    assert values["B25044_001E"] == sum(range(1, 13))
+    assert values["B25046_001E"] == 13 + 14
+    assert all(row["value_status"] == "valid" for row in inserted)
+
+
+def test_naming_a_table_the_file_does_not_declare_refuses() -> None:
+    """Covers: ETL-098 -- a typo never loads nothing silently."""
+    from data_ingestion_toolbox.census_acs.stf1990 import measures
+
+    with pytest.raises(ValueError, match="B99999"):
+        measures("dec1990stf3", frozenset({"B99999"}))
+
+
+def test_a_refused_only_segment_skips_the_disc_instead_of_failing(monkeypatch) -> None:
+    """Covers: ETL-098 -- a `tables` load whose one segment the archive refuses writes nothing.
+
+    On 2026-12-21 `--tables B25044,B25046` failed at the first state with
+    "logical record 000001 has no segment cells": the archive refused the
+    vehicle segment (STF330), so no requested cell was read at all.
+    """
+    from data_ingestion_toolbox.census_acs.load_1990 import RejectedDownload
+
+    vehicle_cells = sorted(
+        requested_cells("dec1990stf3", frozenset({"B25044", "B25046"}))
+    )
+    other_cells = sorted(requested_cells("dec1990stf3") - set(vehicle_cells))
+    tables = _tables_dbf(
+        {
+            **{cell: "STF330" for cell in vehicle_cells},
+            **{c: "STF314" for c in other_cells},
+        }
+    )
+    files = {"tables.dbf": tables, "stf300vt.dbf": _dbf(HEADER_FIELDS, [STATE])}
+    monkeypatch.setattr(
+        load_1990, "discs_1990", lambda: {"dec1990stf3": {"vt": ["DISC_A"]}}
+    )
+
+    def capture(url: str, parameters: dict) -> CapturedFile:
+        name = url.rsplit("/", 1)[-1]
+        if name == "stf330vt.dbf":
+            raise RejectedDownload("Request Rejected")
+        return CapturedFile(uuid4(), files[name])
+
+    inserted: list[dict] = []
+    totals = load_state(
+        "dec1990stf3",
+        "vt",
+        capture=capture,
+        insert=lambda _capture_id, rows: inserted.extend(rows) or len(rows),
+        tables=frozenset({"B25044", "B25046"}),
+    )
+    assert inserted == []
+    assert totals["discs"] == 0  # not counted, so a rerun asks again
+    assert totals["segments_refused"] == 1
+    assert totals["discs_without_cells"] == 1
+
+
+def test_every_load_transforms_under_a_resume_key_of_its_own() -> None:
+    """Covers: ETL-098 -- a fixed key found 1990 finished on 2026-10-30 and transformed nothing new."""
+    from data_ingestion_toolbox.census_acs.load_1990 import resume_key_for_run
+
+    first, second = resume_key_for_run(), resume_key_for_run("load_1980")
+    assert first.startswith("load_1990:") and second.startswith("load_1980:")
+    assert first != resume_key_for_run()
+
+
+@pytest.mark.parametrize("module_name", ["load_1990", "load_1980"])
+def test_main_transforms_under_a_fresh_or_the_named_resume_key(
+    monkeypatch, capsys, module_name: str
+) -> None:
+    """Covers: ETL-098 -- main never reuses a fixed key; --resume-key names one to reuse."""
+    import importlib
+
+    from data_ingestion_toolbox.census_acs.gold_census import (
+        transform as gold_transform,
+    )
+    from data_ingestion_toolbox.census_acs.silver_census import (
+        transform as silver_transform,
+    )
+    from data_ingestion_toolbox.utility import gold_schema
+
+    module = importlib.import_module(f"data_ingestion_toolbox.census_acs.{module_name}")
+    keys: list[str] = []
+
+    class _Hook:
+        get_conn = None
+
+    monkeypatch.setattr(silver_transform, "_get_hook", lambda: _Hook())
+    monkeypatch.setattr(module, "load", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        silver_transform,
+        "transform_census_to_silver",
+        lambda resume_key, years: keys.append(resume_key) or 0,
+    )
+    monkeypatch.setattr(gold_transform, "refresh_acs_elements", lambda **_: {})
+    monkeypatch.setattr(
+        gold_schema, "refresh_serving_layer_in_year_chunks", lambda **_: {}
+    )
+
+    assert module.main([]) == 0
+    assert module.main(["--resume-key", "earlier-run", "--skip-serving"]) == 0
+    stem = module_name
+    assert keys[0].startswith(f"{stem}:") and keys[1] == "earlier-run"
+    assert f'"resume_key": "{keys[0]}"' in capsys.readouterr().out

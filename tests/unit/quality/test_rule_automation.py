@@ -235,10 +235,15 @@ def test_every_block_rule_is_automated_or_states_the_gap() -> None:
     # rules (DQ-ILINET-001 and -002) seventy-one, and the vehicle
     # registrations' (DQ-VEH-001 and -002) seventy-three, and the religion
     # census studies' (DQ-RELIGION-001 and -002) seventy-five.
+    # HealthCare.gov premiums (DQ-MARKET-001 and -002) make seventy-seven.
     enforced = sorted(
         rule.rule_id for rule in blocking if rule.automation == "enforced"
     )
-    assert len(enforced) == 75, enforced
+    # Employer premiums (DQ-MEPS-001 and -002) make seventy-nine; time use
+    # (DQ-ATUS-001 and -002) eighty-one, household debt (DQ-HHDC-001 and
+    # -002) eighty-three, injury deaths (DQ-INJURY-001 and -002) eighty-five,
+    # the FBI's near-empty month flag (DQ-FBI-017) eighty-six.
+    assert len(enforced) == 86, enforced
 
 
 def test_every_rule_the_operations_guide_names_can_be_selected() -> None:
@@ -474,6 +479,11 @@ def test_the_component_each_source_records_is_declared_once() -> None:
         "CDC_ILINET",
         "VEHICLE_REGISTRATIONS",
         "RELIGION_CENSUS",
+        "AHRQ_MEPS_IC",
+        "BLS_ATUS",
+        "NYFED_HHDC",
+        "CDC_INJURY_DEATHS",
+        "CMS_MARKETPLACE",
         "EIA",
         "FBI_UCR",
         "EPA_AQS",

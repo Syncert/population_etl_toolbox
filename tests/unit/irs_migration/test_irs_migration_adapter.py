@@ -85,9 +85,9 @@ def test_configuration_imports_without_io_and_holds_no_credential() -> None:
 def test_the_registry_names_every_file_and_labels_every_category() -> None:
     """Covers: ETL-059 — one inflow and one outflow per pair of filing years, labelled as SOI does."""
     files = registered_files()
-    assert len(files) == 66
+    assert len(files) == 68
     assert {item.year_pair for item in files} == {
-        f"{year}-{year + 1}" for year in range(1990, 2023)
+        f"{year}-{year + 1}" for year in range(1990, 2024)
     }
     assert INFLOW_2223.path == "/countyinflow2223.csv"
     assert get_file("outflow", "2011-2012").path == "/countyoutflow1112.csv"
@@ -120,23 +120,23 @@ def test_a_scheduled_run_captures_the_newest_pairs_and_every_pair_never_publishe
     None
 ):
     """Covers: ETL-059 — loader rule: a pair never published is captured on a scheduled run."""
-    assert recent_year_pairs() == ("2021-2022", "2022-2023")
+    assert recent_year_pairs() == ("2022-2023", "2023-2024")
     fresh = file_keys_to_capture(None)
-    assert len(fresh) == 66 and fresh[:2] == ["inflow:1990-1991", "outflow:1990-1991"]
-    loaded = {f"{year}-{year + 1}" for year in range(2018, 2023)}
+    assert len(fresh) == 68 and fresh[:2] == ["inflow:1990-1991", "outflow:1990-1991"]
+    loaded = {f"{year}-{year + 1}" for year in range(2018, 2024)}
     assert file_keys_to_capture({}, loaded) == [
         f"{direction}:{year}-{year + 1}"
-        for year in [*range(1990, 2018), 2021, 2022]
+        for year in [*range(1990, 2018), 2022, 2023]
         for direction in ("inflow", "outflow")
     ]
     everything = loaded | {f"{year}-{year + 1}" for year in range(1990, 2018)}
     assert file_keys_to_capture({}, everything) == [
-        "inflow:2021-2022",
-        "outflow:2021-2022",
         "inflow:2022-2023",
         "outflow:2022-2023",
+        "inflow:2023-2024",
+        "outflow:2023-2024",
     ]
-    assert len(file_keys_to_capture({"history": True}, everything)) == 66
+    assert len(file_keys_to_capture({"history": True}, everything)) == 68
 
 
 def test_a_pair_is_answered_only_when_both_files_are_published() -> None:
@@ -689,3 +689,51 @@ def test_a_retry_replays_the_capture_its_failed_attempt_committed() -> None:
         (run, "captured", "irs_soi_county_migration_csv:v0"),
     ):
         assert pending_run(lambda row=row: _PendingConnection(row), item) is None
+
+
+#: The first bytes of SOI's 2023-2024 inflow CSV, as published (read from
+#: www.irs.gov on 2026-12-28): a UTF-8 byte order mark, then the 2022-2023 header.
+_BOM_INFLOW_2324 = (
+    b"\xef\xbb\xbfy2_statefips,y2_countyfips,y1_statefips,y1_countyfips,"
+    b"y1_state,y1_countyname,n1,n2,agi\n"
+)
+
+
+def test_a_byte_order_mark_is_not_part_of_the_header() -> None:
+    """Covers: ETL-059 — the 2023-2024 files open with a UTF-8 mark and keep the layout."""
+    body = _fixture("countyinflow2223.csv").split(b"\n", 1)[1]
+    marked = _BOM_INFLOW_2324 + body
+    check_header(marked, INFLOW_2223.path, INFLOW_2223)
+    plain = parse_file(_fixture("countyinflow2223.csv"), item=INFLOW_2223)
+    parsed = parse_file(marked, item=INFLOW_2223)
+    assert parsed.quarantined == () and parsed.flows == plain.flows
+    assert parsed.row_count == plain.row_count
+
+
+def test_a_marked_file_is_read_as_strict_utf8() -> None:
+    """Covers: ETL-059 — a mark declares UTF-8: names decode as UTF-8, other bytes are refused."""
+    body = _fixture("countyinflow2223.csv").split(b"\n", 1)[1]
+    named = body.replace(b"Kent County", "Doña Ana County".encode("utf-8"), 1)
+    assert named != body
+    parsed = parse_file(_BOM_INFLOW_2324 + named, item=INFLOW_2223)
+    assert parsed.quarantined == ()
+    labels = {flow.counterpart_label for flow in parsed.flows}
+    assert any(label.startswith("Doña Ana County") for label in labels), labels
+    broken = parse_file(
+        _BOM_INFLOW_2324 + body + b"10,001,42,101,PA,Caf\xe9\n", item=INFLOW_2223
+    )
+    assert [item.error_code for item in broken.quarantined] == ["unexpected_header"]
+    assert broken.flows == ()
+
+
+@pytest.mark.parametrize("item", [INFLOW_2223, OUTFLOW_2223], ids=["inflow", "outflow"])
+def test_a_partial_answer_to_a_whole_file_request_is_refused(item) -> None:
+    """Covers: ETL-059 — a 206 would publish cut-off figures, so it is refused."""
+    name = "countyinflow2223.csv" if item is INFLOW_2223 else "countyoutflow2223.csv"
+    whole = _fixture(name)
+    cut = whole[: len(whole) // 2]
+    client = _Client([_response(206, cut)])
+    with pytest.raises(IrsMigrationFetchError) as raised:
+        fetch_file(item, config=IrsMigrationConfig(max_attempts=3), client=client)
+    assert raised.value.code == "partial_content" and raised.value.status == 206
+    assert len(client.calls) == 1

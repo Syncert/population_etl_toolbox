@@ -1,0 +1,5928 @@
+[
+{
+":id": "row-22a3-ajhg_dvxh",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-02-01T00:00:00.000",
+"count": "1947",
+"rate": "7.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-22cp-bs97-j7sb",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-12-01T00:00:00.000",
+"count": "5497",
+"rate": "19.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-24ug_rsdm.tevr",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-07-01T00:00:00.000",
+"count": "2168",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-253f_9npr_ibjx",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "2338",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-286x.748z-q6nx",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-10-01T00:00:00.000",
+"count": "1978",
+"rate": "7.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-292q-rn89_7vai",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-02-01T00:00:00.000",
+"count": "3809",
+"rate": "14.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2a3t_47xy-emkt",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-03-01T00:00:00.000",
+"count": "3836",
+"rate": "13.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2aew~hkwc_k6am",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-12-01T00:00:00.000",
+"count": "2132",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2hpj_x939~hmb4",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-08-01T00:00:00.000",
+"count": "5755",
+"rate": "20.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2hzj.dq54.zetk",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-07-01T00:00:00.000",
+"count": "2485",
+"rate": "8.699999999999999",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-2i6f.q44j.k5e3",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-04-01T00:00:00.000",
+"count": "2215",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2itb-fnwe_8ysz",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-12-01T00:00:00.000",
+"count": "3986",
+"rate": "14.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2nhu~477f~ug4k",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-10-01T00:00:00.000",
+"count": "2348",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2nig-pndv.9ci7",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-08-01T00:00:00.000",
+"count": "2230",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2qdz-j2eq_9hi4",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-11-01T00:00:00.000",
+"count": "3597",
+"rate": "13.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2qf6~f65z-u8rw",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-07-01T00:00:00.000",
+"count": "4338",
+"rate": "15.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2rmw~pghz~gxu3",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-06-01T00:00:00.000",
+"count": "2057",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2sre~r7h2~4e7q",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-10-01T00:00:00.000",
+"count": "4358",
+"rate": "15.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2uaa_paqj-3t8e",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "19384",
+"rate": "5.800000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2v37-exam_a322",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-08-01T00:00:00.000",
+"count": "4367",
+"rate": "15.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2ygx-ckqx~2xgi",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-11-01T00:00:00.000",
+"count": "3497",
+"rate": "12.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-2zqr-k8zq-dfxs",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-01-01T00:00:00.000",
+"count": "6008",
+"rate": "21.10000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-2zye_ufg4.dwpn",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-10-01T00:00:00.000",
+"count": "2264",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-33nb_fj2w.chs3",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-10-01T00:00:00.000",
+"count": "1646",
+"rate": "5.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-33x3~n4v9-tbma",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-09-01T00:00:00.000",
+"count": "3860",
+"rate": "14.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3a49_kq5j_gep5",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-12-01T00:00:00.000",
+"count": "3702",
+"rate": "13.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3b4u-nrrm~rpmm",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-12-01T00:00:00.000",
+"count": "941",
+"rate": "3.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-3cfn_fw24_3ii9",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-05-01T00:00:00.000",
+"count": "4052",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3d2q_mauf~z6dt",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-05-01T00:00:00.000",
+"count": "1337",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-3dcv-4dhh~zrds",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-12-01T00:00:00.000",
+"count": "1877",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3fcj~6b98-ibn5",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "2023",
+"rate": "7.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3kaq_gzyn_qay6",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-10-01T00:00:00.000",
+"count": "2202",
+"rate": "7.700000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-3p8k-4w9t~vsra",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-05-01T00:00:00.000",
+"count": "1794",
+"rate": "6.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3str-9y9n-rgbu",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-02-01T00:00:00.000",
+"count": "3568",
+"rate": "14.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3th6.tndr~gq9s",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-03-01T00:00:00.000",
+"count": "5485",
+"rate": "19.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3wr8.hsmw.a5ze",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-10-01T00:00:00.000",
+"count": "3864",
+"rate": "13.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3xq7.grub-3bsa",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-10-01T00:00:00.000",
+"count": "2247",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-3yhj-2dg6.sax8",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-09-01T00:00:00.000",
+"count": "2319",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-42zw_iaxk~k2k2",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-08-01T00:00:00.000",
+"count": "2408",
+"rate": "8.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-468g-b7xw~gikj",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "1697",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4797_rauf_6933",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-10-01T00:00:00.000",
+"count": "5704",
+"rate": "20.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-47mz-pw2a-3j2e",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-01-01T00:00:00.000",
+"count": "3494",
+"rate": "12.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-47yc_sgnc~wej7",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-08-01T00:00:00.000",
+"count": "4194",
+"rate": "14.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-48z7.6hu3~wp4r",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-12-01T00:00:00.000",
+"count": "3314",
+"rate": "11.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-49kw.bsaf~vkbi",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-08-01T00:00:00.000",
+"count": "1639",
+"rate": "5.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4c3e_7wek~xhr4",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-05-01T00:00:00.000",
+"count": "1224",
+"rate": "4.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4cdx-e4ac-4u94",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-09-01T00:00:00.000",
+"count": "4109",
+"rate": "15.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4ejb.3rs2-2wds",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-08-01T00:00:00.000",
+"count": "2448",
+"rate": "8.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4eqy-purd~tk8a",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-04-01T00:00:00.000",
+"count": "4024",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4hks_hghf.vvu3",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-09-01T00:00:00.000",
+"count": "2213",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4s4n~r7uv.hqyi",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-07-01T00:00:00.000",
+"count": "4092",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4u2g-sx53.tryn",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-04-01T00:00:00.000",
+"count": "2215",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4v6a-yznt~7qu2",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-09-01T00:00:00.000",
+"count": "1407",
+"rate": "5.100000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-4w82~dps4~eiv5",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-09-01T00:00:00.000",
+"count": "4036",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4wru_jte3_g7su",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-11-01T00:00:00.000",
+"count": "6926",
+"rate": "25.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-4xrw.fwxs-cu5e",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-02-01T00:00:00.000",
+"count": "1003",
+"rate": "3.900000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-58di-9ugx-jipe",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "1318",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-58fg~isvj-4ami",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-07-01T00:00:00.000",
+"count": "3943",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-599r~st4v.ingg",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-02-01T00:00:00.000",
+"count": "3804",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5asd-7cs6~4k3v",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-04-01T00:00:00.000",
+"count": "1077",
+"rate": "4.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5bgn~sdug-gkei",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-12-01T00:00:00.000",
+"count": "3454",
+"rate": "12.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5bm8~uz2g_7k4a",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-09-01T00:00:00.000",
+"count": "8536",
+"rate": "31.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5cua.5qxj.9gwn",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-07-01T00:00:00.000",
+"count": "4329",
+"rate": "15.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5fe4~9gwk_r8pz",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-01-01T00:00:00.000",
+"count": "8405",
+"rate": "29.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5jd9.z2uf~35ga",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-12-01T00:00:00.000",
+"count": "1309",
+"rate": "4.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5mi5.h8n3.augq",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-09-01T00:00:00.000",
+"count": "2017",
+"rate": "7.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5pqa.p92x~38z3",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-04-01T00:00:00.000",
+"count": "3831",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5raa.dr9m~9pzy",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-09-01T00:00:00.000",
+"count": "3914",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5s83~jgbn~kuji",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-02-01T00:00:00.000",
+"count": "1668",
+"rate": "6.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5t25_tb28.rh23",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-08-01T00:00:00.000",
+"count": "4401",
+"rate": "15.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-5wne.p4zz-7myp",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-05-01T00:00:00.000",
+"count": "4143",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-64t6-v3i5~a43z",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-04-01T00:00:00.000",
+"count": "2068",
+"rate": "7.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-655j_dekj-6dtk",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2026-03-01T00:00:00.000",
+"count": "4981",
+"rate": "17.20000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-6629-4ucw.86vq",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-12-01T00:00:00.000",
+"count": "5151",
+"rate": "18.10000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-6ait_uqtk~ixb8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-02-01T00:00:00.000",
+"count": "1461",
+"rate": "5.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6e56_z9r2~nxxz",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-02-01T00:00:00.000",
+"count": "1302",
+"rate": "5.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6i98_mksk~r27w",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-07-01T00:00:00.000",
+"count": "9043",
+"rate": "31.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6k9b.izss~sv9r",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-01-01T00:00:00.000",
+"count": "2315",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-6ma3-ayck-rddv",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-01-01T00:00:00.000",
+"count": "3239",
+"rate": "11.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6n99.c233-q95c",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-05-01T00:00:00.000",
+"count": "3756",
+"rate": "13.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6rgg~rzwg.69mt",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-06-01T00:00:00.000",
+"count": "4266",
+"rate": "15.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6rxy.apph_hre4",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-05-01T00:00:00.000",
+"count": "1670",
+"rate": "5.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6tpx_5538-b7aa",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-08-01T00:00:00.000",
+"count": "4040",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6tq5-36nj_5r35",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "4274",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6vf4.8jpd-vvk2",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-06-01T00:00:00.000",
+"count": "1599",
+"rate": "5.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-6w3w~7cmj~ud2v",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-04-01T00:00:00.000",
+"count": "2344",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-6wib-rpkn-tsqt",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-04-01T00:00:00.000",
+"count": "3473",
+"rate": "12.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7563_simt~pk3x",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-11-01T00:00:00.000",
+"count": "2222",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-77kh~kvkr~kj77",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-01-01T00:00:00.000",
+"count": "102840",
+"rate": "30.90000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-77rc.zrev_exdk",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-08-01T00:00:00.000",
+"count": "5913",
+"rate": "20.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7868~b5gf_vu3m",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-06-01T00:00:00.000",
+"count": "1270",
+"rate": "4.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-787r_jiif_zjxs",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-04-01T00:00:00.000",
+"count": "4057",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-79p7~6twz~wnds",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "3890",
+"rate": "13.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7b3y-rp68_4tv7",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-04-01T00:00:00.000",
+"count": "3740",
+"rate": "13.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7bua.u28i-scbt",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "27750",
+"rate": "8.100000000000000",
+"type": "TTM",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-7ch2-4pgz.ubzy",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-12-01T00:00:00.000",
+"count": "3745",
+"rate": "13.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7ehm~z94c~je39",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-09-01T00:00:00.000",
+"count": "2162",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7iyh_wk8f-icq8",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-01-01T00:00:00.000",
+"count": "39707",
+"rate": "12.10000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7k33_75tg~diih",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-06-01T00:00:00.000",
+"count": "4098",
+"rate": "14.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7khe~d6dw.e6vu",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-07-01T00:00:00.000",
+"count": "5747",
+"rate": "20.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7kqf.69dn-ftge",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-08-01T00:00:00.000",
+"count": "1540",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7kv7.hsvn-68gk",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-11-01T00:00:00.000",
+"count": "1228",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7mf3.m74q-5pfn",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-03-01T00:00:00.000",
+"count": "2241",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7mzm-iga5-hetv",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-10-01T00:00:00.000",
+"count": "8348",
+"rate": "29.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7pyu~aiwv_5p8g",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-03-01T00:00:00.000",
+"count": "4106",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7q27-yqy6_mmvr",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "1155",
+"rate": "4.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7u38.becy-ksnn",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "1580",
+"rate": "5.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7ucz.4kf2.mex2",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-07-01T00:00:00.000",
+"count": "1867",
+"rate": "6.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7ug5~evu9_3ft6",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-06-01T00:00:00.000",
+"count": "2424",
+"rate": "8.800000000000001",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-7vuh~rmip~hhvv",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-02-01T00:00:00.000",
+"count": "1152",
+"rate": "4.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-7wts_chb6_6e6t",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-06-01T00:00:00.000",
+"count": "2296",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-865q-9m7a~vkj6",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-07-01T00:00:00.000",
+"count": "3561",
+"rate": "12.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8987.3ash.9qz9",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-03-01T00:00:00.000",
+"count": "1030",
+"rate": "3.600000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-8ajx.2ta8_44te",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-04-01T00:00:00.000",
+"count": "1487",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8bd5.uu3u.gycf",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-08-01T00:00:00.000",
+"count": "2140",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8c9h~uxq4_36gt",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-05-01T00:00:00.000",
+"count": "1662",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8e95.n4eu-yst8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-04-01T00:00:00.000",
+"count": "1202",
+"rate": "4.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-8fky.437h-f9zs",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-03-01T00:00:00.000",
+"count": "9078",
+"rate": "31.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8ici-ryy8_3jaq",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2026-02-01T00:00:00.000",
+"count": "4818",
+"rate": "18.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-8j7r~skpa~hxkj",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-10-01T00:00:00.000",
+"count": "1358",
+"rate": "4.800000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-8k7a~gzwj_fmfv",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-02-01T00:00:00.000",
+"count": "3561",
+"rate": "14.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8kyg.haaj.8gmv",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-09-01T00:00:00.000",
+"count": "4108",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8mmw_y286_6r2b",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-03-01T00:00:00.000",
+"count": "1269",
+"rate": "4.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8p6d~askc_bj2v",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "49316",
+"rate": "14.70000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8qiy-w8uh~j7e2",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-06-01T00:00:00.000",
+"count": "2249",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8x4v_sueg-xnq7",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-10-01T00:00:00.000",
+"count": "1976",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8xu3-28a8-wm6m",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-05-01T00:00:00.000",
+"count": "3975",
+"rate": "14.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8ykj-mt7p-jw8u",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-05-01T00:00:00.000",
+"count": "3301",
+"rate": "11.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8yvr.mbdj.endg",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-06-01T00:00:00.000",
+"count": "2290",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8yz3-hyg4~d4qa",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "2028",
+"rate": "7.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-8zw5.8dmi-juj9",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-02-01T00:00:00.000",
+"count": "3778",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-929t-w3b6.39hm",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-09-01T00:00:00.000",
+"count": "1817",
+"rate": "6.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-94yp_qmr8.3i8g",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-10-01T00:00:00.000",
+"count": "1610",
+"rate": "5.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-95zg_rgzv.bcv8",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "4026",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9d8n.tb8c_eywa",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-06-01T00:00:00.000",
+"count": "1673",
+"rate": "6.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9did-edvt.ykj9",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-08-01T00:00:00.000",
+"count": "2378",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9hzs~x8yn~pe5k",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-03-01T00:00:00.000",
+"count": "1666",
+"rate": "5.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9mvx.htub.7jhq",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-11-01T00:00:00.000",
+"count": "1727",
+"rate": "6.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9px2-kyg6.cj4g",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-05-01T00:00:00.000",
+"count": "2244",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9vjf~6b86-ynsq",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-02-01T00:00:00.000",
+"count": "2918",
+"rate": "11.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9vu6.4qe8.sr67",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-12-01T00:00:00.000",
+"count": "7236",
+"rate": "25.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9xv5.ezdu~fnyy",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-11-01T00:00:00.000",
+"count": "3763",
+"rate": "13.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9y68~ezga-26hd",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-09-01T00:00:00.000",
+"count": "7090",
+"rate": "26.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9ypx.dtxu.bqvp",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-08-01T00:00:00.000",
+"count": "2316",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-9yrj-3734~u7ca",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-02-01T00:00:00.000",
+"count": "1092",
+"rate": "4.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a2im~caf6-sxs9",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-05-01T00:00:00.000",
+"count": "962",
+"rate": "3.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-a3jq~b2u5_chfi",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-04-01T00:00:00.000",
+"count": "2354",
+"rate": "8.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a4dg.d2ey.ikyd",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-05-01T00:00:00.000",
+"count": "2444",
+"rate": "8.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a52q~frqs-wzck",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-10-01T00:00:00.000",
+"count": "2289",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a5ns.5khg~ubt8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-08-01T00:00:00.000",
+"count": "1725",
+"rate": "6.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-a6kh.2yzg_3n49",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "4043",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-a6vd~pftx_bfax",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-03-01T00:00:00.000",
+"count": "3677",
+"rate": "13.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-aaca_n4zf.xvsv",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-06-01T00:00:00.000",
+"count": "3720",
+"rate": "13.50000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-aaxd-u4u7~bisd",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-02-01T00:00:00.000",
+"count": "4805",
+"rate": "19.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ad78~v3jw~r58w",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-05-01T00:00:00.000",
+"count": "4376",
+"rate": "15.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ae9u_wi82.ziqv",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-10-01T00:00:00.000",
+"count": "5261",
+"rate": "18.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ae9x_hjdk.6p9k",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "2344",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-aezh-kshn_trf4",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-01-01T00:00:00.000",
+"count": "8797",
+"rate": "30.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-af3d_mxze_5jtf",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-12-01T00:00:00.000",
+"count": "1769",
+"rate": "6.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-aim9.7dw8.u4g9",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-09-01T00:00:00.000",
+"count": "4232",
+"rate": "15.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-aj5y.xkh2.r3v4",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-10-01T00:00:00.000",
+"count": "1220",
+"rate": "4.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ajps.jqcn~b2hd",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-05-01T00:00:00.000",
+"count": "2347",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-apu2_w9dw~3esw",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-04-01T00:00:00.000",
+"count": "1331",
+"rate": "4.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-apyt-weta~qp2y",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "26031",
+"rate": "7.800000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-aqqa.5sid.vb25",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-04-01T00:00:00.000",
+"count": "3246",
+"rate": "12.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-arjc~xq8t~sv2u",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-05-01T00:00:00.000",
+"count": "1591",
+"rate": "5.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-askt_hkap_xa2y",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-06-01T00:00:00.000",
+"count": "4121",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-asvc~ftwa_eccf",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-05-01T00:00:00.000",
+"count": "1802",
+"rate": "6.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-atea_dpv7~epck",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-03-01T00:00:00.000",
+"count": "2362",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-axvm-yeh8~9vah",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-10-01T00:00:00.000",
+"count": "1446",
+"rate": "5.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ay9e~uxd5~w3ri",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-03-01T00:00:00.000",
+"count": "2149",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-b3ht~d4kv_c4pb",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-06-01T00:00:00.000",
+"count": "2005",
+"rate": "7.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-b9bs-yva6-bmsk",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-06-01T00:00:00.000",
+"count": "4271",
+"rate": "15.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bb3h~4kd4-zmui",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-08-01T00:00:00.000",
+"count": "4416",
+"rate": "15.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bca4.kmrj~89eb",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-11-01T00:00:00.000",
+"count": "3962",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bcr7.tmgw.sphw",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-04-01T00:00:00.000",
+"count": "5694",
+"rate": "20.70000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-bhm3-uu9u-2fe9",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-03-01T00:00:00.000",
+"count": "2152",
+"rate": "7.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bidd-fsxz-xaqu",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-02-01T00:00:00.000",
+"count": "2149",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bj9s-ejzs.k8p6",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-11-01T00:00:00.000",
+"count": "1609",
+"rate": "5.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bkc5.kjvf-9que",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-03-01T00:00:00.000",
+"count": "6232",
+"rate": "21.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-bkvy~e7ip.4n9f",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-05-01T00:00:00.000",
+"count": "8419",
+"rate": "29.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bpyn~qhns-57bb",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-12-01T00:00:00.000",
+"count": "2155",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bpzm.j9p2_s6z7",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-05-01T00:00:00.000",
+"count": "4185",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-btze-3nbd~ima7",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-12-01T00:00:00.000",
+"count": "2209",
+"rate": "7.800000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-bumh_8i37.x6r7",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-06-01T00:00:00.000",
+"count": "1769",
+"rate": "6.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-buv9.jczc.2q4f",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-05-01T00:00:00.000",
+"count": "4322",
+"rate": "15.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bvya_9m5a_uugf",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-11-01T00:00:00.000",
+"count": "1148",
+"rate": "4.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bwjc.x8az_cdhk",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-05-01T00:00:00.000",
+"count": "4323",
+"rate": "15.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-bz2q-4rtj.5dcq",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-06-01T00:00:00.000",
+"count": "3847",
+"rate": "14.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-c2rw-5hrs-axi9",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-06-01T00:00:00.000",
+"count": "1576",
+"rate": "5.700000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-c4dd_5xtx_bce2",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "1703",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-c5rq-f84f_65gj",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-04-01T00:00:00.000",
+"count": "1638",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-c65e.hxx9_mw7r",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-11-01T00:00:00.000",
+"count": "1904",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-c69m.gvwb_v4a2",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-06-01T00:00:00.000",
+"count": "977",
+"rate": "3.500000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-cae9-25tj-6p7n",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-01-01T00:00:00.000",
+"count": "3784",
+"rate": "13.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-cn6i-umkz.n4ht",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-01-01T00:00:00.000",
+"count": "48204",
+"rate": "14.50000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-cssy~zie5-idwb",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-03-01T00:00:00.000",
+"count": "4244",
+"rate": "14.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-curs~cwzz_infp",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-09-01T00:00:00.000",
+"count": "1827",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-cwfb_tvwq_d43p",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "20162",
+"rate": "6.000000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-cz2i-nyxs_vpq5",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-11-01T00:00:00.000",
+"count": "1370",
+"rate": "5.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-d4sp~uaex_d4zg",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "26328",
+"rate": "7.900000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-d5db~vrqv_p922",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "24849",
+"rate": "7.500000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-d7es~4cq4.u86s",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-09-01T00:00:00.000",
+"count": "2210",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-db7m~yyue~m8pe",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-06-01T00:00:00.000",
+"count": "2166",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ddcs.ej92_p7sb",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "15364",
+"rate": "4.600000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-detf_ffny~7j9p",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-02-01T00:00:00.000",
+"count": "3545",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dh9b_ra84.jh8c",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-04-01T00:00:00.000",
+"count": "1742",
+"rate": "6.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-djmr-8din_pjdr",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-02-01T00:00:00.000",
+"count": "3652",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dk4d_3da8-ac7m",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-11-01T00:00:00.000",
+"count": "2156",
+"rate": "7.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dkbi~gkrd~w95z",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-11-01T00:00:00.000",
+"count": "3804",
+"rate": "13.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dmbq.zt85.v2f5",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-05-01T00:00:00.000",
+"count": "2358",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-dnp2-9ims~nfsr",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-03-01T00:00:00.000",
+"count": "3475",
+"rate": "12.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dq7b.q9gr~4vb9",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-08-01T00:00:00.000",
+"count": "2077",
+"rate": "7.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dse5~qpjs-75f6",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-02-01T00:00:00.000",
+"count": "833",
+"rate": "3.200000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-dtgg~zav8.5urr",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "1957",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dy2h_nk9e_w5ng",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-03-01T00:00:00.000",
+"count": "3888",
+"rate": "13.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-dz8m_vf3c.em79",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-10-01T00:00:00.000",
+"count": "3293",
+"rate": "11.60000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-e5sw~78by_8czi",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-01-01T00:00:00.000",
+"count": "923",
+"rate": "3.200000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-e7za-ph4t.zusk",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-11-01T00:00:00.000",
+"count": "5138",
+"rate": "18.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-e9du.r42v.c7km",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-01-01T00:00:00.000",
+"count": "45222",
+"rate": "13.60000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-eapc~4h5v~f2m8",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-08-01T00:00:00.000",
+"count": "4342",
+"rate": "15.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-eh2i-3mb3-uqfn",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-09-01T00:00:00.000",
+"count": "1401",
+"rate": "5.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ehd2.btcx-kcm9",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-08-01T00:00:00.000",
+"count": "4292",
+"rate": "15.10000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ei4a.d95p-ifi2",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-07-01T00:00:00.000",
+"count": "40666",
+"rate": "11.90000000000000",
+"type": "TTM",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-eiej.ahxx.iasi",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-11-01T00:00:00.000",
+"count": "1944",
+"rate": "7.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-eivn~26f5~3u5g",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-08-01T00:00:00.000",
+"count": "1272",
+"rate": "4.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-em93_ursb~w3is",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-03-01T00:00:00.000",
+"count": "8768",
+"rate": "31.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-eq2z-xqxf-ur6f",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-05-01T00:00:00.000",
+"count": "1967",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-eqzj-tim9-vwxu",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "2147",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ermv.62vw.jx7j",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-09-01T00:00:00.000",
+"count": "1609",
+"rate": "5.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-esns_3kwb.aw3t",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-07-01T00:00:00.000",
+"count": "1932",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-eux7~tmpn_pak3",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-02-01T00:00:00.000",
+"count": "3424",
+"rate": "12.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ewmh_6y3f-42sf",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-04-01T00:00:00.000",
+"count": "4194",
+"rate": "15.20000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-f38n_pksv.wrep",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-12-01T00:00:00.000",
+"count": "3829",
+"rate": "13.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-f4z2_py2v.h3f7",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-02-01T00:00:00.000",
+"count": "1976",
+"rate": "7.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-f52f_zwpv.yijc",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "27300",
+"rate": "8.199999999999999",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-f93n_7tur~c57z",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-03-01T00:00:00.000",
+"count": "3320",
+"rate": "11.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-f9e2-an79_guqw",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "2148",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fah4~z69h~kgpb",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-07-01T00:00:00.000",
+"count": "1417",
+"rate": "5.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-faih_hcmm-74mp",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-08-01T00:00:00.000",
+"count": "1096",
+"rate": "3.900000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-fbtg~h3pd_pcym",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-08-01T00:00:00.000",
+"count": "1844",
+"rate": "6.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fbwb~z54i-fypk",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-10-01T00:00:00.000",
+"count": "2327",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fcm4_n9t2~63te",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-09-01T00:00:00.000",
+"count": "1264",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fdnj.zjt7-ah5x",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-07-01T00:00:00.000",
+"count": "2394",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fdph_gi4g_qwu5",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-02-01T00:00:00.000",
+"count": "3719",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-fgqr~9ekc-idmg",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-09-01T00:00:00.000",
+"count": "3577",
+"rate": "13.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fiym~n3pg~379x",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-04-01T00:00:00.000",
+"count": "8159",
+"rate": "29.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fj84-53xs.gr6i",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-03-01T00:00:00.000",
+"count": "4089",
+"rate": "14.10000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-fjs9-uk5k~b4gt",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-06-01T00:00:00.000",
+"count": "1770",
+"rate": "6.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fpb7-mmni_qkmc",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-01-01T00:00:00.000",
+"count": "64780",
+"rate": "19.30000000000000",
+"type": "year",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-fqmi_ruy6~f8gt",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-06-01T00:00:00.000",
+"count": "1185",
+"rate": "4.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-fqvg-fr7y_b3cg",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-12-01T00:00:00.000",
+"count": "1803",
+"rate": "6.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fs7y~xinv-vas8",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-11-01T00:00:00.000",
+"count": "2198",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fuw7-9mz9-6mub",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-04-01T00:00:00.000",
+"count": "1643",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fuyx-qu64~d3a8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-03-01T00:00:00.000",
+"count": "1932",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fvsc-dhmq-fnqh",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-11-01T00:00:00.000",
+"count": "1832",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fvu4~8mm7_ig2j",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-10-01T00:00:00.000",
+"count": "4278",
+"rate": "15.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fwn2_7vj3~nzup",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "48183",
+"rate": "14.50000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-fzkx~j3vh_h3u5",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-03-01T00:00:00.000",
+"count": "1529",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-g34n.r8zi-63un",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-09-01T00:00:00.000",
+"count": "3945",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-g3eh-w6ww-pntf",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-08-01T00:00:00.000",
+"count": "5303",
+"rate": "18.60000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-g3pm-vhjw.wuwb",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "2119",
+"rate": "7.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-g85j.pym6.mbih",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-03-01T00:00:00.000",
+"count": "2438",
+"rate": "8.600000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-gbq6_tjyv~rpbs",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-03-01T00:00:00.000",
+"count": "2085",
+"rate": "7.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gcg2.unze_jc4q",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-10-01T00:00:00.000",
+"count": "3300",
+"rate": "11.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ge6e~4w2u-jh2v",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2026-05-01T00:00:00.000",
+"count": "60496",
+"rate": "17.70000000000000",
+"type": "TTM",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "June, 2025 to May, 2026"
+},
+{
+":id": "row-geg9_9be5-hfg2",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-11-01T00:00:00.000",
+"count": "3972",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-gevr-dngm.seqn",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-01-01T00:00:00.000",
+"count": "4072",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gf9k~7rsb~3k6u",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-12-01T00:00:00.000",
+"count": "8205",
+"rate": "29.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ggen-gux6_fzj4",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-01-01T00:00:00.000",
+"count": "3882",
+"rate": "13.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ggut~9aw6-gku8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-01-01T00:00:00.000",
+"count": "1235",
+"rate": "4.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ghee~cgjf-uhv2",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "4049",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-girr_q638_iy88",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-06-01T00:00:00.000",
+"count": "4087",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gjj5-akm6~tw9y",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "2354",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-gp26-2tk6~8g9y",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "48078",
+"rate": "14.10000000000000",
+"type": "TTM",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-gs6b_445t~4ygx",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-05-01T00:00:00.000",
+"count": "6737",
+"rate": "23.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gs6v_intv~djmj",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-03-01T00:00:00.000",
+"count": "3792",
+"rate": "13.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gsh9.nczm_swzi",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-06-01T00:00:00.000",
+"count": "1870",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gsu2~asmh_g8af",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-03-01T00:00:00.000",
+"count": "3576",
+"rate": "12.60000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-gttp.reqv.8sbc",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "11550",
+"rate": "3.400000000000000",
+"type": "TTM",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-guzu_y9yt-pm25",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-05-01T00:00:00.000",
+"count": "9029",
+"rate": "32.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-gv4h_pkkz.7bsc",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "1269",
+"rate": "4.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-h2bq.49bh_6wkm",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-03-01T00:00:00.000",
+"count": "1412",
+"rate": "5.000000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-h2kz-ayqs.ge6f",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-05-01T00:00:00.000",
+"count": "2350",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-h5nh-78mp_dg95",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-11-01T00:00:00.000",
+"count": "3432",
+"rate": "12.50000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-h6cd-kxeu_4pct",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-02-01T00:00:00.000",
+"count": "2152",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-h6e6~347f.suvn",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-05-01T00:00:00.000",
+"count": "9021",
+"rate": "31.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-h8w2.r6jk-7wg9",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-07-01T00:00:00.000",
+"count": "4193",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-h9xh~52pi.duy4",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-01-01T00:00:00.000",
+"count": "87302",
+"rate": "26.30000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ha7r.mcma_avf5",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "22830",
+"rate": "6.800000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-he54_5x25-sxva",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-04-01T00:00:00.000",
+"count": "8848",
+"rate": "32.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hhqx-edvu_fnxr",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "17927",
+"rate": "5.400000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hi64~nhef-ym79",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-07-01T00:00:00.000",
+"count": "8946",
+"rate": "31.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hi7i.imaq~gn4w",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-02-01T00:00:00.000",
+"count": "1124",
+"rate": "4.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-hnaj-2w2a_szkx",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-05-01T00:00:00.000",
+"count": "3700",
+"rate": "13.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hr5m_9cun-8y69",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "4148",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hsp3~5e2f~88m6",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-01-01T00:00:00.000",
+"count": "6066",
+"rate": "21.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hugn.7j4w.imgp",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-06-01T00:00:00.000",
+"count": "4126",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hukr~jgig.dmw6",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-10-01T00:00:00.000",
+"count": "986",
+"rate": "3.500000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-hv42_byur~78s8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-06-01T00:00:00.000",
+"count": "1853",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hv9g_t33w-rshj",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-12-01T00:00:00.000",
+"count": "9045",
+"rate": "32.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hve2~tmie-2f5y",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-06-01T00:00:00.000",
+"count": "2360",
+"rate": "8.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hvjh.bq3t.gfe4",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-09-01T00:00:00.000",
+"count": "2300",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hwcb-dpma~tiz5",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-09-01T00:00:00.000",
+"count": "5180",
+"rate": "18.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hx4q~aafr.mh9q",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-09-01T00:00:00.000",
+"count": "1746",
+"rate": "6.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-hy96_f2ku.qb3z",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-03-01T00:00:00.000",
+"count": "1282",
+"rate": "4.400000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-hyqp_bsaq-gymu",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-03-01T00:00:00.000",
+"count": "1837",
+"rate": "6.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-i27r~9wtf-xf78",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-02-01T00:00:00.000",
+"count": "2095",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-i2jt-tanx_nesn",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-07-01T00:00:00.000",
+"count": "2378",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-i5r2_uxmg_gb69",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-07-01T00:00:00.000",
+"count": "2400",
+"rate": "8.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-i6dk-6iza_d6k9",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-04-01T00:00:00.000",
+"count": "2067",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-i6ds_vd6r_y2p5",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-11-01T00:00:00.000",
+"count": "3919",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-i9jq.uxbm.9q36",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-02-01T00:00:00.000",
+"count": "1002",
+"rate": "4.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-i9tq~st23~j2xj",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-07-01T00:00:00.000",
+"count": "2205",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ia77.nwqu-jeaf",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-12-01T00:00:00.000",
+"count": "1711",
+"rate": "6.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-iap4_2u3f~nn4b",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-04-01T00:00:00.000",
+"count": "3245",
+"rate": "11.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ig7y_ubjb_sixm",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-06-01T00:00:00.000",
+"count": "6570",
+"rate": "23.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ihb3_tmvg-pvkd",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-09-01T00:00:00.000",
+"count": "2282",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ihdk-zehc_6jwh",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-12-01T00:00:00.000",
+"count": "3840",
+"rate": "13.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-iikr-frcx-9vdk",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-09-01T00:00:00.000",
+"count": "1647",
+"rate": "6.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ik9n-x5uc.z9mt",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-04-01T00:00:00.000",
+"count": "2349",
+"rate": "8.500000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ikm8-aaam_wn98",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-04-01T00:00:00.000",
+"count": "4029",
+"rate": "14.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-in6v~edqz-smqx",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-03-01T00:00:00.000",
+"count": "4046",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-itup.sc33-gfh5",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-07-01T00:00:00.000",
+"count": "2239",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-iuv6~7ri6-d93h",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-12-01T00:00:00.000",
+"count": "3898",
+"rate": "13.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-iyhq~6b67.83gt",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-03-01T00:00:00.000",
+"count": "1064",
+"rate": "3.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-iyiq~hhv6~jf6v",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2026-05-01T00:00:00.000",
+"count": "4898",
+"rate": "16.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-iyje~npbi~3896",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-11-01T00:00:00.000",
+"count": "4752",
+"rate": "17.30000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-izfr-7vde_bh2i",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "2318",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-j3rx_8bhf~vqic",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-02-01T00:00:00.000",
+"count": "1356",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-j4tb.t76r~2c8j",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-11-01T00:00:00.000",
+"count": "2300",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-j5aw.sh5t~dadd",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-01-01T00:00:00.000",
+"count": "5095",
+"rate": "18.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-j68s.79rb_76e6",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-07-01T00:00:00.000",
+"count": "4386",
+"rate": "15.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-j6zj_zqax~vdur",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-07-01T00:00:00.000",
+"count": "4207",
+"rate": "14.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-j7jd_p5qt_nqz3",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-05-01T00:00:00.000",
+"count": "5390",
+"rate": "19.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-j8iz~ynct_4w2i",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-04-01T00:00:00.000",
+"count": "2064",
+"rate": "7.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jchg_nvdy_a9vt",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-09-01T00:00:00.000",
+"count": "1648",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jdzn.yc2y.tqh3",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-06-01T00:00:00.000",
+"count": "2119",
+"rate": "7.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jgue.ik2c~5auu",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-06-01T00:00:00.000",
+"count": "3960",
+"rate": "14.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jiud.epp9-mjss",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-08-01T00:00:00.000",
+"count": "3857",
+"rate": "13.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jkp5.s268~gjhs",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-04-01T00:00:00.000",
+"count": "1799",
+"rate": "6.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jqb7-eiq3.tzeq",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-10-01T00:00:00.000",
+"count": "1717",
+"rate": "6.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-jttx.4m4w-bkn8",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-11-01T00:00:00.000",
+"count": "7886",
+"rate": "28.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-k22a-23yr.w82r",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-12-01T00:00:00.000",
+"count": "3682",
+"rate": "12.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-k7fk.8ag4.kdb3",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-01-01T00:00:00.000",
+"count": "3982",
+"rate": "14.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-k97n.ia3t.xqiz",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-01-01T00:00:00.000",
+"count": "44447",
+"rate": "13.30000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kg8v.fwvz-z2e5",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "967",
+"rate": "3.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-kkdv~ixgg-tqgy",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-04-01T00:00:00.000",
+"count": "1444",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-knc9_mbfi-975q",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "1122",
+"rate": "3.900000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-knrj.u2v3-2enk",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-01-01T00:00:00.000",
+"count": "42348",
+"rate": "12.60000000000000",
+"type": "year",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-kpnd~6yga-vck4",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-01-01T00:00:00.000",
+"count": "65712",
+"rate": "20.00000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kq3t_kfmn_k5rg",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-12-01T00:00:00.000",
+"count": "2213",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kqwg~rjsz.ws7i",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "19651",
+"rate": "5.900000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-krcq~8ve8~ejyq",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-05-01T00:00:00.000",
+"count": "2061",
+"rate": "7.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ks5h.2cdd_e632",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-01-01T00:00:00.000",
+"count": "46728",
+"rate": "14.00000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ksa5~cruu.i3yj",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-12-01T00:00:00.000",
+"count": "2138",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ku6k-bbn5-i9t9",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-11-01T00:00:00.000",
+"count": "2015",
+"rate": "7.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kwns.j6q6-e4zs",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-11-01T00:00:00.000",
+"count": "1625",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kx2m-y8fu-rjac",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-10-01T00:00:00.000",
+"count": "7672",
+"rate": "27.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-kzbs~94wh.sq2w",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-11-01T00:00:00.000",
+"count": "1369",
+"rate": "5.000000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-m2bn~cmy8~wuie",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "49067",
+"rate": "14.70000000000000",
+"type": "year",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-m6d2.aahx~irn2",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-04-01T00:00:00.000",
+"count": "3372",
+"rate": "12.00000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-m8qu~esv2_n5fm",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-08-01T00:00:00.000",
+"count": "2326",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-m9uw-u8mi~rbeg",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-05-01T00:00:00.000",
+"count": "2184",
+"rate": "7.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-m9vs_2rf3-dke2",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-07-01T00:00:00.000",
+"count": "2325",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mc8x~xb7u.9y54",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "45979",
+"rate": "13.90000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mcv6-pqpw-5d63",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-08-01T00:00:00.000",
+"count": "3478",
+"rate": "12.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mdwx~t4kx~myvc",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-10-01T00:00:00.000",
+"count": "1280",
+"rate": "4.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mi95.a9qq-n3x3",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-11-01T00:00:00.000",
+"count": "1483",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mic4~zcyd_t7zs",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-08-01T00:00:00.000",
+"count": "1455",
+"rate": "5.100000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-mjbt_w3qz.jrwk",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-07-01T00:00:00.000",
+"count": "1342",
+"rate": "4.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mjjy~n72f.sxvp",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-09-01T00:00:00.000",
+"count": "3908",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mkvr~mpgz-dm4r",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-02-01T00:00:00.000",
+"count": "5473",
+"rate": "21.30000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-mn4d.m7jt.cyau",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-05-01T00:00:00.000",
+"count": "1533",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-mn9p_7syx.drpt",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "24292",
+"rate": "7.300000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mnm6.ucg4.bx95",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-11-01T00:00:00.000",
+"count": "3704",
+"rate": "13.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mtci~c3ni~y32r",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-04-01T00:00:00.000",
+"count": "1886",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-mtcm-e29n.wbkk",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-11-01T00:00:00.000",
+"count": "3800",
+"rate": "13.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-n6ej~p8rk.3s4i",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-11-01T00:00:00.000",
+"count": "8417",
+"rate": "30.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-n929-nggj-x94w",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-08-01T00:00:00.000",
+"count": "4081",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nc7b_fkky~cxpd",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "15641",
+"rate": "4.600000000000000",
+"type": "TTM",
+"data_as_of": "2026-12-07T00:00:00.000",
+"ttm_date_range": "August, 2025 to July, 2026"
+},
+{
+":id": "row-ndai~a935.e3qf",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-05-01T00:00:00.000",
+"count": "4118",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nij5.83f3_5ckj",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-10-01T00:00:00.000",
+"count": "4060",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-niz7-piba-cji6",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "27593",
+"rate": "8.199999999999999",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nkns~sce3~uabu",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-09-01T00:00:00.000",
+"count": "4770",
+"rate": "17.30000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-nm29_avdm-fgfa",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-09-01T00:00:00.000",
+"count": "7728",
+"rate": "28.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nnwq-a2yx-mah5",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-07-01T00:00:00.000",
+"count": "4386",
+"rate": "15.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-npd4~f4zv_c3wf",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-05-01T00:00:00.000",
+"count": "3465",
+"rate": "11.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-npqc-gc3w-9v6x",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-11-01T00:00:00.000",
+"count": "3226",
+"rate": "12.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-npyw.njgt.u8j3",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-07-01T00:00:00.000",
+"count": "2358",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nqc5~a2j9-i3kq",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-06-01T00:00:00.000",
+"count": "2400",
+"rate": "8.500000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-nts3_yru5_pksv",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-02-01T00:00:00.000",
+"count": "2157",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nuxg~m728~ctuk",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "47511",
+"rate": "14.50000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-nz4s~6w2a_8x3w",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-03-01T00:00:00.000",
+"count": "1954",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-p3yj~sama_54a7",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-01-01T00:00:00.000",
+"count": "100134",
+"rate": "29.90000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-p45i.yfpk.zxjw",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-03-01T00:00:00.000",
+"count": "948",
+"rate": "3.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-p4ri.rrea.xfyi",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-04-01T00:00:00.000",
+"count": "3973",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-p5tj.c6yt~vq5z",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-07-01T00:00:00.000",
+"count": "2119",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-p6zt-zgc4~5vsm",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-06-01T00:00:00.000",
+"count": "1302",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-pbx8.rj7p-6apj",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-08-01T00:00:00.000",
+"count": "1882",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pd4n.mpfa~pwy4",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-06-01T00:00:00.000",
+"count": "8480",
+"rate": "31.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pd8d~i5dt_k7qb",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-12-01T00:00:00.000",
+"count": "3948",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pfwy-7scm-xtyg",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-02-01T00:00:00.000",
+"count": "1818",
+"rate": "7.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pg8q.s6ka~8wfr",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-11-01T00:00:00.000",
+"count": "1516",
+"rate": "5.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pg9p-zafg_6t82",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-02-01T00:00:00.000",
+"count": "1411",
+"rate": "5.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pj6s.mjfs.5k7m",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-01-01T00:00:00.000",
+"count": "102110",
+"rate": "30.80000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pkif.4f27_kbza",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-08-01T00:00:00.000",
+"count": "2293",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pmhr~5hya-mi8x",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-07-01T00:00:00.000",
+"count": "6423",
+"rate": "22.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pn72_rrhg.kyvz",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-06-01T00:00:00.000",
+"count": "5613",
+"rate": "20.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-pnnx.3kdy.gs7n",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-04-01T00:00:00.000",
+"count": "3813",
+"rate": "14.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pt6r.qfv8_3mbj",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-05-01T00:00:00.000",
+"count": "1953",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ptz3_eyta.3a8v",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-10-01T00:00:00.000",
+"count": "4043",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pw6m-69rg_4axr",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-08-01T00:00:00.000",
+"count": "8767",
+"rate": "30.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-pzfj.unkx_tkvw",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-01-01T00:00:00.000",
+"count": "3338",
+"rate": "11.50000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-pzib.pb9t~3pqq",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "17271",
+"rate": "5.200000000000000",
+"type": "year",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-q36y_bume.q7sn",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-03-01T00:00:00.000",
+"count": "2288",
+"rate": "8.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-q387-danf.a5b8",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-12-01T00:00:00.000",
+"count": "3559",
+"rate": "12.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qdv9-822s.x9nh",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-12-01T00:00:00.000",
+"count": "1482",
+"rate": "5.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qeah-p6fr.23xb",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-08-01T00:00:00.000",
+"count": "8944",
+"rate": "31.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qhjz.wiji.wpzy",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-01-01T00:00:00.000",
+"count": "4097",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qj47-pysh.p2ym",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-07-01T00:00:00.000",
+"count": "1729",
+"rate": "6.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qqns~k57b.ywdp",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-11-01T00:00:00.000",
+"count": "1021",
+"rate": "3.700000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-qqyy.v9zp~e9wp",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-03-01T00:00:00.000",
+"count": "6965",
+"rate": "24.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qstp_4igc_gu7m",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-04-01T00:00:00.000",
+"count": "2058",
+"rate": "7.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qtb5~uheu~qvtq",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-03-01T00:00:00.000",
+"count": "6794",
+"rate": "24.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-quxf_3rks~km6g",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-05-01T00:00:00.000",
+"count": "5667",
+"rate": "19.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-qvnz.yb7b~3qqa",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-12-01T00:00:00.000",
+"count": "1935",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qyjc_498m-zqdw",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-12-01T00:00:00.000",
+"count": "1283",
+"rate": "4.500000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-qzp6~827c~acq8",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-12-01T00:00:00.000",
+"count": "2166",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-qzv8_ihhw-qg39",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-10-01T00:00:00.000",
+"count": "4003",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-r4nm_hgqc~8eqp",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-09-01T00:00:00.000",
+"count": "4253",
+"rate": "15.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-r5jh-sg7x.mz4w",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-10-01T00:00:00.000",
+"count": "4024",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-r5v5~3c4h.kgy7",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-01-01T00:00:00.000",
+"count": "20958",
+"rate": "6.300000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-r8sc.r6gv-5krc",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-03-01T00:00:00.000",
+"count": "3414",
+"rate": "11.80000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-r9c4-djfj.6jv4",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-02-01T00:00:00.000",
+"count": "3151",
+"rate": "12.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rbkq.b75w_vwq7",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-03-01T00:00:00.000",
+"count": "8904",
+"rate": "31.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rca8-mj63_tgq5",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-12-01T00:00:00.000",
+"count": "1509",
+"rate": "5.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rcxg.bvvq-2x3d",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-05-01T00:00:00.000",
+"count": "3685",
+"rate": "13.00000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-regi-zdwb_gfcz",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-12-01T00:00:00.000",
+"count": "7451",
+"rate": "26.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-renm.phrk-qt5m",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-03-01T00:00:00.000",
+"count": "2291",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rgm3_f5t8~68e7",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2026-07-01T00:00:00.000",
+"count": "1287",
+"rate": "4.400000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-rhv2_4qui-qs8q",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-10-01T00:00:00.000",
+"count": "6969",
+"rate": "24.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ri4u-p426~wj3r",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-01-01T00:00:00.000",
+"count": "3599",
+"rate": "12.70000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-riq9-kaub~ys7h",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-12-01T00:00:00.000",
+"count": "2191",
+"rate": "7.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rja8-33ms-haqg",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-10-01T00:00:00.000",
+"count": "3781",
+"rate": "13.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rk9y.346n~rtbz",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-05-01T00:00:00.000",
+"count": "2325",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rksa_5g9f-n48v",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "14414",
+"rate": "4.400000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rmf7_tp6w~hbhz",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "24576",
+"rate": "7.400000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ruti.2e6m.qwum",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "1574",
+"rate": "5.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-rwj6~9nuu.h2hi",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-08-01T00:00:00.000",
+"count": "7858",
+"rate": "28.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ry7z.2vbm.7rbs",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-02-01T00:00:00.000",
+"count": "6928",
+"rate": "26.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ryp9-9zsi.zt5j",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "49476",
+"rate": "14.80000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-s3dg_c8kd.r893",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-05-01T00:00:00.000",
+"count": "4269",
+"rate": "15.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-s3qz~w7xr_8g4i",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-03-01T00:00:00.000",
+"count": "1528",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-s4e9-rkp5_4qkq",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-08-01T00:00:00.000",
+"count": "1993",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-s5pv_yrh5_rnht",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-11-01T00:00:00.000",
+"count": "2154",
+"rate": "7.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-s9dz_3h98~tnia",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-12-01T00:00:00.000",
+"count": "1159",
+"rate": "4.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-saut_wknq-ed9n",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-04-01T00:00:00.000",
+"count": "7529",
+"rate": "27.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-scba.kxxn_3a7i",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2026-04-01T00:00:00.000",
+"count": "4702",
+"rate": "16.70000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-sed6.suhp.qxx5",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-10-01T00:00:00.000",
+"count": "1878",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-sev9~vk6z.6kp8",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-12-01T00:00:00.000",
+"count": "3811",
+"rate": "13.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-sfjn~q2x5-ir8d",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-03-01T00:00:00.000",
+"count": "1686",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-sk4v-e6jh.unw8",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-09-01T00:00:00.000",
+"count": "8441",
+"rate": "30.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-spdb_3rt5-9i6g",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2020-03-01T00:00:00.000",
+"count": "1258",
+"rate": "4.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-spsf-2bgi_rmum",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-02-01T00:00:00.000",
+"count": "3264",
+"rate": "12.70000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-sqa3.b24w.f7qf",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-01-01T00:00:00.000",
+"count": "48830",
+"rate": "14.70000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-squh_rrxu_rz4j",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-02-01T00:00:00.000",
+"count": "1321",
+"rate": "5.100000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ss9n.fa55~n7s3",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-10-01T00:00:00.000",
+"count": "4077",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-sw6g.5gzi_325j",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-10-01T00:00:00.000",
+"count": "4815",
+"rate": "16.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-swu6_kjrh.uss2",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-01-01T00:00:00.000",
+"count": "74831",
+"rate": "22.30000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-t25i-3k79.dbng",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-04-01T00:00:00.000",
+"count": "4023",
+"rate": "14.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-t2hn~wftv-72m7",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-06-01T00:00:00.000",
+"count": "4260",
+"rate": "15.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-t3ci-y777_tdqe",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-09-01T00:00:00.000",
+"count": "3412",
+"rate": "12.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-t3wx~5hyc_vjey",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-02-01T00:00:00.000",
+"count": "6003",
+"rate": "22.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-t4ps-7y9h~6wsw",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2026-02-01T00:00:00.000",
+"count": "3634",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-t5ag_6qyg-5rxg",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2024-11-01T00:00:00.000",
+"count": "2231",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-t7eg-biyi-a8mt",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "19141",
+"rate": "5.800000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-taww_7x52_cxhq",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-07-01T00:00:00.000",
+"count": "8965",
+"rate": "31.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tbfn~ku4r~uksi",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-07-01T00:00:00.000",
+"count": "1713",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tcqu~nwrr.zkpx",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-10-01T00:00:00.000",
+"count": "3955",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-tf8k.49yx~cprc",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "27032",
+"rate": "8.100000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-thn3~iy7x_v8hr",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-02-01T00:00:00.000",
+"count": "3564",
+"rate": "13.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tiru-evjf~vtwz",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-08-01T00:00:00.000",
+"count": "1275",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tjdz~s8h9.sz6e",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-07-01T00:00:00.000",
+"count": "4168",
+"rate": "14.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tkxt-tvxb~gk3e",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-06-01T00:00:00.000",
+"count": "8639",
+"rate": "31.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tnh8~fa9y.8mgm",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-06-01T00:00:00.000",
+"count": "3944",
+"rate": "14.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tqrv_945r_ddur",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2026-04-01T00:00:00.000",
+"count": "891",
+"rate": "3.200000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-tv97_jn82_ch72",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-01-01T00:00:00.000",
+"count": "8538",
+"rate": "30.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-txa7.jg82_e6f4",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-09-01T00:00:00.000",
+"count": "5452",
+"rate": "20.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ty9v.ttvd_wrhf",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-12-01T00:00:00.000",
+"count": "1715",
+"rate": "6.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-tyka_9eyf~y9hn",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-04-01T00:00:00.000",
+"count": "5138",
+"rate": "19.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-u4k6.m2rc.x4rr",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-12-01T00:00:00.000",
+"count": "1912",
+"rate": "6.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-u65b~zrpi~hx82",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2020-03-01T00:00:00.000",
+"count": "3952",
+"rate": "14.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ub36-t4m2.s2br",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-03-01T00:00:00.000",
+"count": "3996",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ueji_nys3-3yh8",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-06-01T00:00:00.000",
+"count": "4001",
+"rate": "14.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-uhm4~awfa~zwms",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-12-01T00:00:00.000",
+"count": "1393",
+"rate": "4.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-uhtw-gvyg.im2a",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-01-01T00:00:00.000",
+"count": "1702",
+"rate": "6.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ujgi.8zdn-i3st",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "12857",
+"rate": "3.800000000000000",
+"type": "year",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-umik_a4cb.7y7r",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-05-01T00:00:00.000",
+"count": "1180",
+"rate": "4.100000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-upq7_dstk.xazb",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-07-01T00:00:00.000",
+"count": "1205",
+"rate": "4.200000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-uw7c-7rq7.bdwu",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-04-01T00:00:00.000",
+"count": "1091",
+"rate": "4.000000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-uwna-xcej-3vx5",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-06-01T00:00:00.000",
+"count": "1424",
+"rate": "5.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-uyc9-bzmf_vzpa",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-06-01T00:00:00.000",
+"count": "4050",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-v47f-seuc.ijxf",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-07-01T00:00:00.000",
+"count": "2408",
+"rate": "8.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-v4ff-rfi8.brqm",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-11-01T00:00:00.000",
+"count": "5807",
+"rate": "21.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vb4j.c6wb-x3mv",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2025-07-01T00:00:00.000",
+"count": "5619",
+"rate": "19.80000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-vbcr~j3ib_iidt",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-08-01T00:00:00.000",
+"count": "1751",
+"rate": "6.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vfpk_9hkm_jq7f",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-04-01T00:00:00.000",
+"count": "1480",
+"rate": "5.400000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-vfxp-2e8c_duuj",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-03-01T00:00:00.000",
+"count": "4161",
+"rate": "14.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vg46_sgfv_ewci",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2020-09-01T00:00:00.000",
+"count": "2056",
+"rate": "7.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vg97~epkg_2eq8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "1514",
+"rate": "5.300000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-vitq_dn8t~ht6s",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-04-01T00:00:00.000",
+"count": "1263",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vj3m~2abv-meyi",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2025-09-01T00:00:00.000",
+"count": "1005",
+"rate": "3.700000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-vqwr.bazs~9sxw",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-07-01T00:00:00.000",
+"count": "4276",
+"rate": "15.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vse9-ewwq~d237",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2026-01-01T00:00:00.000",
+"count": "5074",
+"rate": "17.50000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-vtk9~ty98-x7s8",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-10-01T00:00:00.000",
+"count": "1869",
+"rate": "6.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vtsw.e7hk.uj5c",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-02-01T00:00:00.000",
+"count": "7344",
+"rate": "28.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vu8t-tauq_ey33",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-01-01T00:00:00.000",
+"count": "7513",
+"rate": "26.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vvvz-6i8z-d5h3",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-06-01T00:00:00.000",
+"count": "8501",
+"rate": "30.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-vwxy~mqw7-vae9",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-01-01T00:00:00.000",
+"count": "28060",
+"rate": "8.400000000000000",
+"type": "year",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-w7gw_bn9q~ihpq",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-08-01T00:00:00.000",
+"count": "3711",
+"rate": "13.00000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-wbhe-wtq7_g4m5",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-03-01T00:00:00.000",
+"count": "4159",
+"rate": "14.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wbuu~egfh.cga6",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-04-01T00:00:00.000",
+"count": "9071",
+"rate": "33.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wee8_dyms-t6cb",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-07-01T00:00:00.000",
+"count": "1973",
+"rate": "7.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-weex_7qxd~45fp",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2020-06-01T00:00:00.000",
+"count": "2245",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wfmv.zsvu.ixyt",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-09-01T00:00:00.000",
+"count": "2066",
+"rate": "7.500000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wgfk_4p7y-yjuq",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-02-01T00:00:00.000",
+"count": "1434",
+"rate": "5.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wi3s.zmhm~r5ch",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2021-05-01T00:00:00.000",
+"count": "8882",
+"rate": "31.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wm6m.ryzb_h8y8",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-05-01T00:00:00.000",
+"count": "4091",
+"rate": "14.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wnkw_tajs.bfve",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-06-01T00:00:00.000",
+"count": "7743",
+"rate": "28.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wtah-d557_af2r",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "3833",
+"rate": "13.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wte7~s2js.mm2g",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-02-01T00:00:00.000",
+"count": "3640",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wxuw.cib5~zt7y",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-10-01T00:00:00.000",
+"count": "8640",
+"rate": "30.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wybm_q45y.e478",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-02-01T00:00:00.000",
+"count": "1817",
+"rate": "7.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-wyny~sxp7_znqj",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-02-01T00:00:00.000",
+"count": "8143",
+"rate": "31.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-x29h.tsy3~d26c",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-04-01T00:00:00.000",
+"count": "1645",
+"rate": "6.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-x2eu.8hes-k5ce",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2026-05-01T00:00:00.000",
+"count": "2390",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-x5cc.6hjr.u8yw",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-05-01T00:00:00.000",
+"count": "1902",
+"rate": "6.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-x65j-kmqr_kiad",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2024-04-01T00:00:00.000",
+"count": "6706",
+"rate": "24.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-x98c.xfnq.ykgi",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2023-11-01T00:00:00.000",
+"count": "3644",
+"rate": "13.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-x9mq.afhd.5rqh",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2023-05-01T00:00:00.000",
+"count": "2063",
+"rate": "7.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xa5w~x72v.hc8a",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-08-01T00:00:00.000",
+"count": "4351",
+"rate": "15.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xaik_hums_j2h2",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2023-09-01T00:00:00.000",
+"count": "4166",
+"rate": "15.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xapp.vhfx-q86y",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2024-05-01T00:00:00.000",
+"count": "1398",
+"rate": "4.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xhgx.vkp7_x54u",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2019-09-01T00:00:00.000",
+"count": "1248",
+"rate": "4.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xhhc-jmyn~bmmh",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2024-02-01T00:00:00.000",
+"count": "1552",
+"rate": "5.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xi2h_rtdw.a2jj",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-12-01T00:00:00.000",
+"count": "3887",
+"rate": "13.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xiws_mtcs~upz7",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-02-01T00:00:00.000",
+"count": "8039",
+"rate": "31.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xnwy~2qc7~ta28",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-06-01T00:00:00.000",
+"count": "2221",
+"rate": "8.100000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xqd6_ufbb~ai42",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-07-01T00:00:00.000",
+"count": "4341",
+"rate": "15.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xtcc.5u9w.wt6k",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2019-03-01T00:00:00.000",
+"count": "1467",
+"rate": "5.300000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xtiw.bibi.h58c",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "48824",
+"rate": "14.60000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xvqu~t6ya_vxsm",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-06-01T00:00:00.000",
+"count": "3426",
+"rate": "12.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xx7v-k38u-69yb",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-02-01T00:00:00.000",
+"count": "1831",
+"rate": "7.200000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xxj4-3pmt~gtc2",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-01-01T00:00:00.000",
+"count": "4036",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-xzcg.se6u~22mm",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-11-01T00:00:00.000",
+"count": "3926",
+"rate": "14.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-y2ck-kkvi-74t9",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-01-01T00:00:00.000",
+"count": "23941",
+"rate": "7.300000000000000",
+"type": "year",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-y8az_bbvp_zkt7",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-12-01T00:00:00.000",
+"count": "5934",
+"rate": "21.30000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-y9m9.pi5m_uv98",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2023-11-01T00:00:00.000",
+"count": "7267",
+"rate": "26.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-y9sh.azbm~etie",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2021-04-01T00:00:00.000",
+"count": "3722",
+"rate": "13.60000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ydwu-9766_2p94",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-04-01T00:00:00.000",
+"count": "3553",
+"rate": "12.90000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-yebm_jqdw_av5y",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-07-01T00:00:00.000",
+"count": "4367",
+"rate": "15.40000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-yjme-qrwx.52yf",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2023-03-01T00:00:00.000",
+"count": "1426",
+"rate": "5.000000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-yp89-6qme_8fhq",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2025-07-01T00:00:00.000",
+"count": "1598",
+"rate": "5.600000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-ysd8.fh7k~bjeg",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-12-01T00:00:00.000",
+"count": "3286",
+"rate": "11.60000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-yxwh.me8w_b9sq",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2023-01-01T00:00:00.000",
+"count": "2397",
+"rate": "8.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-yysb.ur97-wzu4",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2021-10-01T00:00:00.000",
+"count": "1913",
+"rate": "6.800000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-z38s_idqk-rmxb",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-07-01T00:00:00.000",
+"count": "1880",
+"rate": "6.600000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-z43z~q7rw.cfwf",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2024-04-01T00:00:00.000",
+"count": "4155",
+"rate": "15.10000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-z6v4~s72x-qsiv",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2021-10-01T00:00:00.000",
+"count": "2302",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-z7i5.5q8x_fmi5",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2019-09-01T00:00:00.000",
+"count": "3378",
+"rate": "12.50000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-z8xv.fuvs~zws6",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2020-07-01T00:00:00.000",
+"count": "8059",
+"rate": "28.70000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zaaj-k2h6_pxpf",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2022-08-01T00:00:00.000",
+"count": "8747",
+"rate": "30.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zb5g~p9g3_yvqy",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2019-08-01T00:00:00.000",
+"count": "4181",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zbgi~2fpr~qysp",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2022-11-01T00:00:00.000",
+"count": "3900",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zbr7-ikit-kmn4",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-06-01T00:00:00.000",
+"count": "4233",
+"rate": "15.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-zc7c-wbra-q36g",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2024-10-01T00:00:00.000",
+"count": "3672",
+"rate": "12.90000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zdf4~gzm5_zgn7",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-07-01T00:00:00.000",
+"count": "3417",
+"rate": "11.80000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-zdm2-jhem~vgpv",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2021-05-01T00:00:00.000",
+"count": "4220",
+"rate": "15.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zf8a.7f3w.hxhj",
+"geoid": "USA",
+"intent": "All_Suicide",
+"period": "2025-09-01T00:00:00.000",
+"count": "4073",
+"rate": "14.80000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-zfj4.js2v-yicb",
+"geoid": "USA",
+"intent": "Drug_OD",
+"period": "2019-06-01T00:00:00.000",
+"count": "5400",
+"rate": "20.00000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zg64_tikh~d37k",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2022-10-01T00:00:00.000",
+"count": "2097",
+"rate": "7.400000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-ziyc_8m5n.cv3t",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2019-11-01T00:00:00.000",
+"count": "1869",
+"rate": "6.900000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zk66~6aeq.5jdd",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2025-07-01T00:00:00.000",
+"count": "3830",
+"rate": "13.50000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-znjj_sk9e_2bfc",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-06-01T00:00:00.000",
+"count": "3494",
+"rate": "12.40000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-zppg_m6ra.jtqq",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2022-10-01T00:00:00.000",
+"count": "4019",
+"rate": "14.20000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zqrt~be5d.hrqt",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2022-02-01T00:00:00.000",
+"count": "2105",
+"rate": "8.199999999999999",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zs74~n58j_png5",
+"geoid": "USA",
+"intent": "All_Homicide",
+"period": "2021-09-01T00:00:00.000",
+"count": "2269",
+"rate": "8.300000000000001",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zuqj_kmuj_vhp7",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2026-02-01T00:00:00.000",
+"count": "3032",
+"rate": "11.60000000000000",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-zv84-jf6r.vz8n",
+"geoid": "USA",
+"intent": "FA_Homicide",
+"period": "2022-01-01T00:00:00.000",
+"count": "1625",
+"rate": "5.700000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+},
+{
+":id": "row-zvu8-xmmi_iwks",
+"geoid": "USA",
+"intent": "FA_Suicide",
+"period": "2025-08-01T00:00:00.000",
+"count": "2507",
+"rate": "8.800000000000001",
+"type": "month",
+"data_as_of": "2026-12-07T00:00:00.000"
+},
+{
+":id": "row-zwpy.uti2.i8jd",
+"geoid": "USA",
+"intent": "FA_Deaths",
+"period": "2020-08-01T00:00:00.000",
+"count": "4157",
+"rate": "14.80000000000000",
+"type": "month",
+"data_as_of": "2026-06-22T00:00:00.000"
+}
+]

@@ -776,6 +776,7 @@ KNOWN_DATASETS: tuple[str, ...] = (
     "dec2000sf3",
     "dec1990stf1",
     "dec1990stf3",
+    "dec1980stf3",
 )
 
 

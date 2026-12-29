@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
@@ -22,8 +23,15 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Protocol
 
+from data_ingestion_toolbox.analytics_export.catalog import (
+    CATALOG_DIRECTORY,
+    CATALOG_NAME,
+    alternates,
+    build_catalog,
+)
 from data_ingestion_toolbox.analytics_export.decimals import widest_decimal
 from data_ingestion_toolbox.analytics_export.manifest import (
+    MANIFEST_DIRECTORY,
     DatasetState,
     Manifest,
     PartitionFile,
@@ -33,7 +41,11 @@ from data_ingestion_toolbox.analytics_export.manifest import (
 from data_ingestion_toolbox.analytics_export.registry import Dataset
 from data_ingestion_toolbox.analytics_export.target import (
     DATA_DIRECTORY,
+    UNPUBLISHED_DIRECTORY,
+    SUPERSEDED_DIRECTORY,
     DirectoryTarget,
+    ExportTargetError,
+    announce_placing_again,
     open_target,
     sha256_of,
 )
@@ -42,10 +54,32 @@ LOGGER = logging.getLogger(__name__)
 
 EXPORT_ROOT_SETTING = "ANALYTICS_EXPORT_ROOT"
 SCRATCH_SETTING = "ANALYTICS_SCRATCH_DIR"
+MEMORY_LIMIT_SETTING = "ANALYTICS_DUCKDB_MEMORY_LIMIT"
+THREADS_SETTING = "ANALYTICS_DUCKDB_THREADS"
+#: DuckDB's own memory while a partition is staged, hashed and written. The
+#: export process peaks at about this much: measured on the FBI history
+#: files of 2026-12-21 (0.6 to 7.7 million rows, 0.5 to 2.6 GB of CSV), it
+#: peaked at 2.1 to 4.1 GB with 4GB and 4 threads, the old setting, and at
+#: 1.07 to 1.12 GB with 1GB and 2 threads, taking 2.1 to 2.4 times as long.
+#: Above the limit DuckDB spills to the scratch folder, so a larger
+#: partition is slower, not refused. The stack shares the PC with other
+#: work (`stack-memory-cap`), so the default is the small one; give a run
+#: more with `--memory-limit` or `ANALYTICS_DUCKDB_MEMORY_LIMIT`.
+DEFAULT_MEMORY_LIMIT = "1GB"
+DEFAULT_THREADS = 2
+_MEMORY_LIMIT = re.compile(
+    r"^[0-9]+(\.[0-9]+)?\s*(KB|MB|GB|KiB|MiB|GiB)$", re.IGNORECASE
+)
 #: Per-dataset checkpoints, so a run that stops part way through a large
 #: dataset resumes at the next partition instead of reading it all again.
 PROGRESS_DIRECTORY = "progress"
 _CHECKPOINT_EVERY = 10
+#: One verified copy per line: data path, byte count and SHA-256, tab-separated.
+WRITTEN_LIST = f"{PROGRESS_DIRECTORY}/files_written.txt"
+#: A data file's name: the fingerprint of its rows. Only a file so named,
+#: at a path a manifest of this root or the export's list of written files records, is the
+#: export's to move (`_recorded`); anything else is left where it is.
+_OWN_FILE = re.compile(r"[0-9a-f]{32}\.parquet")
 #: The folder name Hive readers (DuckDB, Polars, pyarrow) take as a null key.
 NULL_PARTITION = "__HIVE_DEFAULT_PARTITION__"
 
@@ -69,6 +103,9 @@ class GoldReader(Protocol):
 
     def publisher_state(self, schema: str) -> tuple[str | None, str | None] | None:
         """(source watermark, publication time) of a source, or `None`."""
+
+    # Optional: `live_publisher_state(schema)`, the same pair from the
+    # source's own view, asked for when `publisher_state` goes backwards.
 
     def columns(
         self, dataset: Dataset, only: Mapping[str, str] | None = None
@@ -111,6 +148,10 @@ class DatasetOutcome:
 class ExportSummary:
     snapshot_id: str | None
     outcomes: list[DatasetOutcome] = field(default_factory=list)
+    #: Why the catalog in place does not name the current snapshot, when a
+    #: build failed and the run's last try did too. The caller must fail.
+    #: `None` when it is in place, or only held open by another program.
+    catalog_error: str | None = None
 
     @property
     def files_written(self) -> int:
@@ -149,11 +190,12 @@ def export_datasets(
     *,
     full: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-    memory_limit: str = "4GB",
-    threads: int = 4,
+    memory_limit: str = DEFAULT_MEMORY_LIMIT,
+    threads: int | str = DEFAULT_THREADS,
     scratch_directory: str | Path | None = None,
     only: Mapping[str, str] | None = None,
     keep_going: bool = False,
+    catalog: Callable[..., Path] = build_catalog,
 ) -> ExportSummary:
     """Bring the files in line with gold, rewriting nothing that is unchanged.
 
@@ -168,30 +210,56 @@ def export_datasets(
     reader's timeout) is recorded as `failed` with its reason and the run
     goes on to the next; nothing of it is published, and its checkpoint is
     kept. Without it, the first failure stops the run.
+
+    A run that stopped is put right by the next one, whatever that run then
+    exports (`_settle`): nothing but the files on disk and the current
+    manifest says what is left to do. A new file is written to `unpublished/`
+    and enters `data/` only as its manifest is published, and a replaced
+    file leaves `data/` only once the catalog in place names the snapshot
+    that replaced it, so the catalog never names a file that is gone (rule
+    10). When the catalog is held open by another program the files wait;
+    when its build fails, `catalog_error` says so and the caller must fail.
     """
     import duckdb
 
+    memory_limit = check_memory_limit(memory_limit)
+    threads = check_threads(threads)
+
     target = open_target(root)
     target.root.mkdir(parents=True, exist_ok=True)
+    target.report_temporaries(PROGRESS_DIRECTORY, MANIFEST_DIRECTORY, CATALOG_DIRECTORY)
+    announce_placing_again()
     # Scratch is local and outside the root (rule 8): converting a partition
     # is many small writes, and the root may be a network share.
     scratch = Path(
         tempfile.mkdtemp(prefix="analytics-export-", dir=scratch_directory or None)
     )
-    engine = duckdb.connect()
-    engine.execute(f"SET memory_limit = '{memory_limit}'")
-    engine.execute(f"SET threads = {int(threads)}")
-    engine.execute(f"SET temp_directory = '{(scratch / 'duckdb').as_posix()}'")
+    engines: list[Any] = []
+
+    def engine() -> Any:
+        """DuckDB, started for the first dataset that is read: a run that
+        skips every dataset (most hourly runs) does not start it."""
+        if not engines:
+            engines.append(duckdb.connect())
+            engines[0].execute(f"SET memory_limit = '{memory_limit}'")
+            engines[0].execute(f"SET threads = {int(threads)}")
+            engines[0].execute(
+                f"SET temp_directory = '{(scratch / 'duckdb').as_posix()}'"
+            )
+        return engines[0]
 
     current = read_current_manifest(target)
     started = now()
     snapshot_id = started.strftime("%Y%m%dT%H%M%SZ")
     summary = ExportSummary(snapshot_id=None)
     try:
+        settled, summary.catalog_error = _settle(catalog, target, current)
         for dataset in datasets:
             prior = current.datasets.get(dataset.key) if current else None
-            reader.begin()
             try:
+                # Inside the try: a database that is gone fails this dataset
+                # under keep_going, as a failed query does.
+                reader.begin()
                 state, outcome = _export_dataset(
                     engine,
                     reader,
@@ -221,6 +289,14 @@ def export_datasets(
             summary.outcomes.append(outcome)
             if state is None:
                 continue
+            try:
+                _promote(target, state)
+            except ExportTargetError as error:
+                if not keep_going:
+                    raise
+                outcome.status = "failed"
+                outcome.error = str(error)
+                continue
             datasets_now = dict(current.datasets) if current else {}
             datasets_now[dataset.key] = state
             current = Manifest(
@@ -229,19 +305,265 @@ def export_datasets(
                 datasets=datasets_now,
             )
             publish_manifest(target, current)
-            _finish_progress(target, dataset)
-            # Rule 10: after the pointer names the new files, the replaced
-            # ones leave `data/`, so a folder read returns current gold.
-            _move_replaced_aside(target, dataset, state)
+            _finish_progress(target, dataset.key)
             summary.snapshot_id = snapshot_id
+            if _stray_files(target, current, state):
+                # The whole root when an earlier dataset's files still wait.
+                settled, summary.catalog_error = _settle(
+                    catalog, target, current, state if settled else None
+                )
+        if not settled:  # one more try for what waits
+            settled, summary.catalog_error = _settle(catalog, target, current)
     finally:
-        engine.close()
+        for started in engines:
+            started.close()
         shutil.rmtree(scratch, ignore_errors=True)
     return summary
 
 
+def _staged(path: str) -> str:
+    """Where a data file waits until a manifest names it."""
+    return UNPUBLISHED_DIRECTORY + path[len(DATA_DIRECTORY) :]
+
+
+def _promote(target: DirectoryTarget, state: DatasetState) -> None:
+    """Check the entire dataset before the first move. Never replace a live file."""
+    ready = []
+    for item in state.files:
+        staged = _staged(item.path)
+        waiting = target.exists(staged)
+        if waiting:
+            _verify(target, staged, item)
+        if target.exists(item.path):
+            _verify(target, item.path, item)
+        elif waiting:
+            ready.append(staged)
+        else:
+            raise AnalyticsExportError(
+                f"{item.path} is gone; is another export running?"
+            )
+    for staged in ready:
+        target.move(staged, DATA_DIRECTORY)
+
+
+def _settle(
+    catalog: Callable[..., Path],
+    target: DirectoryTarget,
+    manifest: Manifest | None,
+    state: DatasetState | None = None,
+) -> tuple[bool, str | None]:
+    """Bring the catalog and `data/` in line with `manifest`: at the start
+    of every run for the whole root, and for one dataset (`state`) after it
+    is published. Returns (in line?, the catalog build's error if it failed).
+
+    The catalog comes first. While the one in place does not name
+    `manifest` (held open, or its build failed), no file moves: it may
+    still name a file this would move. Repeating this is harmless.
+    """
+    error = None
+    # Before the catalog, and whether or not it can be built: a pass that
+    # was published must not be resumed by a later one.
+    unfinished = set() if state else _unfinished_files(target, manifest)
+    try:
+        in_place = (
+            _catalog_in_place(catalog, target, manifest)
+            if manifest is not None
+            else not alternates(target.root)
+        )
+    except Exception as failure:  # the files and manifest stand without it
+        LOGGER.error("the catalog could not be built: %s", failure)
+        in_place, error = False, f"{type(failure).__name__}: {failure}"
+    if in_place:
+        _move_replaced_aside(target, manifest, state, unfinished)
+    else:
+        LOGGER.warning("no file leaves data/ until the catalog is in place")
+    return in_place, error
+
+
+def install_catalog(
+    root: str | Path, catalog: Callable[..., Path] = build_catalog
+) -> Any:
+    """Rebuild the catalog for the current snapshot, as a caller does at the
+    end of a run, and settle `data/` if that put it in place: an earlier
+    try in the same run may have failed and left replaced files waiting."""
+    target = open_target(root)
+    built = catalog(target.root)
+    main = target.root / CATALOG_DIRECTORY / CATALOG_NAME
+    if built is not None and Path(built) == main and not alternates(target.root):
+        manifest = read_current_manifest(target)
+        _move_replaced_aside(
+            target, manifest, None, _unfinished_files(target, manifest)
+        )
+    return built
+
+
+def check_memory_limit(value: str) -> str:
+    """A DuckDB memory limit such as `1GB`, or a refusal. It is written into
+    a `SET` statement, so nothing else is accepted."""
+    text = str(value).strip()
+    if not _MEMORY_LIMIT.match(text):
+        raise AnalyticsExportError(
+            f"memory limit {value!r} is not a size such as 512MB or 2GB"
+        )
+    return text
+
+
+def check_threads(value: int | str) -> int:
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        count = 0
+    if count < 1:
+        raise AnalyticsExportError(f"threads {value!r} is not a whole number from 1")
+    return count
+
+
+def _catalog_in_place(
+    catalog: Callable[..., Path], target: DirectoryTarget, manifest: Manifest
+) -> bool:
+    """Rebuild the catalog for `manifest`; True once it is the catalog in
+    place, False when the old one is held open and the new one was left
+    beside it. A build that fails raises."""
+    built = catalog(target.root, manifest=manifest)
+    if Path(built) != target.root / CATALOG_DIRECTORY / CATALOG_NAME:
+        return False
+    # An older catalog a reader still holds open names the replaced files.
+    return not alternates(target.root)
+
+
+def _stray_files(
+    target: DirectoryTarget, manifest: Manifest | None, state: DatasetState | None
+) -> list[str]:
+    """Files under `data/` (one dataset's, given `state`) named as the
+    export names its files that `manifest` does not name. Windows aliases
+    can protect a live file, never establish ownership of a stray."""
+    states = manifest.datasets.values() if manifest else ()
+    root = target.root.absolute().as_posix().removeprefix("//?/").casefold()
+
+    def live_name(path: str) -> str:
+        path = path.replace("\\", "/").removeprefix("//?/").casefold()
+        path = path.removeprefix(root.rstrip("/") + "/")
+        return "/".join(part.rstrip(". ") for part in path.split("/"))
+
+    named = {live_name(item.path) for each in states for item in each.files}
+    folder = f"{DATA_DIRECTORY}/{state.source}/{state.dataset}" if state else ""
+    return [
+        path
+        for path in target.files(folder or DATA_DIRECTORY)
+        if path.casefold() not in named and _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
+    ]
+
+
+def unrecorded_files(root: str | Path) -> list[str]:
+    """Files under `data/` named like the export's that the snapshot does
+    not name and no record of this root says the export wrote. They are
+    left where they are, so a reader of the folder (not of the catalog or
+    the manifest) counts their rows; the caller reports them."""
+    target = open_target(root)
+    strays = _stray_files(target, read_current_manifest(target), None)
+    unknown = sorted(set(strays) - _recorded(target, strays)) if strays else []
+    for path in unknown:
+        LOGGER.warning("%s is not a file this export wrote; left in data/", path)
+    return unknown
+
+
+def _recorded(target: DirectoryTarget, paths: Sequence[str]) -> set[str]:
+    """Match each physical candidate independently, including staging mirrors.
+
+    Legacy path-only entries prove nothing by themselves. A checkpoint or
+    historical manifest can still identify the bytes of an older export.
+    """
+    wanted = set(paths)
+    found: set[str] = set()
+
+    def check(path: str, size: int, digest: str) -> None:
+        if not path.startswith(DATA_DIRECTORY + "/"):
+            return
+        for place in (path, _staged(path)):
+            if (
+                place in wanted
+                and place not in found
+                and target.matches(place, size, digest)
+            ):
+                found.add(place)
+
+    for line in (target.read_text(WRITTEN_LIST) or "").splitlines():
+        fields = line.split("\t")
+        if len(fields) == 3 and fields[1].isdecimal():
+            check(fields[0], int(fields[1]), fields[2])
+    for name in target.files(PROGRESS_DIRECTORY):
+        if found == wanted:
+            return found
+        if name.endswith(".json"):
+            progress = _unfinished(target, Path(name).stem)
+            if progress:
+                for item in progress["files"]:
+                    check(item["path"], item["bytes"], item["sha256"])
+    for name in reversed(target.files(MANIFEST_DIRECTORY)):
+        if found == wanted:
+            break
+        if not name.endswith(".json"):
+            continue
+        try:
+            previous = Manifest.from_json(target.read_text(name) or "{}")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # not a manifest
+        if name == f"{MANIFEST_DIRECTORY}/{previous.snapshot_id}.json":
+            for state in previous.datasets.values():
+                for item in state.files:
+                    check(item.path, item.bytes, item.sha256)
+    return found
+
+
+def skip_decision(
+    reader: GoldReader,
+    target: DirectoryTarget,
+    dataset: Dataset,
+    prior: DatasetState | None,
+    *,
+    full: bool = False,
+    only: Mapping[str, str] | None = None,
+) -> tuple[tuple[str | None, str | None] | None, bool]:
+    """(publication state, skip?) for one dataset: rule 5, step 1. The
+    export and `--dry-run` both ask this, so a dry run reports what a run
+    with the same flags would do. Call it inside `reader.begin()`."""
+    only = dict(only or {})
+    for name in only:
+        if name not in dataset.partition_by:
+            raise AnalyticsExportError(
+                f"{dataset.key} is not partitioned by {name!r}; it cannot be "
+                "limited by it."
+            )
+    published = (
+        reader.publisher_state(dataset.publisher_schema)
+        if dataset.publisher_schema
+        else None
+    )
+    if published is not None and prior is not None and _older(published, prior):
+        # A copy older than what this dataset was exported at (the hourly
+        # run reads the glossary's copy, which can lag a command-line
+        # export of the live view). Ask the source's own view; only it may
+        # take the state back, as a real correction would.
+        live = getattr(reader, "live_publisher_state", None)
+        if live is not None:
+            published = live(dataset.publisher_schema)
+    watermark, published_at = published if published else (None, None)
+    skip = (
+        not full
+        and not only
+        and prior is not None
+        and prior.complete
+        and published is not None
+        and prior.registry_version == dataset.version
+        and (prior.source_watermark, prior.gold_published_at)
+        == (watermark, published_at)
+        and all(target.exists(item.path) for item in prior.files)
+    )
+    return published, skip
+
+
 def _export_dataset(
-    engine: Any,
+    start_engine: Callable[[], Any],
     reader: GoldReader,
     target: DirectoryTarget,
     scratch: Path,
@@ -253,31 +575,17 @@ def _export_dataset(
     snapshot_id: str,
     now: Callable[[], datetime],
 ) -> tuple[DatasetState | None, DatasetOutcome]:
-    published = (
-        reader.publisher_state(dataset.publisher_schema)
-        if dataset.publisher_schema
-        else None
+    published, skip = skip_decision(
+        reader, target, dataset, prior, full=full, only=only
     )
     watermark, published_at = published if published else (None, None)
-
-    # Rule 5, step 1: a source that has published nothing since is not read.
-    for name in only:
-        if name not in dataset.partition_by:
-            raise AnalyticsExportError(
-                f"{dataset.key} is not partitioned by {name!r}; it cannot be "
-                "limited by it."
-            )
-    if (
-        not full
-        and not only
-        and prior is not None
-        and prior.complete
-        and published is not None
-        and prior.registry_version == dataset.version
-        and (prior.source_watermark, prior.gold_published_at)
-        == (watermark, published_at)
-        and all(target.exists(item.path) for item in prior.files)
-    ):
+    if skip:
+        assert prior is not None
+        # Gold has published nothing since: a pass that stopped part way
+        # (a --full, or one the hourly copy has not caught up with) is
+        # abandoned, so no later pass resumes from rows read before today.
+        if _unfinished(target, dataset.key):
+            _finish_progress(target, dataset.key)
         return None, DatasetOutcome(dataset.key, "skipped", rows=prior.rows)
 
     signature = {
@@ -286,6 +594,7 @@ def _export_dataset(
         "gold_published_at": published_at,
         "only": dict(sorted(only.items())),
     }
+    engine = start_engine()
     progress = _read_progress(target, dataset, signature)
     if progress is not None:
         # Resuming: the columns were measured when this pass began.
@@ -310,6 +619,16 @@ def _export_dataset(
         and prior.columns == [list(c) for c in columns]
         and prior.partition_by == list(dataset.partition_by)
     )
+
+    if only and prior is not None and prior.files and not same_shape:
+        # A limited run keeps the other partitions' files only when they
+        # share its columns; otherwise the snapshot would name the chosen
+        # partitions alone and every other file would move to superseded/.
+        raise AnalyticsExportError(
+            f"{dataset.key}: a run limited by {dict(only)} would change the "
+            "dataset's columns or partitioning, which would drop every other "
+            "partition from the snapshot. Run it without --only."
+        )
 
     def chosen(keys: Mapping[str, Any]) -> bool:
         return all(str(keys[name]) == value for name, value in only.items())
@@ -337,7 +656,7 @@ def _export_dataset(
         if not chosen(keys):
             continue
         resumed = done.get(_keys_id(keys))
-        if resumed is not None and target.exists(resumed.path):
+        if resumed is not None and _intact(target, resumed):
             files.append(resumed)
             continue
         csv_path = scratch / "partition.csv"
@@ -376,15 +695,19 @@ def _export_dataset(
         )
         checksum = sha256_of(built)
         size = built.stat().st_size
-        if not target.exists(relative):
-            target.put_file(built, relative, sha256=checksum)
+        if _where(target, relative) is None:
+            # Not into data/: a reader of the folder would see these rows
+            # beside the ones they replace until the manifest is published.
+            target.put_file(
+                built,
+                _staged(relative),
+                sha256=checksum,
+                on_verified=lambda: target.append_line(
+                    WRITTEN_LIST, f"{relative}\t{size}\t{checksum}"
+                ),
+            )
             outcome.files_written += 1
             outcome.bytes_written += size
-        else:
-            # Same rows as a file already in place (an earlier run stopped
-            # before publishing). Its bytes are what the manifest records.
-            checksum = sha256_of(target.root / relative)
-            size = target.size(relative)
         files.append(
             PartitionFile(
                 keys=dict(keys),
@@ -397,6 +720,10 @@ def _export_dataset(
         )
         checkpoint(force=True)
 
+    # The whole pass, so a run that stops before the manifest is published
+    # resumes with nothing to read, and one that stops after it is known
+    # as published (`_unfinished_files`).
+    _write_progress(target, dataset, signature, columns, files, newest)
     paths_before = sorted(item.path for item in prior.files) if prior else None
     paths_after = sorted(item.path for item in files)
     if paths_before != paths_after:
@@ -427,8 +754,50 @@ def _export_dataset(
     return state, outcome
 
 
-def _progress_path(dataset: Dataset) -> str:
-    return f"{PROGRESS_DIRECTORY}/{dataset.key}.json"
+def _where(target: DirectoryTarget, path: str) -> str | None:
+    """Where a data file is: in `data/`, still in `unpublished/`, or nowhere."""
+    for place in (path, _staged(path)):
+        if target.exists(place):
+            return place
+    return None
+
+
+def _verify(target: DirectoryTarget, place: str, item: PartitionFile) -> None:
+    if not target.matches(place, item.bytes, item.sha256):
+        raise ExportTargetError(
+            f"{place} does not match the expected size and SHA-256; left in place"
+        )
+
+
+def _intact(target: DirectoryTarget, item: PartitionFile) -> bool:
+    """Resume only verified files. A different occupant is not ours to move."""
+    place = _where(target, item.path)
+    if place is None:
+        return False
+    _verify(target, place, item)
+    return True
+
+
+def _older(published: tuple[str | None, str | None], prior: DatasetState) -> bool:
+    """True when `published` is a publication time before the one the
+    dataset was last exported with, or has no time where that one had."""
+    then, now = prior.gold_published_at, published[1]
+    if not then or not now:
+        return bool(then)
+    try:
+        return datetime.fromisoformat(now) < datetime.fromisoformat(then)
+    except (TypeError, ValueError):
+        return False
+
+
+def _progress_path(key: str) -> str:
+    return f"{PROGRESS_DIRECTORY}/{key}.json"
+
+
+def _unfinished(target: DirectoryTarget, key: str) -> dict[str, Any] | None:
+    """The checkpoint of a pass over this dataset that has not finished."""
+    progress = json.loads(target.read_text(_progress_path(key)) or "{}")
+    return None if progress.get("complete", True) else progress
 
 
 def _read_progress(
@@ -436,13 +805,8 @@ def _read_progress(
 ) -> dict[str, Any] | None:
     """An unfinished pass over this dataset with the same source state, or
     `None`. A pass started before the source published again is not resumed."""
-    text = target.read_text(_progress_path(dataset))
-    if not text:
-        return None
-    progress = json.loads(text)
-    if progress.get("complete") or progress.get("signature") != dict(signature):
-        return None
-    return progress
+    progress = _unfinished(target, dataset.key)
+    return progress if progress and progress["signature"] == dict(signature) else None
 
 
 def _write_progress(
@@ -454,7 +818,7 @@ def _write_progress(
     newest: str | None,
 ) -> None:
     target.write_text(
-        _progress_path(dataset),
+        _progress_path(dataset.key),
         json.dumps(
             {
                 "signature": dict(signature),
@@ -468,10 +832,9 @@ def _write_progress(
     )
 
 
-def _finish_progress(target: DirectoryTarget, dataset: Dataset) -> None:
+def _finish_progress(target: DirectoryTarget, key: str) -> None:
     """Mark the pass finished. The file is replaced, not deleted."""
-    if target.read_text(_progress_path(dataset)) is not None:
-        target.write_text(_progress_path(dataset), json.dumps({"complete": True}))
+    target.write_text(_progress_path(key), json.dumps({"complete": True}))
 
 
 def _never_narrower(
@@ -598,15 +961,59 @@ def _exact_sum(engine: Any, name: str) -> Decimal | None:
 
 
 def _move_replaced_aside(
-    target: DirectoryTarget, dataset: Dataset, state: DatasetState
+    target: DirectoryTarget,
+    manifest: Manifest | None,
+    state: DatasetState | None,
+    unfinished: set[str],
 ) -> None:
-    """Move every file under this dataset's folder that the current snapshot
-    does not name into `superseded/`. That covers the files just replaced
-    and anything an interrupted run left behind. Nothing is deleted."""
-    current = {item.path for item in state.files}
-    for path in target.data_files(f"{dataset.source}/{dataset.name}"):
-        if path not in current:
-            LOGGER.info("%s moved to %s", path, target.move_aside(path))
+    """Make `data/` equal the snapshot. A file the manifest does not name
+    goes back to `unpublished/` when an unfinished pass wrote it (a run stopped
+    between moving it in and publishing), and to `superseded/` otherwise.
+    At the start of a run (`state` is None) the whole root is checked, and
+    staged files no unfinished pass names go to `superseded/` too. Only a
+    file the root's records name is moved (`_recorded`), and none is deleted."""
+    strays = _stray_files(target, manifest, state)
+    idle = [
+        path
+        for path in (() if state else target.files(UNPUBLISHED_DIRECTORY))
+        if _OWN_FILE.fullmatch(path.rsplit("/", 1)[-1])
+        and DATA_DIRECTORY + path[len(UNPUBLISHED_DIRECTORY) :] not in unfinished
+    ]
+    ours = _recorded(target, [*strays, *idle]) if strays or idle else set()
+    for path in strays:
+        if path in ours:
+            to = UNPUBLISHED_DIRECTORY if path in unfinished else SUPERSEDED_DIRECTORY
+            LOGGER.info("%s moved to %s", path, target.move(path, to))
+    for path in idle:
+        if path in ours:
+            target.move(path, SUPERSEDED_DIRECTORY)
+    left = len(strays) + len(idle) - len(ours)
+    if left:
+        LOGGER.warning(
+            "%d file(s) under data/ or unpublished/ that this export has no "
+            "record of writing were left where they are",
+            left,
+        )
+
+
+def _unfinished_files(target: DirectoryTarget, manifest: Manifest | None) -> set[str]:
+    """Paths the unfinished passes have written. A checkpoint whose files
+    are exactly the snapshot's is a pass that was published (the run
+    stopped before marking it) or one that changed nothing: it is marked
+    finished here, so no later pass resumes from what it read."""
+    paths: set[str] = set()
+    for name in target.files(PROGRESS_DIRECTORY):
+        key = name[len(PROGRESS_DIRECTORY) + 1 : -len(".json")]
+        progress = _unfinished(target, key) if name.endswith(".json") else None
+        if progress is None:
+            continue
+        listed = {item["path"] for item in progress["files"]}
+        state = manifest.datasets.get(key) if manifest else None
+        if state is not None and listed == {item.path for item in state.files}:
+            _finish_progress(target, key)
+        else:
+            paths |= listed
+    return paths
 
 
 def _partition_path(dataset: Dataset, keys: Mapping[str, Any], fingerprint: str) -> str:

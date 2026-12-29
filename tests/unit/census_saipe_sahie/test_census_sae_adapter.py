@@ -15,6 +15,10 @@ from pathlib import Path
 import httpx
 import pytest
 
+from data_ingestion_toolbox.census_saipe_sahie.capture import (
+    NewerYearPublishedError,
+    require_registry_is_current,
+)
 from data_ingestion_toolbox.census_saipe_sahie.client import (
     SaeFetchError,
     SaePayloadError,
@@ -27,6 +31,7 @@ from data_ingestion_toolbox.census_saipe_sahie.registry import (
     GEO_LEVELS,
     SAHIE,
     SAIPE,
+    SaeDataset,
     get_dataset,
 )
 from data_ingestion_toolbox.census_saipe_sahie.silver_census_sae.parse import (
@@ -307,3 +312,29 @@ def test_malformed_rows_and_payloads_are_quarantined_with_reasons() -> None:
         ).row_count
         == 0
     )
+
+
+@pytest.mark.parametrize("dataset", DATASETS, ids=[d.dataset_id for d in DATASETS])
+def test_a_year_newer_than_the_registry_is_reported(dataset: SaeDataset) -> None:
+    """Covers: ETL-054 -- a published year the registry does not list fails by name."""
+    newer = dataset.last_year + 1
+    served = _ScriptedClient(
+        [_response(200, _fixture(f"{dataset.dataset_id}_2023_us.json"))]
+    )
+    with pytest.raises(
+        NewerYearPublishedError, match=f"{dataset.dataset_id} {newer}"
+    ) as raised:
+        require_registry_is_current(dataset, config=_config(), client=served)
+    assert KEY not in str(raised.value)
+    [(_url, parameters)] = served.calls
+    assert (parameters["time"], parameters["for"]) == (str(newer), "us:*")
+
+    not_yet = _ScriptedClient([_response(204)])
+    require_registry_is_current(dataset, config=_config(), client=not_yet)
+    assert len(not_yet.calls) == 1
+    # Asking about the next year does not register it.
+    assert newer not in dataset.years
+
+    refused = _ScriptedClient([_response(400)])
+    with pytest.raises(SaeFetchError):
+        require_registry_is_current(dataset, config=_config(), client=refused)

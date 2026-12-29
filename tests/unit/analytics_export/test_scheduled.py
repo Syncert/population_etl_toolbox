@@ -40,6 +40,7 @@ class _Summary:
     snapshot_id: str | None
     outcomes: list[_Outcome] = field(default_factory=list)
     files_written: int = 0
+    catalog_error: str | None = None
 
     @property
     def failures(self) -> list[_Outcome]:
@@ -96,7 +97,10 @@ def test_the_first_run_is_full_and_records_it(tmp_path):
     export = _Export(
         _Summary("20261212T141700Z", [_Outcome("bls.series", "changed")], 3)
     )
+    leftover = tmp_path / f"{FULL_RECORD}.writing"
+    leftover.write_bytes(b"private")
     result, built = _run(tmp_path, export)
+    assert leftover.read_bytes() == b"private"
     assert export.calls[0]["full"] is True
     assert result.status == "exported" and result.full
     assert result.files_written == 3

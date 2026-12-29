@@ -10,7 +10,8 @@ SELECT 'VEHICLE_REGISTRATIONS'::TEXT AS source_code,
        'measure'::TEXT AS source_object_type,
        measure.measure_label::TEXT AS metric_display_name,
        measure.unit::TEXT AS units,
-       'source_fact'::TEXT AS measure_kind,
+       CASE WHEN measure.measure_id LIKE 'fhwa_mv1_state_sum:%'
+            THEN 'derived_summary' ELSE 'source_fact' END::TEXT AS measure_kind,
        served.valid_geo_grains,
        ARRAY['ANNUAL']::TEXT[] AS valid_time_grains,
        NULL::TEXT AS aggregation_characteristic,
@@ -24,7 +25,10 @@ SELECT 'VEHICLE_REGISTRATIONS'::TEXT AS source_code,
        served.publication_time,
        CASE measure.publisher
            WHEN 'wisdot_rpt28' THEN 'WisDOT DMV Report 28, registered vehicles by county and city/village/town'
-           ELSE 'FHWA Highway Statistics, Table MV-1, state motor-vehicle registrations'
+           ELSE CASE WHEN measure.measure_id LIKE 'fhwa_mv1_state_sum:%'
+                     THEN 'Sum of the 50 states and DC in FHWA Highway Statistics, Table MV-1 (derived)'
+                     ELSE 'FHWA Highway Statistics, Table MV-1, state motor-vehicle registrations'
+                END
        END::TEXT AS source_name,
        'government-statistics'::TEXT AS source_type,
        CASE measure.publisher

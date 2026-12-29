@@ -92,6 +92,11 @@ SOURCES: tuple[str, ...] = (
     "CDC_ILINET",
     "VEHICLE_REGISTRATIONS",
     "RELIGION_CENSUS",
+    "CMS_MARKETPLACE",
+    "AHRQ_MEPS_IC",
+    "BLS_ATUS",
+    "NYFED_HHDC",
+    "CDC_INJURY_DEATHS",
     "CENSUS_GOVFIN",
     "CENSUS_BPS",
     "BLS_QCEW",
@@ -1661,6 +1666,26 @@ _CDC_OBJECTS: tuple[WarehouseObject, ...] = (
 
 _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
     _obj(
+        "control.fbi_return_a_agency_code",
+        "control",
+        "FBI_UCR",
+        grain="ori7, agency_key",
+        lineage="raw_capture.response_capture, silver_fbi.agency_revision",
+        scope_method="owners of shared Return A prefixes from agency_codes.csv",
+        cadence="seeded with the first load, extended on crosswalk revision",
+        empty_behavior="empty until the first Return A identity load",
+    ),
+    _obj(
+        "control.fbi_return_a_dropped_line",
+        "control",
+        "FBI_UCR",
+        grain="capture_id, parser_contract, source_row_index",
+        lineage="raw_capture.response_capture",
+        scope_method="one decision per distinct dropped Return A line, retaining both physical hashes",
+        cadence="with each successful Return A year interpretation",
+        empty_behavior="empty when no year has required a pair decision",
+    ),
+    _obj(
         "control.fbi_return_a_year",
         "control",
         "FBI_UCR",
@@ -1669,6 +1694,16 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         scope_method="registered years (2015 through last year) of fbi_ucr/return_a",
         cadence="weekly (fbi_ucr_ingest); an unchanged file is not reloaded",
         empty_behavior="empty until the first Return A year is loaded",
+    ),
+    _obj(
+        "control.fbi_return_a_state_total",
+        "control",
+        "FBI_UCR",
+        grain="release_key, data_year, product_id, state_code",
+        lineage="control.fbi_return_a_year",
+        scope_method="every state of each loaded Return A year, both products",
+        cadence="weekly (fbi_ucr_ingest); written with its year",
+        empty_behavior="empty until a Return A year loads under parser contract v2",
     ),
     _obj(
         "silver_fbi.return_a_source_row",
@@ -1983,6 +2018,44 @@ _FBI_OBJECTS: tuple[WarehouseObject, ...] = (
         "in the transaction that publishes that product",
         cadence="per publication",
         empty_behavior="empty only before the first published release",
+    ),
+    _obj(
+        "gold_fbi.return_a_agency_usual",
+        "gold",
+        "FBI_UCR",
+        grain="release_key, ori, data_year",
+        lineage="silver_fbi.fact_crime_observation",
+        scope_method="every agency-year of a Return A release: the median of "
+        "its reported months in the other years within three (ADR-0012 "
+        "amendment, 2026-12-28), recomputed by "
+        "gold_fbi.refresh_return_a_low_reports when the release is published "
+        "and by gold_fbi.fill_county_rollups",
+        cadence="per publication",
+        empty_behavior="empty only before the first published Return A release",
+    ),
+    _obj(
+        "gold_fbi.return_a_low_report_month",
+        "gold",
+        "FBI_UCR",
+        grain="release_key, ori, period",
+        lineage="silver_fbi.fact_crime_observation, gold_fbi.return_a_agency_usual",
+        scope_method="the reported agency months at a tenth or less of a "
+        "judged usual month of 20 or more offenses",
+        cadence="per publication",
+        empty_behavior="empty when no agency month is far below its usual",
+    ),
+    _obj(
+        "gold_fbi.county_low_report_month",
+        "gold",
+        "FBI_UCR",
+        grain="product_id, release_key, geo_id, period",
+        lineage="gold_fbi.county_agency_rate_month, gold_fbi.return_a_agency_usual, "
+        "gold_fbi.return_a_low_report_month",
+        scope_method="county months whose contributing agencies far below "
+        "usual make up a tenth or more of their usual offenses, refreshed by "
+        "gold_fbi.refresh_county_agency_rate",
+        cadence="per publication",
+        empty_behavior="empty when no county month is flagged",
     ),
     _obj(
         "gold_fbi.product_refresh",
@@ -3340,6 +3413,537 @@ _RELIGION_CENSUS_OBJECTS: tuple[WarehouseObject, ...] = (
         scope_method="publisher view harvested into the glossary",
         cadence="per glossary harvest",
         empty_behavior="empty only before the first published release",
+    ),
+)
+
+# ---------------------------------------------------------------------------
+# HealthCare.gov plan premiums by county (CMS landscape files).
+# ---------------------------------------------------------------------------
+# American Time Use Survey series (BLS).
+# ---------------------------------------------------------------------------
+
+_BLS_ATUS_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.bls_atus_request",
+        "control",
+        "BLS_ATUS",
+        grain="run_id (one captured API request)",
+        lineage="raw_capture.response_capture",
+        scope_method="every batch and window of bls_atus/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_bls_atus.series_catalog",
+        "silver",
+        "BLS_ATUS",
+        grain="capture_id, series_id",
+        lineage="raw_capture.response_capture",
+        scope_method="BLS's catalog entry for every series an answer states",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_bls_atus.quarantine",
+        "silver",
+        "BLS_ATUS",
+        grain="capture_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="answers refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every answer was read",
+    ),
+    _obj(
+        "silver_bls_atus.fact_figure",
+        "silver",
+        "BLS_ATUS",
+        grain="series_id, year, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every national annual estimate of every registered series",
+        cadence="per replay",
+        empty_behavior="an estimate BLS does not publish (2020) is retained as missing with its footnote",
+    ),
+    _obj(
+        "gold_bls_atus.series_definition",
+        "gold",
+        "BLS_ATUS",
+        grain="metric_key (series_id)",
+        lineage="silver_bls_atus.series_catalog, control.bls_atus_request",
+        scope_method="the newest published catalog entry of each series",
+        cadence="per publication",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.observation_revision",
+        "gold",
+        "BLS_ATUS",
+        grain="metric_key, year, capture_id (published answers only)",
+        lineage="silver_bls_atus.fact_figure, control.bls_atus_request",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.observation_latest",
+        "gold",
+        "BLS_ATUS",
+        grain="metric_key, year (newest published)",
+        lineage="gold_bls_atus.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.measure_export",
+        "publisher",
+        "BLS_ATUS",
+        grain="source_object_key",
+        lineage="gold_bls_atus.series_definition",
+        scope_method="published series",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published answer",
+    ),
+    _obj(
+        "gold_bls_atus.metric_publisher",
+        "publisher",
+        "BLS_ATUS",
+        grain="source_object_key (metric_key)",
+        lineage="gold_bls_atus.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published answer",
+    ),
+)
+
+# ---------------------------------------------------------------------------
+# Employer health premiums (AHRQ, MEPS Insurance Component).
+# ---------------------------------------------------------------------------
+
+_AHRQ_MEPS_IC_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.ahrq_meps_ic_file",
+        "control",
+        "AHRQ_MEPS_IC",
+        grain="run_id (one captured file)",
+        lineage="raw_capture.response_capture",
+        scope_method="every file in ahrq_meps_ic/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_ahrq_meps_ic.figure_place",
+        "silver",
+        "AHRQ_MEPS_IC",
+        grain="capture_id, geo_id",
+        lineage="raw_capture.response_capture",
+        scope_method="each state and the nation a file covers",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_ahrq_meps_ic.quarantine",
+        "silver",
+        "AHRQ_MEPS_IC",
+        grain="capture_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="files refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every file was read",
+    ),
+    _obj(
+        "silver_ahrq_meps_ic.fact_figure",
+        "silver",
+        "AHRQ_MEPS_IC",
+        grain="metric_key, geo_id, survey_year, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every figure of every state and the nation",
+        cadence="per replay",
+        empty_behavior="a withheld figure and a state not shown are retained as missing with the reason",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.measure_definition",
+        "gold",
+        "AHRQ_MEPS_IC",
+        grain="metric_key",
+        scope_method="the measures of ahrq_meps_ic/measures.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.observation_revision",
+        "gold",
+        "AHRQ_MEPS_IC",
+        grain="metric_key, geo_id, year, capture_id (published files only)",
+        lineage="silver_ahrq_meps_ic.fact_figure, control.ahrq_meps_ic_file",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.observation_latest",
+        "gold",
+        "AHRQ_MEPS_IC",
+        grain="metric_key, geo_id, year (newest published)",
+        lineage="gold_ahrq_meps_ic.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.measure_export",
+        "publisher",
+        "AHRQ_MEPS_IC",
+        grain="source_object_key",
+        lineage="gold_ahrq_meps_ic.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_ahrq_meps_ic.metric_publisher",
+        "publisher",
+        "AHRQ_MEPS_IC",
+        grain="source_object_key (metric_key)",
+        lineage="gold_ahrq_meps_ic.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published file",
+    ),
+)
+
+# ---------------------------------------------------------------------------
+# Household debt (New York Fed Consumer Credit Panel / Equifax).
+# ---------------------------------------------------------------------------
+
+_NYFED_HHDC_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.nyfed_hhdc_file",
+        "control",
+        "NYFED_HHDC",
+        grain="run_id (one captured file)",
+        lineage="raw_capture.response_capture",
+        scope_method="every file in nyfed_hhdc/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_nyfed_hhdc.figure_place",
+        "silver",
+        "NYFED_HHDC",
+        grain="capture_id, geo_id",
+        lineage="raw_capture.response_capture",
+        scope_method="the nation, and each state a state workbook covers",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_nyfed_hhdc.quarantine",
+        "silver",
+        "NYFED_HHDC",
+        grain="capture_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="files refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every file was read",
+    ),
+    _obj(
+        "silver_nyfed_hhdc.fact_figure",
+        "silver",
+        "NYFED_HHDC",
+        grain="metric_key, geo_id, period_year, period_quarter, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every figure of every registered table",
+        cadence="per replay",
+        empty_behavior="a blank cell is retained as missing with not_published",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.measure_definition",
+        "gold",
+        "NYFED_HHDC",
+        grain="metric_key",
+        scope_method="the measures of nyfed_hhdc/measures.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.observation_revision",
+        "gold",
+        "NYFED_HHDC",
+        grain="metric_key, geo_id, year, quarter, capture_id (published files only)",
+        lineage="silver_nyfed_hhdc.fact_figure, control.nyfed_hhdc_file",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.observation_latest",
+        "gold",
+        "NYFED_HHDC",
+        grain="metric_key, geo_id, year, quarter (newest published)",
+        lineage="gold_nyfed_hhdc.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.measure_export",
+        "publisher",
+        "NYFED_HHDC",
+        grain="source_object_key",
+        lineage="gold_nyfed_hhdc.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_nyfed_hhdc.metric_publisher",
+        "publisher",
+        "NYFED_HHDC",
+        grain="source_object_key (metric_key)",
+        lineage="gold_nyfed_hhdc.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published file",
+    ),
+)
+
+# ---------------------------------------------------------------------------
+# Suicide, homicide and firearm injury deaths (CDC).
+# ---------------------------------------------------------------------------
+
+_CDC_INJURY_DEATHS_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.cdc_injury_deaths_snapshot",
+        "control",
+        "CDC_INJURY_DEATHS",
+        grain="run_id (one read of one dataset)",
+        lineage="raw_capture.response_capture",
+        scope_method="the county, state and national datasets of cdc_injury_deaths/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "control.cdc_injury_deaths_page",
+        "control",
+        "CDC_INJURY_DEATHS",
+        grain="run_id, page_number",
+        lineage="raw_capture.response_capture",
+        scope_method="every page of a read that was not unchanged",
+        cadence="per capture",
+        empty_behavior="empty only before the first full read",
+    ),
+    _obj(
+        "silver_cdc_injury_deaths.figure_place",
+        "silver",
+        "CDC_INJURY_DEATHS",
+        grain="run_id, geo_id",
+        lineage="raw_capture.response_capture",
+        scope_method="each county, state and the nation a read names",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_cdc_injury_deaths.quarantine",
+        "silver",
+        "CDC_INJURY_DEATHS",
+        grain="run_id, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="reads refused whole; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every read was accepted",
+    ),
+    _obj(
+        "silver_cdc_injury_deaths.fact_figure",
+        "silver",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key, geo_id, period_type, period_start, period_end, run_id",
+        lineage="raw_capture.response_capture",
+        scope_method="figures new or changed since the last published read",
+        cadence="per replay",
+        empty_behavior="a withheld count, a modeled or unstable rate is retained as missing with the reason",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.measure_definition",
+        "gold",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key",
+        scope_method="the measures of cdc_injury_deaths/registry.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.observation_revision",
+        "gold",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key, geo_id, period_type, period_start, period_end, run_id (published reads only)",
+        lineage="silver_cdc_injury_deaths.fact_figure, control.cdc_injury_deaths_snapshot",
+        scope_method="every stored figure of every published read",
+        cadence="per publication",
+        empty_behavior="empty only before the first published read",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.observation_latest",
+        "gold",
+        "CDC_INJURY_DEATHS",
+        grain="metric_key, geo_id, period_type, period_start, period_end (newest published)",
+        lineage="gold_cdc_injury_deaths.observation_revision",
+        scope_method="newest-read projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published read",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.measure_export",
+        "publisher",
+        "CDC_INJURY_DEATHS",
+        grain="source_object_key",
+        lineage="gold_cdc_injury_deaths.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cdc_injury_deaths.metric_publisher",
+        "publisher",
+        "CDC_INJURY_DEATHS",
+        grain="source_object_key (metric_key)",
+        lineage="gold_cdc_injury_deaths.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published read",
+    ),
+)
+
+# ---------------------------------------------------------------------------
+
+_CMS_MARKETPLACE_OBJECTS: tuple[WarehouseObject, ...] = (
+    _obj(
+        "control.cms_marketplace_file",
+        "control",
+        "CMS_MARKETPLACE",
+        grain="run_id (one captured file)",
+        lineage="raw_capture.response_capture",
+        scope_method="every file in cms_marketplace/registry.py",
+        cadence="per capture",
+        empty_behavior="empty only before the first run",
+    ),
+    _obj(
+        "silver_cms_marketplace.county_listing",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="capture_id, state_code, source_county",
+        lineage="raw_capture.response_capture",
+        scope_method="each county a file lists plans for, placed on a geo_id or marked unmapped",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_cms_marketplace.enrollment_place",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="capture_id, source_code",
+        lineage="raw_capture.response_capture",
+        scope_method="each county, state and the nation an open enrollment file names",
+        cadence="per replay",
+        empty_behavior="empty only before the first replay",
+    ),
+    _obj(
+        "silver_cms_marketplace.quarantine",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="capture_id, source_row_index, error_code",
+        lineage="raw_capture.response_capture",
+        scope_method="rows of a refused file; populated only on failure",
+        cadence="per replay",
+        empty_behavior="empty when every file was read",
+    ),
+    _obj(
+        "silver_cms_marketplace.fact_figure",
+        "silver",
+        "CMS_MARKETPLACE",
+        grain="metric_key, geo_id, plan_year, capture_id",
+        lineage="raw_capture.response_capture",
+        scope_method="every figure of every placed county, state and the nation",
+        cadence="per replay",
+        empty_behavior="a county with no such plan and a withheld figure are retained as missing with the reason",
+    ),
+    _obj(
+        "gold_cms_marketplace.measure_definition",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="metric_key",
+        scope_method="the measures of cms_marketplace/measures.py",
+        cadence="per deployment",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cms_marketplace.observation_revision",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="metric_key, geo_id, year, capture_id (published files only)",
+        lineage="silver_cms_marketplace.fact_figure, control.cms_marketplace_file",
+        scope_method="published figures of every capture",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.observation_latest",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="metric_key, geo_id, year (newest published)",
+        lineage="gold_cms_marketplace.observation_revision",
+        scope_method="newest-capture projection, never a replacement",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.file_latest",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="plan_year, file_scope",
+        lineage="control.cms_marketplace_file",
+        scope_method="the newest published capture of each file",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.county_rating_area",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="plan_year, geo_id, rating_area",
+        lineage="silver_cms_marketplace.county_listing",
+        scope_method="the rating areas of each listed county",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.state_coverage",
+        "gold",
+        "CMS_MARKETPLACE",
+        grain="plan_year, geo_id",
+        lineage="silver_cms_marketplace.county_listing",
+        scope_method="every state and the District of Columbia, listed or not in the files, for each published plan year",
+        cadence="per publication",
+        empty_behavior="empty only before the first published file",
+    ),
+    _obj(
+        "gold_cms_marketplace.measure_export",
+        "publisher",
+        "CMS_MARKETPLACE",
+        grain="source_object_key",
+        lineage="gold_cms_marketplace.measure_definition",
+        scope_method="registered measures",
+        cadence="per glossary harvest",
+        empty_behavior="never empty: a list of constants",
+    ),
+    _obj(
+        "gold_cms_marketplace.metric_publisher",
+        "publisher",
+        "CMS_MARKETPLACE",
+        grain="source_object_key (measure_id, age)",
+        lineage="gold_cms_marketplace.observation_revision",
+        scope_method="publisher view harvested into the glossary",
+        cadence="per glossary harvest",
+        empty_behavior="empty only before the first published file",
     ),
 )
 
@@ -6269,6 +6873,11 @@ ALL_OBJECTS: tuple[WarehouseObject, ...] = (
     + _CDC_ILINET_OBJECTS
     + _VEHICLE_REGISTRATIONS_OBJECTS
     + _RELIGION_CENSUS_OBJECTS
+    + _CMS_MARKETPLACE_OBJECTS
+    + _AHRQ_MEPS_IC_OBJECTS
+    + _BLS_ATUS_OBJECTS
+    + _NYFED_HHDC_OBJECTS
+    + _CDC_INJURY_DEATHS_OBJECTS
     + _BPS_OBJECTS
     + _QCEW_OBJECTS
     + _BEA_OBJECTS
@@ -6665,6 +7274,11 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "gold_cdc_ilinet.metric_publisher",
             "gold_vehicle_registrations.metric_publisher",
             "gold_religion_census.metric_publisher",
+            "gold_cms_marketplace.metric_publisher",
+            "gold_ahrq_meps_ic.metric_publisher",
+            "gold_bls_atus.metric_publisher",
+            "gold_nyfed_hhdc.metric_publisher",
+            "gold_cdc_injury_deaths.metric_publisher",
             "gold_census_govfin.metric_publisher",
             "gold_cdc.metric_publisher",
             "gold_census_bps.metric_publisher",
@@ -7757,6 +8371,43 @@ ALL_RULES: tuple[QualityRule, ...] = (
         ),
     ),
     _rule(
+        "DQ-FBI-017",
+        "BLOCK",
+        "conformance",
+        "A near-empty agency month (ADR-0012 amendment, 2026-12-28) is a "
+        "tenth or less of a judged usual month of 20 or more offenses; an "
+        "agency-year is judged only on six or more reference months; a "
+        "flagged county month names its agencies, whose usual offenses are a "
+        "tenth or more of the county's; each is one row per its grain.",
+        (
+            "gold_fbi.return_a_agency_usual",
+            "gold_fbi.return_a_low_report_month",
+            "gold_fbi.county_low_report_month",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: each table's primary key refuses a second "
+            "row for its grain, and its CHECK refuses a row outside the rule "
+            "(judged exactly when six or more reference months; a flagged "
+            "month at a tenth or less of a usual of 20 or more; a flagged "
+            "county month with agencies weighing a tenth or more). Which "
+            "months are flagged is the refresh's choice; the tests run it on "
+            "the real months of nine agencies."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "gold_fbi.return_a_agency_usual", ("release_key", "ori", "data_year")
+            ),
+            EnforcedGrain(
+                "gold_fbi.return_a_low_report_month", ("release_key", "ori", "period")
+            ),
+            EnforcedGrain(
+                "gold_fbi.county_low_report_month",
+                ("product_id", "release_key", "geo_id", "period"),
+            ),
+        ),
+    ),
+    _rule(
         "DQ-FBI-010",
         "BLOCK",
         "reconciliation",
@@ -7797,6 +8448,27 @@ ALL_RULES: tuple[QualityRule, ...] = (
         "percent is the CDE's revision after the master file was cut and "
         "warns, naming the month, and a larger gap fails.",
         ("gold_fbi.latest_release_observation",),
+    ),
+    _rule(
+        "DQ-FBI-016",
+        "WARN",
+        "completeness",
+        "Each Return A line is an agency, an exact repeat or a dropped line "
+        "with evidence for the current capture and parser contract. "
+        "The reported offenses of a state's agencies "
+        "agree with the CDE's state row in every year the CDE publishes "
+        "whole (a state-year with no Return A total, or summing to 0 "
+        "against more, fails): a gap beyond 25 "
+        "offenses or 2 percent warns, beyond 10 percent fails, each "
+        "state-year named. An absent owner or an unrecognized label on a "
+        "shared prefix warns.",
+        (
+            "control.fbi_return_a_state_total",
+            "control.fbi_return_a_year",
+            "control.fbi_return_a_dropped_line",
+            "silver_fbi.fact_crime_observation",
+            "control.fbi_return_a_agency_code",
+        ),
     ),
     _rule(
         "DQ-FBI-015",
@@ -8077,6 +8749,442 @@ ALL_RULES: tuple[QualityRule, ...] = (
             "(home-heating-fuel-prices). A summer week EIA does not publish has "
             "no row and is not a finding."
         ),
+    ),
+    # -- HealthCare.gov plan premiums (health-insurance-premiums) -----------
+    _rule(
+        "DQ-MARKET-001",
+        "BLOCK",
+        "uniqueness",
+        "A Marketplace figure has one row per measure, place, plan year "
+        "and captured file; a corrected file is a second row beside the first.",
+        (
+            "silver_cms_marketplace.fact_figure",
+            "silver_cms_marketplace.county_listing",
+            "silver_cms_marketplace.enrollment_place",
+            "gold_cms_marketplace.observation_revision",
+            "gold_cms_marketplace.observation_latest",
+            "gold_cms_marketplace.county_rating_area",
+            "gold_cms_marketplace.state_coverage",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cms_marketplace.fact_figure",
+                ("metric_key", "geo_id", "plan_year", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_cms_marketplace.county_listing",
+                ("capture_id", "state_code", "source_county"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MARKET-002",
+        "BLOCK",
+        "conformance",
+        "A county with no plan of a metal level has a missing figure with its "
+        "reason and no number, never a zero or another county's figure; so has "
+        "a figure CMS withholds or a state did not report.",
+        (
+            "silver_cms_marketplace.fact_figure",
+            "gold_cms_marketplace.measure_definition",
+            "gold_cms_marketplace.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cms_marketplace.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="cms_marketplace_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_cms_marketplace.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="cms_marketplace_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MARKET-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published file stores every figure of every placed county, state "
+        "and the nation, agrees with the record count CMS states in it, and no newest "
+        "read of a file is left unreplayed or refused.",
+        (
+            "control.cms_marketplace_file",
+            "silver_cms_marketplace.fact_figure",
+            "silver_cms_marketplace.quarantine",
+            "gold_cms_marketplace.file_latest",
+        ),
+    ),
+    _rule(
+        "DQ-MARKET-004",
+        "WARN",
+        "completeness",
+        "Counties and states of a newest published file that could not be "
+        "placed on one area of the shared geography are counted. Their "
+        "figures are in the captured file and are not served.",
+        (
+            "silver_cms_marketplace.county_listing",
+            "silver_cms_marketplace.enrollment_place",
+            "control.cms_marketplace_file",
+        ),
+    ),
+    # -- American Time Use Survey (american-time-use) -----------------------
+    _rule(
+        "DQ-ATUS-001",
+        "BLOCK",
+        "uniqueness",
+        "A time-use estimate has one row per series, year and captured answer; a "
+        "revised estimate is a second row beside the first.",
+        (
+            "silver_bls_atus.fact_figure",
+            "silver_bls_atus.series_catalog",
+            "gold_bls_atus.observation_revision",
+            "gold_bls_atus.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_bls_atus.fact_figure",
+                ("series_id", "year", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_bls_atus.series_catalog",
+                ("capture_id", "series_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-ATUS-002",
+        "BLOCK",
+        "conformance",
+        "An estimate BLS does not publish is missing with its reason and BLS's "
+        "footnote and has no number, never a zero.",
+        ("silver_bls_atus.fact_figure",),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_bls_atus.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="bls_atus_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_bls_atus.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="bls_atus_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-ATUS-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published answer stores every estimate read from it, and no newest "
+        "read of a request is left unreplayed or refused.",
+        (
+            "control.bls_atus_request",
+            "silver_bls_atus.fact_figure",
+            "silver_bls_atus.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-ATUS-004",
+        "WARN",
+        "conformance",
+        "Every registered series is published, under the title BLS gave it when "
+        "it was chosen; another title means BLS redefined the series.",
+        ("gold_bls_atus.series_definition", "gold_bls_atus.measure_export"),
+    ),
+    # -- Employer health premiums (health-insurance-premiums) ---------------
+    _rule(
+        "DQ-MEPS-001",
+        "BLOCK",
+        "uniqueness",
+        "An employer premium figure has one row per measure, place, survey year "
+        "and captured file; a replaced file is a second row beside the first.",
+        (
+            "silver_ahrq_meps_ic.fact_figure",
+            "silver_ahrq_meps_ic.figure_place",
+            "gold_ahrq_meps_ic.observation_revision",
+            "gold_ahrq_meps_ic.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.fact_figure",
+                ("metric_key", "geo_id", "survey_year", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.figure_place",
+                ("capture_id", "geo_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MEPS-002",
+        "BLOCK",
+        "conformance",
+        "A figure AHRQ withholds, or of a state it does not show separately, is "
+        "missing with its reason and has no number, never a zero.",
+        (
+            "silver_ahrq_meps_ic.fact_figure",
+            "gold_ahrq_meps_ic.measure_definition",
+            "gold_ahrq_meps_ic.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="ahrq_meps_ic_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_ahrq_meps_ic.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="ahrq_meps_ic_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-MEPS-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published file stores every figure read from it, and no newest "
+        "read of a file is left unreplayed or refused.",
+        (
+            "control.ahrq_meps_ic_file",
+            "silver_ahrq_meps_ic.fact_figure",
+            "silver_ahrq_meps_ic.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-MEPS-004",
+        "WARN",
+        "reconciliation",
+        "The share of premiums AHRQ says employees pay agrees with the employee "
+        "contribution and the premium it states, to the rounding of the three.",
+        ("gold_ahrq_meps_ic.observation_latest",),
+    ),
+    # -- Household debt (household-debt) -------------------------------------
+    _rule(
+        "DQ-HHDC-001",
+        "BLOCK",
+        "uniqueness",
+        "A household debt figure has one row per measure, place, quarter and "
+        "captured file; a newer report or a replaced state workbook is a second "
+        "row beside the first.",
+        (
+            "silver_nyfed_hhdc.fact_figure",
+            "silver_nyfed_hhdc.figure_place",
+            "gold_nyfed_hhdc.observation_revision",
+            "gold_nyfed_hhdc.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_nyfed_hhdc.fact_figure",
+                ("metric_key", "geo_id", "period_year", "period_quarter", "capture_id"),
+            ),
+            EnforcedGrain(
+                "silver_nyfed_hhdc.figure_place",
+                ("capture_id", "geo_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-HHDC-002",
+        "BLOCK",
+        "conformance",
+        "A figure the New York Fed leaves blank is missing with its reason and "
+        "has no number, never a zero.",
+        (
+            "silver_nyfed_hhdc.fact_figure",
+            "gold_nyfed_hhdc.measure_definition",
+            "gold_nyfed_hhdc.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_nyfed_hhdc.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="nyfed_hhdc_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_nyfed_hhdc.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="nyfed_hhdc_fact_missing_value_absent",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-HHDC-003",
+        "QUARANTINE",
+        "reconciliation",
+        "Each published workbook stores every figure read from it, and no newest "
+        "read of a workbook is left unreplayed or refused.",
+        (
+            "control.nyfed_hhdc_file",
+            "silver_nyfed_hhdc.fact_figure",
+            "silver_nyfed_hhdc.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-HHDC-004",
+        "WARN",
+        "reconciliation",
+        "In the quarterly report, the total debt balance the New York Fed states "
+        "equals its six loan types to the rounding of the parts, and the shares "
+        "of debt in each delinquency stage add up to 100 percent.",
+        ("gold_nyfed_hhdc.observation_latest",),
+    ),
+    # -- Suicide, homicide and firearm injury deaths (CDC) -------------------
+    _rule(
+        "DQ-INJURY-001",
+        "BLOCK",
+        "uniqueness",
+        "An injury death figure has one row per measure, place, period and read "
+        "that stored it; a figure CDC changed is a second row beside the first.",
+        (
+            "silver_cdc_injury_deaths.fact_figure",
+            "silver_cdc_injury_deaths.figure_place",
+            "gold_cdc_injury_deaths.observation_revision",
+            "gold_cdc_injury_deaths.observation_latest",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: the grain is each table's primary key; "
+            "the gold relations are views over them."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                (
+                    "metric_key",
+                    "geo_id",
+                    "period_type",
+                    "period_start",
+                    "period_end",
+                    "run_id",
+                ),
+            ),
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.figure_place",
+                ("run_id", "geo_id"),
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-002",
+        "BLOCK",
+        "conformance",
+        "A count CDC withholds (1-9) or states only as a range, and a rate CDC "
+        "modeled or calls unstable, is missing with its reason and has no "
+        "number, never a zero or the model's figure.",
+        (
+            "silver_cdc_injury_deaths.fact_figure",
+            "gold_cdc_injury_deaths.measure_definition",
+            "gold_cdc_injury_deaths.measure_export",
+        ),
+        automation="enforced",
+        automation_note=(
+            "Enforced, not measured: named CHECK constraints refuse a status "
+            "that disagrees with its value."
+        ),
+        enforced_grains=(
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                ("value_status", "value"),
+                kind="check",
+                constraint_name="cdc_injury_deaths_fact_valid_value_present",
+            ),
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                ("value_status", "value", "missing_reason"),
+                kind="check",
+                constraint_name="cdc_injury_deaths_fact_missing_value_absent",
+            ),
+            EnforcedGrain(
+                "silver_cdc_injury_deaths.fact_figure",
+                ("missing_reason", "value", "value_source"),
+                kind="check",
+                constraint_name="cdc_injury_deaths_fact_modeled_not_carried",
+            ),
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-003",
+        "QUARANTINE",
+        "reconciliation",
+        "The newest read of each dataset is published or unchanged, and a "
+        "published read stored exactly the figures it says it stored.",
+        (
+            "control.cdc_injury_deaths_snapshot",
+            "control.cdc_injury_deaths_page",
+            "silver_cdc_injury_deaths.fact_figure",
+            "silver_cdc_injury_deaths.quarantine",
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-004",
+        "WARN",
+        "completeness",
+        "Every county, state and the nation the newest published read names is "
+        "in the shared geography; an unplaced one is counted and not served.",
+        (
+            "silver_cdc_injury_deaths.figure_place",
+            "control.cdc_injury_deaths_snapshot",
+        ),
+    ),
+    _rule(
+        "DQ-INJURY-005",
+        "WARN",
+        "plausibility",
+        "Where CDC states all of them, firearm suicides are no more than "
+        "suicides, firearm homicides no more than homicides, and the two together "
+        "no more than firearm deaths, for the same place and period.",
+        ("gold_cdc_injury_deaths.observation_latest",),
     ),
     # -- DOL Women's Bureau childcare prices (county-childcare-prices) -------
     _rule(

@@ -53,6 +53,11 @@ services:
       - ../../src/data_ingestion_toolbox/irs_soi/DDL/silver_irs_soi.sql:/docker-entrypoint-initdb.d/115a_silver_irs_soi.sql:ro
       - ../../src/data_ingestion_toolbox/census_cbp/DDL/silver_census_cbp.sql:/docker-entrypoint-initdb.d/116_silver_census_cbp.sql:ro
       - ../../src/data_ingestion_toolbox/eia/DDL/silver_eia.sql:/docker-entrypoint-initdb.d/116_silver_eia.sql:ro
+      - ../../src/data_ingestion_toolbox/ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql:/docker-entrypoint-initdb.d/111i_silver_ahrq_meps_ic.sql:ro
+      - ../../src/data_ingestion_toolbox/bls_atus/DDL/silver_bls_atus.sql:/docker-entrypoint-initdb.d/111i_silver_bls_atus.sql:ro
+      - ../../src/data_ingestion_toolbox/nyfed_hhdc/DDL/silver_nyfed_hhdc.sql:/docker-entrypoint-initdb.d/111i_silver_nyfed_hhdc.sql:ro
+      - ../../src/data_ingestion_toolbox/cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql:/docker-entrypoint-initdb.d/111i_silver_cdc_injury_deaths.sql:ro
+      - ../../src/data_ingestion_toolbox/cms_marketplace/DDL/silver_cms_marketplace.sql:/docker-entrypoint-initdb.d/111i_silver_cms_marketplace.sql:ro
       - ../../src/data_ingestion_toolbox/dol_childcare/DDL/silver_dol_childcare.sql:/docker-entrypoint-initdb.d/116a_silver_dol_childcare.sql:ro
       - ../../src/data_ingestion_toolbox/census_lodes/DDL/silver_census_lodes.sql:/docker-entrypoint-initdb.d/117_silver_census_lodes.sql:ro
       - ../../src/data_ingestion_toolbox/fhfa_hpi/DDL/silver_fhfa_hpi.sql:/docker-entrypoint-initdb.d/118_silver_fhfa_hpi.sql:ro
@@ -81,6 +86,7 @@ services:
       - ../../sql/migrations/038_drop_duplicate_acs_silver_index.sql:/docker-entrypoint-initdb.d/128c_migration_038.sql:ro
       - ../../sql/migrations/039_census_1990_datasets.sql:/docker-entrypoint-initdb.d/128d_migration_039.sql:ro
       - ../../sql/migrations/043_acs_focus_county_slices.sql:/docker-entrypoint-initdb.d/128e_migration_043.sql:ro
+      - ../../sql/migrations/044_census_1980_dataset.sql:/docker-entrypoint-initdb.d/128f_migration_044.sql:ro
       - ../../src/data_ingestion_toolbox/census_acs/gold_census/DDL/gold_acs.sql:/docker-entrypoint-initdb.d/130_gold_census.sql:ro
       - ../../src/data_ingestion_toolbox/bls/gold_bls/DDL/gold_bls.sql:/docker-entrypoint-initdb.d/135_gold_bls.sql:ro
       - ../../src/data_ingestion_toolbox/fred/gold_fred/DDL/gold_fred.sql:/docker-entrypoint-initdb.d/140_gold_fred.sql:ro
@@ -100,6 +106,11 @@ services:
       - ../../src/data_ingestion_toolbox/bls_qcew/gold_bls_qcew/DDL/gold_bls_qcew.sql:/docker-entrypoint-initdb.d/162_gold_bls_qcew.sql:ro
       - ../../src/data_ingestion_toolbox/census_bps/gold_census_bps/DDL/gold_census_bps.sql:/docker-entrypoint-initdb.d/163_gold_census_bps.sql:ro
       - ../../src/data_ingestion_toolbox/eia/gold_eia/DDL/gold_eia.sql:/docker-entrypoint-initdb.d/163_gold_eia.sql:ro
+      - ../../src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/gold_ahrq_meps_ic.sql:/docker-entrypoint-initdb.d/161i_gold_ahrq_meps_ic.sql:ro
+      - ../../src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/gold_bls_atus.sql:/docker-entrypoint-initdb.d/161i_gold_bls_atus.sql:ro
+      - ../../src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/gold_nyfed_hhdc.sql:/docker-entrypoint-initdb.d/161i_gold_nyfed_hhdc.sql:ro
+      - ../../src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/gold_cdc_injury_deaths.sql:/docker-entrypoint-initdb.d/161i_gold_cdc_injury_deaths.sql:ro
+      - ../../src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/gold_cms_marketplace.sql:/docker-entrypoint-initdb.d/161i_gold_cms_marketplace.sql:ro
       - ../../src/data_ingestion_toolbox/dol_childcare/gold_dol_childcare/DDL/gold_dol_childcare.sql:/docker-entrypoint-initdb.d/163a_gold_dol_childcare.sql:ro
       - ../../src/data_ingestion_toolbox/bea/gold_bea/DDL/gold_bea.sql:/docker-entrypoint-initdb.d/164_gold_bea.sql:ro
       - ../../src/data_ingestion_toolbox/bea/gold_bea/DDL/gold_bea_real_income.sql:/docker-entrypoint-initdb.d/164_gold_bea_real_income.sql:ro
@@ -142,6 +153,11 @@ services:
       - ../../src/data_ingestion_toolbox/bls_qcew/gold_bls_qcew/DDL/publisher.sql:/docker-entrypoint-initdb.d/192_publisher_bls_qcew.sql:ro
       - ../../src/data_ingestion_toolbox/census_bps/gold_census_bps/DDL/publisher.sql:/docker-entrypoint-initdb.d/193_publisher_census_bps.sql:ro
       - ../../src/data_ingestion_toolbox/eia/gold_eia/DDL/publisher.sql:/docker-entrypoint-initdb.d/193_publisher_eia.sql:ro
+      - ../../src/data_ingestion_toolbox/ahrq_meps_ic/gold_ahrq_meps_ic/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_ahrq_meps_ic.sql:ro
+      - ../../src/data_ingestion_toolbox/bls_atus/gold_bls_atus/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_bls_atus.sql:ro
+      - ../../src/data_ingestion_toolbox/nyfed_hhdc/gold_nyfed_hhdc/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_nyfed_hhdc.sql:ro
+      - ../../src/data_ingestion_toolbox/cdc_injury_deaths/gold_cdc_injury_deaths/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_cdc_injury_deaths.sql:ro
+      - ../../src/data_ingestion_toolbox/cms_marketplace/gold_cms_marketplace/DDL/publisher.sql:/docker-entrypoint-initdb.d/191i_publisher_cms_marketplace.sql:ro
       - ../../src/data_ingestion_toolbox/dol_childcare/gold_dol_childcare/DDL/publisher.sql:/docker-entrypoint-initdb.d/193a_publisher_dol_childcare.sql:ro
       - ../../src/data_ingestion_toolbox/bea/gold_bea/DDL/publisher.sql:/docker-entrypoint-initdb.d/194_publisher_bea.sql:ro
       - ../../sql/migrations/028_serving_publishes_a_withheld_value.sql:/docker-entrypoint-initdb.d/195_migration_028.sql:ro

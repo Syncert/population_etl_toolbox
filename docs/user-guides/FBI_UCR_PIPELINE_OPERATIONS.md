@@ -91,6 +91,176 @@ arson, and the rape definition changed in 2013.
   `silver_fbi.slice_quarantine` as `negative_measure_value`; they are never
   published, and never rewritten to zero.
 
+## Return A agencies that share a code (parser contract v4)
+
+The seven-character agency field can name more than one organization.
+Version 1 kept the last line. Version 2 elected a keeper in each file.
+Across 2015–2025, 204 prefixes were shared and 1,285 of 1,728 shared
+prefix-years tied at zero residents. One year's population cannot establish
+ownership.
+
+`fbi-return-a-v4-owners-3` (v4-owners-2 plus federal agencies under `FS`, below) uses the packaged
+[agency crosswalk](../../src/data_ingestion_toolbox/fbi_ucr/return_a/agency_codes.csv).
+It holds 514 permanent identities and four additional spellings. An
+independent review (2026-12-28) checked all 514 rows and 518 spellings
+against the 11 files; the FBI's own nine-character ORIs were not checked. Use the first year, physical line and SHA-256 to trace
+each proposal. The group and county list support review. Different agencies
+often share both.
+
+- An ordinary single agency keeps its seven characters plus `00` through a
+  spelling change. For a known shared prefix, every source name must match a
+  recorded spelling after case and whitespace normalization. Unknown sharing
+  or a new spelling stops the year for review. Facts retain the original name.
+- The 199 prefixes with a prior sole name reserve `00` for that owner.
+  Las Vegas Metro keeps `NV0020100` and Boston keeps `MA0130100`. An absent
+  agency has no facts or links that year. Its sibling keeps its own code.
+  Five prefixes first appeared with several names at once, so the files name
+  no first owner: `00` stays unused on `AR02815`, `AZ00799`, `FDLK240`,
+  `TX22728` and `VADI001` (decided 2026-12-28); their agencies load under
+  marked codes with their county links.
+- The year transaction seeds `control.fbi_return_a_agency_code` for all
+  known owners, including those absent from that file. Synthetic preferences
+  use `Z` or `Y` and a digit or letter. A directory collision at allocation
+  takes the first free slot after reserving the other preferences. Exhaustion
+  or a later CDE claim stops the writer. Check the mapping to identify a
+  synthetic ORI. No suffix range is guaranteed free.
+- Preserve all existing keys, assignments, first evidence and aliases.
+  Add reviewed names in the pipe-separated aliases field. For a new agency,
+  append a new key and unused preference. On newly shared prefixes include
+  the previous owner and historical spellings. Bump `PARSER_VERSION` for
+  every seed revision and replay the affected years. Before a reset, compare
+  actual allocations to the CSV and carry any directory-driven overrides
+  into the reviewed seed. Capture export omits the control table.
+
+### Review the proposed duplicate rule before replay
+
+Group by the original seven characters and exact source name. Collapse
+byte-identical repeats at their highest physical index first. For two
+distinct lines from the same year and numeric state, keep one complete
+record. Never add the two lines or copy any fields between them.
+
+A blank requires an explicit zero in positions 42–43 and twelve empty
+month blocks. Empty means no inclusion reference, only inactive types
+(space, 0 or 4) across all five cards and absent or zero counts throughout.
+Check all 28 fields of each unfounded, actual, clearance and under-18 card
+(including unused positions), both officer death counts and officers
+assaulted. Inspect counts even on inactive cards. Update dates and P/T
+flags alone do not indicate a report. Any return, adjustment, unusable
+officer card, malformed count or nonzero field disqualifies a blank.
+
+| Pair | Keep | Recorded reason |
+|---|---|---|
+| One blank and one reporting header (1–12 months) | Reporting line, even if it has no active cards | `reporting` |
+| Both blank and only one with positive population | Populated line | `population` |
+| Both cards empty and exactly one line names its own seven characters as covering agency | The other line (the self-covered line says "the other line reports for me") | `covered_by_sibling` |
+
+A pair no rule settles stops the year, as does a pair whose kept line names
+its own code as covering agency (even beside a different agency). There is no hash tie-break: a hash makes a
+choice repeatable but is no reason. The months header is the last month
+reported, not a count, so 12 against 10 settles nothing by itself. The
+header alone never establishes a reported count. Unavailable months stay
+unreported. Other distinct pairs, three or more distinct versions and
+different names resolving to one owner stop the year. Inspect the logged
+capture, year, line indices and checksums. Earlier facts survive rollback.
+
+On the 2015–2025 files the rule makes 540 `reporting`, 67
+`covered_by_sibling` (65 Pennsylvania "BF:" pairs in 2021, Cameron County
+BF in 2023, DC00137 in 2025) and two `population` decisions; no year stops.
+Against the earlier hash tie-break it keeps a different line in 29 pairs
+(none with residents or reports, so no sum or rate moves). The hash had
+kept the self-covered line, which gets no county link; the uncovered line
+kept now does, so `mapped_agency_count` is one higher in those Pennsylvania
+counties that year wherever the county resolves.
+
+The two checks on self-covered lines run in order. First the pair rule:
+when two lines of the same name on one code are settled and the line kept
+names its own seven characters as covering agency, the year stops, even if
+a different agency shares the code (none of the 609 real pairs did). Then,
+for the lines left after pairs are settled, a line that is not part of a
+pair and names its own code is loaded as covered (its figures are not
+published). With no other agency on
+that code in the year's file, nobody could be reporting for it, so the year
+stops. Beside other agencies on the code it loads covered, and a line that
+carries figures is logged as a warning naming its line and checksum: on the
+2015–2025 files that is one line, Castro Valley CHP (`CA00199ZM`) in 2023,
+22 property offenses, while `CA0019900` reports nothing that year.
+
+Federal agencies carry numeric state code `98` (their state-name field
+reads "FEDERAL") and the ORI letters of the place they sit in, mostly DC and
+Virginia. From `v4-owners-3` their state totals and dropped lines are filed
+under `FS`, the CDE's federal code, which no state's CDE row includes; their
+state link and county lookup still use the ORI letters. A federal agency with
+a county code and a published population of 0 would count towards a county
+rate like any other (the rate tests the population for null, not zero); on
+the 2015-2025 files none of the 34 such agency-years reported offenses. Each
+agency's state is taken from its own full nine-character ORI, so a federal
+and a local agency sharing seven characters (the Tennessee Valley Authority
+and Knoxville in 2025) are each totalled in their own state. Counted into DC and Virginia,
+they had put those states' agency sums up to 24 % above the CDE's rows on the
+12-28 reload. DQ-FBI-016's evidence for the newest year now leads with the
+year's file download date and the CDE's refresh date: the newest master file
+is cut before late reports arrive, which the CDE then holds alone.
+
+Months an agency reported far fewer crimes than usual are flagged, not
+changed (ADR-0012, amendment of 2026-12-28). Publishing a Return A release
+runs `gold_fbi.refresh_return_a_low_reports(release_key)` before the rate
+refresh, and `CALL gold_fbi.fill_county_rollups()` runs it for every
+published Return A release, so after a reread either one refreshes the flag.
+Everything comes from the stored facts; nothing is downloaded. To see what
+is flagged:
+
+```sql
+SELECT geo_id, period, low_report_oris, low_report_usual, county_usual
+  FROM gold_fbi.county_low_report_month
+ WHERE product_id = 'return_a_property_crime' AND geo_id = 'state:24|county:003'
+ ORDER BY period;
+```
+
+Nebraska's ORIs begin `NB` (all 3,847 Nebraska lines), the state contract
+has `NE`. The state link, county lookup, county crosswalk and
+`dim_agency.state_code` and the agency version's state name (part of its
+checksum, so existing versions are corrected on reread) take the state from
+the file's numeric state code
+where that spelling is in the contract, and from the ORI letters otherwise
+(American Samoa `AM`, Guam `GM`, the Northern Marianas `MK` and federal
+offices are not in the contract either way, so nothing changes for them).
+Up to `v4-owners-1` about 355 Nebraska agencies a year, on 93 county codes,
+had no state or county link.
+
+`control.fbi_return_a_dropped_line` retains both physical indices, hashes,
+covered-by values and a reason per dropped index, capture and parser
+contract. Prior decisions survive later interpretations. To review current
+decisions, join to `control.fbi_return_a_year` on capture ID, year and
+parser contract. Bump `PARSER_VERSION` when the rule changes.
+
+DQ-FBI-016 checks each product and state against
+`lines = agencies + exact repeats + current documented drops`, recounts
+agencies and reported offenses from facts and compares only whole CDE years.
+A state gap beyond 25 offenses or 2 percent warns and beyond 10 percent
+fails. Use numeric state 26 for Nebraska (`NB` in the file, `NE` at CDE).
+A missing keeper on a present prefix or a label outside its aliases warns.
+
+The rerunnable FBI schema upgrades existing source rows to physical
+`ori7` and line checksum under the original capture and index. Assigned
+`subject_code` and `transformation_version` remain on the facts. DQ-FBI-015
+checks the physical reference and prefix. Backfill follows missing references
+in both fact tables, including earlier captures for unchanged facts.
+
+Use `--from-stored` only when the standing release's year ledger points
+to the desired captures. A raw export or restored blob alone is insufficient.
+Replay keeps the capture ID, retrieval time, revision and original payload
+contract. The year ledger records the new interpretation. An up-to-date
+year skips payload reads. A missing ledger link, wrong endpoint or checksum
+error fails without downloading.
+
+```bash
+docker exec docker-airflow-scheduler-1 \
+    python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015 --from-stored
+```
+
+Without it, the next scheduled `fbi_ucr_ingest` downloads the eleven files
+again and rereads them the same way.
+
 ## Deployment prerequisites
 
 Deploy `src/`, `dags/`, and `sql/` from one immutable revision. Apply every file

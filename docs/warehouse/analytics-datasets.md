@@ -4,7 +4,7 @@
 
 Every dataset the Parquet export writes, for querying with DuckDB or any Parquet reader. How to open them, and the rules the figures follow: [ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md](../user-guides/ANALYSING_THE_WAREHOUSE_WITH_DUCKDB.md).
 
-**195 datasets from 40 sources:** 182 published, 13 derived; 43 of them `_history` datasets that keep every release.
+**217 datasets from 45 sources:** 204 published, 13 derived; 48 of them `_history` datasets that keep every release.
 
 - **In DuckDB** a dataset is the view `<source>.<dataset>` in `catalog/warehouse.duckdb`. **In other readers** its files are under `data/<source>/<dataset>/`.
 - **Files cut by** names the partition columns: folders are named after them, and they are in the files too. A filter on them reads only the matching files.
@@ -32,6 +32,11 @@ Every dataset the Parquet export writes, for querying with DuckDB or any Parquet
 | [`census_lodes`](#census_lodes) | `observations`, `coverage_gaps`, `measures`, `measure_definitions`, `observations_history` |
 | [`census_sae`](#census_sae) | `estimates`, `measures`, `estimates_history` |
 | [`cms_ltc`](#cms_ltc) | `observations`, `facilities`, `measures`, `observations_history`, `facilities_history` |
+| [`bls_atus`](#bls_atus) | `observations`, `measures`, `series_definitions`, `observations_history` |
+| [`ahrq_meps_ic`](#ahrq_meps_ic) | `observations`, `measures`, `measure_definitions`, `observations_history` |
+| [`nyfed_hhdc`](#nyfed_hhdc) | `observations`, `measures`, `measure_definitions`, `observations_history` |
+| [`cdc_injury_deaths`](#cdc_injury_deaths) | `observations`, `measures`, `measure_definitions`, `observations_history` |
+| [`cms_marketplace`](#cms_marketplace) | `observations`, `county_rating_areas`, `state_coverage`, `measures`, `measure_definitions`, `observations_history` |
 | [`dol_childcare`](#dol_childcare) | `observations`, `measures`, `measure_definitions`, `observations_history` |
 | [`eia`](#eia) | `observations`, `measures`, `observations_history` |
 | [`elections`](#elections) | `contest_results`, `candidate_totals`, `observations`, `seat_terms`, `governor_tenures`, `county_house_districts`, `district_county_shares`, `district_plans`, `house_plan_years`, `offices`, `parties`, `measures`, `measure_definitions`, `observations_history` |
@@ -499,6 +504,153 @@ Note: Every release's figures, beside the newest in cms_ltc.facilities.
 
 Columns: `ccn` VARCHAR · `facility_name` VARCHAR · `street_address` VARCHAR · `city` VARCHAR · `state_code` VARCHAR · `state_fips` VARCHAR · `zip_code` VARCHAR · `cost_report_county_name` VARCHAR · `county_geo_id` VARCHAR · `county_status` VARCHAR · `ownership_type` VARCHAR · `hospital_based` VARCHAR · `certification_date` VARCHAR · `residents_quarter_start` DATE · `residents_quarter_end` DATE · `total_residents` BIGINT · `cost_report_year` INTEGER · `fiscal_year_begin` DATE · `fiscal_year_end` DATE · `number_of_beds` BIGINT · `in_newest_quarter` BOOLEAN
 
+## bls_atus
+
+### `bls_atus.observations`
+
+Copies `gold_bls_atus.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `activity` VARCHAR · `sex` VARCHAR · `age` VARCHAR · `labor_force_status` VARCHAR · `household_children` VARCHAR · `days` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `bls_atus.measures`
+
+Copies `gold_bls_atus.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `measure_data_type` VARCHAR · `schema_version` VARCHAR
+
+### `bls_atus.series_definitions`
+
+Copies `gold_bls_atus.series_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `measure_data_type` VARCHAR · `unit` VARCHAR · `activity` VARCHAR · `sex` VARCHAR · `age` VARCHAR · `labor_force_status` VARCHAR · `household_children` VARCHAR · `days` VARCHAR · `observation_basis` VARCHAR
+
+### `bls_atus.observations_history`
+
+Copies `gold_bls_atus.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in bls_atus.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `activity` VARCHAR · `sex` VARCHAR · `age` VARCHAR · `labor_force_status` VARCHAR · `household_children` VARCHAR · `days` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+## ahrq_meps_ic
+
+### `ahrq_meps_ic.observations`
+
+Copies `gold_ahrq_meps_ic.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `standard_error` DECIMAL · `standard_error_source` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `ahrq_meps_ic.measures`
+
+Copies `gold_ahrq_meps_ic.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `table_number` VARCHAR · `schema_version` VARCHAR
+
+### `ahrq_meps_ic.measure_definitions`
+
+Copies `gold_ahrq_meps_ic.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `table_number` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR
+
+### `ahrq_meps_ic.observations_history`
+
+Copies `gold_ahrq_meps_ic.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in ahrq_meps_ic.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `standard_error` DECIMAL · `standard_error_source` VARCHAR · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+## nyfed_hhdc
+
+### `nyfed_hhdc.observations`
+
+Copies `gold_nyfed_hhdc.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `file_scope` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `quarter` SMALLINT · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `release_label` VARCHAR · `edition` VARCHAR · `attribution` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `nyfed_hhdc.measures`
+
+Copies `gold_nyfed_hhdc.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `file_scope` VARCHAR · `source_table` VARCHAR · `source_column` VARCHAR · `schema_version` VARCHAR
+
+### `nyfed_hhdc.measure_definitions`
+
+Copies `gold_nyfed_hhdc.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `file_scope` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `source_table` VARCHAR · `source_column` VARCHAR · `observation_basis` VARCHAR
+
+### `nyfed_hhdc.observations_history`
+
+Copies `gold_nyfed_hhdc.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in nyfed_hhdc.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `file_scope` VARCHAR · `observation_basis` VARCHAR · `year` INTEGER · `quarter` SMALLINT · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `release_label` VARCHAR · `edition` VARCHAR · `attribution` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+## cdc_injury_deaths
+
+### `cdc_injury_deaths.observations`
+
+Copies `gold_cdc_injury_deaths.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `period_type` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `period_label` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `data_as_of` DATE · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `source_row_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `cdc_injury_deaths.measures`
+
+Copies `gold_cdc_injury_deaths.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `intent_code` VARCHAR · `schema_version` VARCHAR
+
+### `cdc_injury_deaths.measure_definitions`
+
+Copies `gold_cdc_injury_deaths.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `intent_code` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR
+
+### `cdc_injury_deaths.observations_history`
+
+Copies `gold_cdc_injury_deaths.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in cdc_injury_deaths.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `period_type` VARCHAR · `year` INTEGER · `period_start` DATE · `period_end` DATE · `period_label` VARCHAR · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `data_as_of` DATE · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `source_row_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+## cms_marketplace
+
+### `cms_marketplace.observations`
+
+Copies `gold_cms_marketplace.observation_latest`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `plan_year` INTEGER · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `plan_id` VARCHAR · `plan_name` VARCHAR · `issuer_name` VARCHAR · `metal_level` VARCHAR · `source_row_index` INTEGER · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
+### `cms_marketplace.county_rating_areas`
+
+Copies `gold_cms_marketplace.county_rating_area`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `plan_year` INTEGER · `geo_id` VARCHAR · `state_code` VARCHAR · `county_name` VARCHAR · `rating_area` INTEGER · `rating_area_label` VARCHAR · `rating_areas_in_county` INTEGER · `capture_id` UUID
+
+### `cms_marketplace.state_coverage`
+
+Copies `gold_cms_marketplace.state_coverage`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `plan_year` INTEGER · `geo_id` VARCHAR · `state_fips` VARCHAR · `coverage_status` VARCHAR · `counties_listed` INTEGER
+
+### `cms_marketplace.measures`
+
+Copies `gold_cms_marketplace.measure_export`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `source_object_key` VARCHAR · `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `product` VARCHAR · `schema_version` VARCHAR
+
+### `cms_marketplace.measure_definitions`
+
+Copies `gold_cms_marketplace.measure_definition`. Kind: published. Files cut by: one file. Newest period: none.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `product` VARCHAR · `observation_basis` VARCHAR
+
+### `cms_marketplace.observations_history`
+
+Copies `gold_cms_marketplace.observation_revision`. Kind: published. Files cut by: one file. Newest period: `period_end`.
+Note: Every release's figures, beside the newest in cms_marketplace.observations.
+
+Columns: `metric_key` VARCHAR · `measure_id` VARCHAR · `age` INTEGER · `measure_label` VARCHAR · `unit` VARCHAR · `observation_basis` VARCHAR · `plan_year` INTEGER · `year` INTEGER · `period_start` DATE · `period_end` DATE · `geo_id` VARCHAR · `geo_sk` BIGINT · `geo_type` VARCHAR · `geo_level` VARCHAR · `value_source` VARCHAR · `value` DECIMAL · `value_status` VARCHAR · `missing_reason` VARCHAR · `plan_id` VARCHAR · `plan_name` VARCHAR · `issuer_name` VARCHAR · `metal_level` VARCHAR · `source_row_index` INTEGER · `footnote` VARCHAR · `published_at` TIMESTAMPTZ · `retrieved_at` TIMESTAMPTZ · `release_key` VARCHAR · `source_record_id` VARCHAR · `capture_id` UUID · `run_id` UUID
+
 ## dol_childcare
 
 ### `dol_childcare.observations`
@@ -697,7 +849,7 @@ Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE ·
 
 Copies `gold_fbi.latest_county_agency_rate`. Kind: derived, reviewed in ADR-0012. Files cut by: one file. Newest period: none.
 
-Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `ucr_program` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `geo_id` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `county_name` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `rate` DECIMAL · `unavailable_reason` VARCHAR · `offenses` DECIMAL · `covered_population` DECIMAL · `linked_population` DECIMAL · `coverage_share` DECIMAL · `coverage_floor` DECIMAL · `contributing_oris` VARCHAR · `excluded_multi_county_oris` VARCHAR · `non_reporting_oris` VARCHAR · `unknown_population_oris` VARCHAR · `derived` BOOLEAN · `derivation_method` VARCHAR · `unit` VARCHAR · `methodology_note` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `not_loaded_oris` VARCHAR
+Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `ucr_program` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `geo_id` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `county_name` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `rate` DECIMAL · `unavailable_reason` VARCHAR · `offenses` DECIMAL · `covered_population` DECIMAL · `linked_population` DECIMAL · `coverage_share` DECIMAL · `coverage_floor` DECIMAL · `contributing_oris` VARCHAR · `excluded_multi_county_oris` VARCHAR · `non_reporting_oris` VARCHAR · `unknown_population_oris` VARCHAR · `derived` BOOLEAN · `derivation_method` VARCHAR · `unit` VARCHAR · `methodology_note` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `not_loaded_oris` VARCHAR · `low_report` BOOLEAN · `low_report_oris` VARCHAR
 
 ### `fbi.calendar_rollups`
 
@@ -730,7 +882,7 @@ Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE ·
 Copies `gold_fbi.county_agency_rate`. Kind: derived, reviewed in ADR-0012. Files cut by: one file. Newest period: none.
 Note: Every release's figures, beside the newest in fbi.county_agency_rates.
 
-Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `ucr_program` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `geo_id` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `county_name` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `rate` DECIMAL · `unavailable_reason` VARCHAR · `offenses` DECIMAL · `covered_population` DECIMAL · `linked_population` DECIMAL · `coverage_share` DECIMAL · `coverage_floor` DECIMAL · `contributing_oris` VARCHAR · `excluded_multi_county_oris` VARCHAR · `non_reporting_oris` VARCHAR · `unknown_population_oris` VARCHAR · `derived` BOOLEAN · `derivation_method` VARCHAR · `unit` VARCHAR · `methodology_note` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `not_loaded_oris` VARCHAR
+Columns: `product_id` VARCHAR · `release_key` VARCHAR · `refresh_date` DATE · `max_data_month` VARCHAR · `ucr_program` VARCHAR · `offense_code` VARCHAR · `offense_label` VARCHAR · `measure_id` VARCHAR · `measure_form` VARCHAR · `counted_entity_basis` VARCHAR · `geo_id` VARCHAR · `state_fips` VARCHAR · `county_fips` VARCHAR · `county_name` VARCHAR · `period` VARCHAR · `period_start` DATE · `period_end` DATE · `rate` DECIMAL · `unavailable_reason` VARCHAR · `offenses` DECIMAL · `covered_population` DECIMAL · `linked_population` DECIMAL · `coverage_share` DECIMAL · `coverage_floor` DECIMAL · `contributing_oris` VARCHAR · `excluded_multi_county_oris` VARCHAR · `non_reporting_oris` VARCHAR · `unknown_population_oris` VARCHAR · `derived` BOOLEAN · `derivation_method` VARCHAR · `unit` VARCHAR · `methodology_note` VARCHAR · `counted_entity_note` VARCHAR · `methodology_url` VARCHAR · `documentation_url` VARCHAR · `not_loaded_oris` VARCHAR · `low_report` BOOLEAN · `low_report_oris` VARCHAR
 
 ## fcc_bdc
 

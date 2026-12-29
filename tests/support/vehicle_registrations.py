@@ -4,8 +4,9 @@ The checked-in fixtures under ``tests/fixtures/vehicle_registrations`` are
 WisDOT's and FHWA's own files read on 2026-11-17 (see ``SOURCE_NOTES.md``). A
 scripted HTTP client answers each GET by its URL: the two WisDOT index
 pages, the 2025 Report 28 (cut to Dane County and the statewide tables) and
-the 2023 and 2024 MV-1 workbooks; any other MV-1 year answers 404, as FHWA
-does for a year it has not posted. Every database test exercises the
+the 2023 and 2024 MV-1 workbooks, and the MV-1 series cut to Wisconsin,
+Alaska and Hawaii in a few years (``mv1-series-4dra-vxq7-cut.csv``); any
+other MV-1 year answers 404, as FHWA does for a year it has not posted. Every database test exercises the
 capture, replay and publication code production runs.
 """
 
@@ -22,8 +23,10 @@ from psycopg2.extensions import connection
 
 from data_ingestion_toolbox.vehicle_registrations.capture import capture_release
 from data_ingestion_toolbox.vehicle_registrations.config import (
+    DOT_OPEN_DATA_BASE_URL,
     FHWA_BASE_URL,
     FHWA_MV1_PATH,
+    MV1_SERIES_PATH,
     SOURCE_CODE,
     WISDOT_BASE_URL,
     WISDOT_INDEX_PATHS,
@@ -51,6 +54,7 @@ FILES: dict[str, str] = {
     f"{WISDOT_BASE_URL}{RPT28_PATH}": "rpt-28-cal-25-dane-and-state.pdf",
     f"{FHWA_BASE_URL}{FHWA_MV1_PATH.format(year=2023)}": "mv1-2023.xlsx",
     f"{FHWA_BASE_URL}{FHWA_MV1_PATH.format(year=2024)}": "mv1-2024.xlsx",
+    f"{DOT_OPEN_DATA_BASE_URL}{MV1_SERIES_PATH}": "mv1-series-4dra-vxq7-cut.csv",
 }
 
 SILVER_TABLES: tuple[str, ...] = (
@@ -86,9 +90,12 @@ class FixtureClient:
         return None
 
 
-def config() -> VehicleRegistrationsConfig:
+def config(*, read_fhwa_workbooks: bool = True) -> VehicleRegistrationsConfig:
     return VehicleRegistrationsConfig(
-        min_spacing_seconds=0, max_attempts=1, fhwa_first_year=2023
+        min_spacing_seconds=0,
+        max_attempts=1,
+        fhwa_first_year=2023,
+        read_fhwa_workbooks=read_fhwa_workbooks,
     )
 
 
@@ -96,11 +103,12 @@ def load_release(
     connection_factory: Callable[[], connection],
     *,
     client: FixtureClient | None = None,
+    read_fhwa_workbooks: bool = True,
 ) -> tuple[UUID | None, int, int]:
     """Capture, replay and publish as the DAG does: (release, changed, published)."""
     release_id = capture_release(
         connection_factory,
-        config=config(),
+        config=config(read_fhwa_workbooks=read_fhwa_workbooks),
         client=client or FixtureClient(),
         sleep=lambda _seconds: None,
         today=lambda: datetime(2025, 6, 1, tzinfo=UTC),

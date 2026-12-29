@@ -15,6 +15,8 @@ is a month with no report, never a zero.
 
 from __future__ import annotations
 
+import hashlib
+
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -138,6 +140,27 @@ def property_total(card: tuple[int | None, ...]) -> int:
     )
 
 
+#: The layout's numeric state code (positions 2-3, pages I.1-I.2 of the
+#: record description) to the postal code the CDE and ``STATE_CODE_CONTRACT``
+#: use. The guide spells Nebraska ``NB``; the CDE spells it ``NE``. Federal
+#: agencies carry ``98`` (their name field reads "FEDERAL") and the ORI letters
+#: of the state they sit in; the CDE files them under ``FS``, outside every
+#: state's total (DC's and Virginia's agencies summed up to 24 % above the
+#: CDE's state rows while they were counted in, 12-28 reload).
+NUMERIC_STATE_CODES: dict[str, str] = {
+    "01": "AL", "02": "AZ", "03": "AR", "04": "CA", "05": "CO", "06": "CT",
+    "07": "DE", "08": "DC", "09": "FL", "10": "GA", "11": "ID", "12": "IL",
+    "13": "IN", "14": "IA", "15": "KS", "16": "KY", "17": "LA", "18": "ME",
+    "19": "MD", "20": "MA", "21": "MI", "22": "MN", "23": "MS", "24": "MO",
+    "25": "MT", "26": "NE", "27": "NV", "28": "NH", "29": "NJ", "30": "NM",
+    "31": "NY", "32": "NC", "33": "ND", "34": "OH", "35": "OK", "36": "OR",
+    "37": "PA", "38": "RI", "39": "SC", "40": "SD", "41": "TN", "42": "TX",
+    "43": "UT", "44": "VT", "45": "VA", "46": "WA", "47": "WV", "48": "WI",
+    "49": "WY", "50": "AK", "51": "HI", "52": "CZ", "53": "PR", "54": "AS",
+    "55": "GU", "62": "VI", "98": "FS",
+}  # fmt: skip
+
+
 @dataclass(frozen=True)
 class ReturnARecord:
     """One agency's year, as the master file holds it."""
@@ -154,15 +177,36 @@ class ReturnARecord:
     #: Population the file gives with no county code (the District, New York
     #: City, state police, territories): the agency's, but in no county.
     countyless_population: int = 0
+    #: The last two characters of :attr:`ori`. ``00`` as the CDE spells an
+    #: agency; a second agency on the same seven characters gets a marked
+    #: suffix from the permanent identity crosswalk.
+    ori_suffix: str = "00"
+    #: SHA-256 of the original fixed-width bytes without a line terminator.
+    line_sha256: str = ""
+    #: The file's numeric state code (positions 2-3), as read.
+    numeric_state: str = ""
+    #: Parser-certified absence of monthly evidence, with a usable months header.
+    #: A hand-built record without the original cards cannot qualify.
+    can_discard: bool = False
 
     @property
     def ori(self) -> str:
-        """The nine-character ORI the CDE uses: the seven here plus ``00``."""
-        return f"{self.ori7}00"
+        """The nine-character ORI: the seven here plus ``00`` (or a marked suffix)."""
+        return f"{self.ori7}{self.ori_suffix}"
 
     @property
     def state_code(self) -> str:
         return self.ori7[:2]
+
+    @property
+    def postal_state(self) -> str:
+        """The state as the CDE spells it, from the file's numeric state code.
+
+        The ORI's first two characters are the FBI's own spelling, which is
+        not always the postal one (the record description lists Nebraska as
+        ``NB``). An unknown numeric code falls back to the ORI's two.
+        """
+        return NUMERIC_STATE_CODES.get(self.numeric_state, self.state_code)
 
     @property
     def population(self) -> int:
@@ -210,6 +254,31 @@ def _card(block: str, card: int) -> tuple[int | None, ...]:
     )
 
 
+def _empty_month(block: str) -> bool:
+    """The raw block has neither a return nor figures, even on an inactive card.
+
+    Ignore only the update date and P/T indicators. Unavailable cards can
+    still say PPPP. An inclusion reference, adjustment, reported zero or
+    unusable officer card (8) must survive review. Positions 18–577 include
+    all four 28-field cards. The last 13 bytes are officers killed (3 + 3)
+    and assaulted (7). Never sum fields that could cancel each other out.
+    """
+    if block[:2].strip(" 0") or block[8:13].strip(" 04"):
+        return False
+    if block[17:] == "0" * (MONTH_LENGTH - 17):
+        return True  # The all-zero payload of every audited placeholder.
+    # Accept absent fields and punched zeroes, but never an invalid field
+    # like "00 00" on a card that the fact parser does not otherwise read.
+    try:
+        officers = (block[577:580], block[580:583], block[583:590])
+        return all(decode_unsigned(field) in (None, 0) for field in officers) and all(
+            decode_signed(block[i : i + FIELD_WIDTH]) in (None, 0)
+            for i in range(17, 577, FIELD_WIDTH)
+        )
+    except ValueError:
+        return False
+
+
 def _month(block: str, month: int) -> MonthCards:
     types = block[8:13]
     for card_type in types[:4]:
@@ -242,20 +311,15 @@ def parse_record(line: str, line_number: int) -> ReturnARecord:
     if not (ori7[:2].isalpha() and ori7[:2].isupper()):
         raise ReturnARecordError(f"line {line_number}: invalid ORI {ori7!r}")
     try:
-        months_reported = decode_unsigned(_at(line, 42, 43)) or 0
+        months_reported = decode_unsigned(_at(line, 42, 43))
         groups = (_slice(line, 45), _slice(line, 60), _slice(line, 75))
         slices = tuple(item for item, _ in groups if item is not None)
         countyless_population = sum(population for _, population in groups)
-        months = tuple(
-            _month(
-                line[
-                    HEADER_LENGTH + index * MONTH_LENGTH : HEADER_LENGTH
-                    + (index + 1) * MONTH_LENGTH
-                ],
-                index + 1,
-            )
-            for index in range(12)
-        )
+        blocks = [
+            line[start : start + MONTH_LENGTH]
+            for start in range(HEADER_LENGTH, RECORD_LENGTH, MONTH_LENGTH)
+        ]
+        months = tuple(_month(block, i) for i, block in enumerate(blocks, 1))
     except ValueError as error:
         raise ReturnARecordError(f"line {line_number} ({ori7}): {error}") from error
     year = int(_at(line, 14, 15))
@@ -266,11 +330,18 @@ def parse_record(line: str, line_number: int) -> ReturnARecord:
         population_group=_at(line, 11, 12).strip(),
         data_year=year + (1900 if year >= 60 else 2000),
         covered_by=covered_by,
-        months_reported=months_reported,
+        months_reported=months_reported or 0,
+        can_discard=(
+            months_reported is not None
+            and months_reported <= 12
+            and all(_empty_month(block) for block in blocks)
+        ),
         agency_name=_at(line, 121, 144).strip(),
         county_slices=slices,
         months=months,
         countyless_population=countyless_population,
+        line_sha256=hashlib.sha256(line.encode("latin-1")).hexdigest(),
+        numeric_state=_at(line, 2, 3),
     )
 
 

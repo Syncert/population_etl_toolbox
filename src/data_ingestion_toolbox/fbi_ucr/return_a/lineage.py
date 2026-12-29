@@ -1,17 +1,8 @@
-"""Rebuild the source rows of Return A years loaded before they were recorded.
+"""Repair missing physical Return A lines referenced by either fact table.
 
-Return A years loaded before ``silver_fbi.return_a_source_row`` existed have
-facts naming ``(capture_id, source_row_index)`` with nothing behind them in
-silver (2015-2025, loaded 2026-10-31: about 20 million facts). Their bytes are
-still in ``raw_capture``, so each such year is re-read from its capture and
-its lines recorded, exactly as a load records them now.
-
-It runs at the start of every scheduled ``fbi_ucr_ingest`` run (LOADER RULE:
-no manual history run). A year whose capture already has source rows is not
-read at all, so once the gap is closed a run costs one index probe per loaded
-year. Rows are only ever inserted, never rewritten, and no fact is touched
-(CHURN RULE). A Return A load holding its advisory lock defers the work to
-the next run rather than waiting on it.
+A revised year can contain facts from several captures. The ledger names
+only the newest. Inspect both sets of references under the load lock and
+fetch bytes only for gaps. Backfill never assigns an ORI or rewrites facts.
 """
 
 from __future__ import annotations
@@ -24,37 +15,61 @@ from uuid import UUID
 from data_ingestion_toolbox.capture import load_captured_payload
 
 from .fetch import unzip_text
-from .layout import iter_records
-from .load import LOCK_KEY, _agencies, _write_source_rows, line_checksums
+from .layout import ReturnARecord, parse_record
+from .load import LOCK_KEY, _write_source_rows
+from .registry import RETURN_A_PRODUCTS
 
 logger = logging.getLogger(__name__)
 
 
-def years_missing_source_rows(cursor: Any) -> list[tuple[UUID, str, int, UUID]]:
-    """Loaded years whose facts exist but whose capture has no source row."""
+def years_missing_source_rows(
+    cursor: Any,
+) -> list[tuple[UUID, str, int, set[int]]]:
+    """Return exactly the missing physical indices, including older captures."""
     cursor.execute(
         """
-        SELECT loaded.capture_id, loaded.release_key, loaded.data_year,
-               capture.run_id
-        FROM control.fbi_return_a_year AS loaded
-        JOIN raw_capture.response_capture AS capture
-          ON capture.capture_id = loaded.capture_id
-        WHERE NOT EXISTS (
-                  SELECT 1 FROM silver_fbi.return_a_source_row AS source_row
-                  WHERE source_row.capture_id = loaded.capture_id)
-          AND (EXISTS (
-                  SELECT 1 FROM silver_fbi.fact_crime_observation AS fact
-                  WHERE fact.capture_id = loaded.capture_id)
-               OR EXISTS (
-                  SELECT 1 FROM silver_fbi.fact_reporting_participation AS fact
-                  WHERE fact.capture_id = loaded.capture_id))
-        ORDER BY loaded.data_year DESC, loaded.release_key
-        """
+        WITH referenced AS (
+            SELECT DISTINCT capture_id, source_row_index, release_key,
+                   EXTRACT(YEAR FROM period_start)::int AS data_year
+              FROM silver_fbi.fact_crime_observation
+             WHERE product_id = ANY(%(products)s)
+            UNION
+            SELECT DISTINCT capture_id, source_row_index, release_key,
+                   EXTRACT(YEAR FROM period_start)::int AS data_year
+              FROM silver_fbi.fact_reporting_participation
+             WHERE product_id = ANY(%(products)s)
+        )
+        SELECT ref.capture_id, ref.release_key, ref.data_year,
+               array_agg(ref.source_row_index ORDER BY ref.source_row_index)
+          FROM referenced AS ref
+         WHERE NOT EXISTS (
+             SELECT 1 FROM silver_fbi.return_a_source_row AS stored
+              WHERE stored.capture_id = ref.capture_id
+                AND stored.source_row_index = ref.source_row_index)
+         GROUP BY ref.capture_id, ref.release_key, ref.data_year
+         ORDER BY ref.data_year DESC, ref.release_key, ref.capture_id
+        """,
+        {"products": [product.product_id for product in RETURN_A_PRODUCTS]},
     )
     return [
-        (UUID(str(capture_id)), release_key, int(year), UUID(str(run_id)))
-        for capture_id, release_key, year, run_id in cursor.fetchall()
+        (UUID(str(capture)), release, int(year), set(indices))
+        for capture, release, year, indices in cursor.fetchall()
     ]
+
+
+def referenced_lines(text: str, indices: set[int], year: int) -> list[ReturnARecord]:
+    """Use the original physical indices, regardless of parser-era selection."""
+    rows = []
+    for i, line in enumerate(text.split("\n"), 1):
+        if i in indices:
+            record = parse_record(line.rstrip("\r"), i)
+            if record.data_year != year:
+                raise ValueError(f"expected Return A {year} on line {i}")
+            rows.append(record)
+    missing = indices - {r.line_number for r in rows}
+    if missing:
+        raise ValueError(f"Return A {year} missing referenced lines {sorted(missing)}")
+    return rows
 
 
 def backfill_source_rows(connection_factory: Callable[[], Any]) -> dict[str, Any]:
@@ -72,20 +87,16 @@ def backfill_source_rows(connection_factory: Callable[[], Any]) -> dict[str, Any
             with database.cursor() as cursor:
                 pending = years_missing_source_rows(cursor)
             database.commit()
-            for capture_id, release_key, year, run_id in pending:
+            for capture_id, release_key, year, indices in pending:
                 text = unzip_text(load_captured_payload(connection_factory, capture_id))
-                agencies = _agencies(iter_records(text))
+                agencies = referenced_lines(text, indices, year)
                 with database.cursor() as cursor:
                     inserted = _write_source_rows(
                         cursor,
-                        run_id=run_id,
                         release_key=release_key,
                         year=year,
                         capture_id=capture_id,
                         agencies=agencies,
-                        checksums=line_checksums(
-                            text, (record.line_number for record in agencies)
-                        ),
                     )
                 database.commit()
                 logger.info(

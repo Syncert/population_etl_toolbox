@@ -176,6 +176,41 @@ FACTS = [
         "silver_bea.fact_observation",
         "valid",
     ),
+    # A withheld figure is `missing` with its reason.
+    FactContract(
+        "AHRQ_MEPS_IC",
+        SRC / "ahrq_meps_ic/DDL/silver_ahrq_meps_ic.sql",
+        "silver_ahrq_meps_ic.fact_figure",
+        "valid",
+    ),
+    # An estimate BLS does not publish is `missing` with its footnote.
+    FactContract(
+        "BLS_ATUS",
+        SRC / "bls_atus/DDL/silver_bls_atus.sql",
+        "silver_bls_atus.fact_figure",
+        "valid",
+    ),
+    # A blank cell is `missing` with its reason.
+    FactContract(
+        "NYFED_HHDC",
+        SRC / "nyfed_hhdc/DDL/silver_nyfed_hhdc.sql",
+        "silver_nyfed_hhdc.fact_figure",
+        "valid",
+    ),
+    # A withheld count or a modeled rate is `missing` with its reason.
+    FactContract(
+        "CDC_INJURY_DEATHS",
+        SRC / "cdc_injury_deaths/DDL/silver_cdc_injury_deaths.sql",
+        "silver_cdc_injury_deaths.fact_figure",
+        "valid",
+    ),
+    # A county with no plan of a metal level is `missing` with its reason.
+    FactContract(
+        "CMS_MARKETPLACE",
+        SRC / "cms_marketplace/DDL/silver_cms_marketplace.sql",
+        "silver_cms_marketplace.fact_figure",
+        "valid",
+    ),
     FactContract(
         "DOL_CHILDCARE",
         SRC / "dol_childcare/DDL/silver_dol_childcare.sql",

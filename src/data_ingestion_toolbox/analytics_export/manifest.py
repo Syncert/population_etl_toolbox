@@ -6,6 +6,7 @@ it are relative to the export root, so the folder can be moved whole.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -124,3 +125,10 @@ def publish_manifest(target: DirectoryTarget, manifest: Manifest) -> str:
         json.dumps({"manifest": relative, "snapshot_id": manifest.snapshot_id}),
     )
     return relative
+
+
+def manifest_digest(manifest: Manifest) -> str:
+    """A digest of a manifest's content. Within one run every dataset
+    rewrites the same manifest file, so its name alone does not say which
+    datasets a catalog was built from; this does."""
+    return hashlib.sha256(manifest.to_json().encode("utf-8")).hexdigest()

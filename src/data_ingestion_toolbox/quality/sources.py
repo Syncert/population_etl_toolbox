@@ -20,7 +20,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
@@ -1004,6 +1004,331 @@ def fbi_return_a_matches_cde(
     ]
 
 
+#: A Return A state-year whose agencies sum to the CDE's state row within this
+#: many offenses, or this share of the CDE's value, passes. Beyond it the
+#: state-year warns, and beyond ``FBI_RETURN_A_STATE_FAIL_SHARE`` it fails.
+#: Not yet calibrated on the full load (the warehouse was off when the rule
+#: was written, 2026-12-27): the 2015-2016 national gap was near nothing, and
+#: the dropped Las Vegas Metro was over half of Nevada's violent crimes.
+FBI_RETURN_A_STATE_OFFENSES = 25
+FBI_RETURN_A_STATE_SHARE = 0.02
+FBI_RETURN_A_STATE_FAIL_SHARE = 0.10
+
+
+def fbi_return_a_state_gap(
+    product_id: str,
+    state_code: str,
+    year: int,
+    return_a: int,
+    cde: float,
+) -> tuple[str, str] | None:
+    """``(result, evidence line)`` for one state-year, or ``None`` if it agrees.
+
+    Agencies summing to nothing where the CDE has offenses always fails,
+    however small the CDE's figure.
+    """
+    gap = float(return_a) - float(cde)
+    share = abs(gap) / abs(float(cde)) if cde else (0.0 if not gap else 1.0)
+    line = (
+        f"{product_id} {state_code} {year}: agencies sum to {return_a}, "
+        f"the CDE state row to {cde:.0f} ({gap:+.0f}, {100 * share:.1f}%)"
+    )
+    if return_a == 0 and cde > 0:
+        return ("fail", line)
+    if abs(gap) <= max(
+        FBI_RETURN_A_STATE_OFFENSES, FBI_RETURN_A_STATE_SHARE * abs(float(cde))
+    ):
+        return None
+    return ("fail" if share > FBI_RETURN_A_STATE_FAIL_SHARE else "warn", line)
+
+
+def _fbi_newest_year_dates(
+    cursor: Any,
+    return_a_keys: Sequence[str],
+    newest: Mapping[str, Sequence[str]],
+    year: int,
+) -> str:
+    """The newest year's file date beside the CDE's refresh date.
+
+    The newest year's master file is cut before agencies send their late
+    reports, which the CDE takes in afterwards (2025 on the 12-28 reload:
+    51 of 54 flagged states below the CDE, the gap twice as large in July to
+    December). The dates say how far apart the two are.
+    """
+    from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
+
+    cursor.execute(
+        """
+        SELECT MAX(capture.retrieved_at)::date
+          FROM control.fbi_return_a_year AS year
+          JOIN raw_capture.response_capture AS capture USING (capture_id)
+         WHERE year.release_key = ANY(%s) AND year.data_year = %s
+        """,
+        (list(return_a_keys), year),
+    )
+    file_date = cursor.fetchone()[0]
+    cde_keys = sorted(
+        {
+            key
+            for item in RETURN_A_PRODUCTS
+            for key in newest.get(item.mirrors_product_id, [])
+        }
+    )
+    cursor.execute(
+        """
+        SELECT MAX(refresh_date) FROM silver_fbi.dim_ucr_dataset_release
+         WHERE release_key = ANY(%s) AND product_id = ANY(%s)
+        """,
+        (cde_keys, [item.mirrors_product_id for item in RETURN_A_PRODUCTS]),
+    )
+    cde_date = cursor.fetchone()[0]
+    return (
+        f"newest year {year}: master file downloaded {file_date or 'unknown'},"
+        f" CDE refreshed {cde_date or 'unknown'}; reports sent after the file"
+        " was cut are in the CDE only"
+    )
+
+
+def fbi_return_a_agencies_add_up(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-FBI-016 — account for every Return A line and compare state totals.
+
+    Three checks over the newest published Return A release:
+
+    1. ``control.fbi_return_a_state_total``, written with each loaded year:
+       in every state, the file's lines equal the agencies the year's rows
+       hold plus exact repeats plus dropped lines evidenced under the
+       current capture and parser contract. Older decisions cannot cover
+       a missing agency. A loaded year with no totals fails.
+    2. Each state-year the CDE publishes for all twelve months, from 2015 and
+       within the loaded years, is compared with the reported offenses of
+       that state's agencies in the product the Return A product mirrors.
+       A state-year with no Return A total fails. A gap beyond
+       ``FBI_RETURN_A_STATE_OFFENSES`` offenses or ``FBI_RETURN_A_STATE_SHARE``
+       warns, beyond ``FBI_RETURN_A_STATE_FAIL_SHARE`` fails, and agencies
+       summing to 0 against a CDE figure above 0 fails.
+       The agencies and offenses of each product-year are counted again
+       from the agency facts, so a fact lost after the load fails too.
+    3. An absent keeper or a shared identity outside its aliases warns.
+    """
+    from data_ingestion_toolbox.fbi_ucr.return_a.registry import RETURN_A_PRODUCTS
+
+    del scope
+    object_name = "control.fbi_return_a_state_total"
+    newest = _fbi_newest_release_keys(cursor)
+    mirrors = {item.product_id: item for item in RETURN_A_PRODUCTS}
+    return_a_keys = sorted(
+        {key for product_id in mirrors for key in newest.get(product_id, [])}
+    )
+    if not return_a_keys:
+        return [RuleOutcome(object_name, "not_applicable")]
+    cursor.execute(
+        """
+        SELECT DISTINCT data_year FROM control.fbi_return_a_year
+         WHERE release_key = ANY(%s) ORDER BY 1
+        """,
+        (return_a_keys,),
+    )
+    loaded_years = [int(year) for (year,) in cursor.fetchall()]
+    if not loaded_years:
+        return [RuleOutcome(object_name, "not_applicable")]
+    cursor.execute(
+        """
+        SELECT t.product_id, t.state_code, t.data_year, t.line_count, t.repeated_lines,
+               COUNT(d.source_row_index), t.agency_count, t.reported_offenses
+          FROM control.fbi_return_a_state_total AS t
+          JOIN control.fbi_return_a_year AS y USING (release_key, data_year)
+          LEFT JOIN control.fbi_return_a_dropped_line AS d
+            ON d.capture_id = y.capture_id AND d.parser_contract = y.parser_contract
+           AND d.data_year = t.data_year AND d.state_code = t.state_code
+         WHERE t.release_key = ANY(%s)
+         GROUP BY t.release_key, t.data_year, t.product_id, t.state_code
+         ORDER BY t.data_year, t.product_id, t.state_code
+        """,
+        (return_a_keys,),
+    )
+    totals = cursor.fetchall()
+
+    dropped: list[str] = []
+    with_totals = {int(row[2]) for row in totals}
+    for year in loaded_years:
+        if year not in with_totals:
+            dropped.append(f"{year}: no state totals (loaded before contract v2)")
+    for product_id, state, year, lines, repeats, decisions, agencies, _ in totals:
+        if lines != agencies + repeats + decisions:
+            dropped.append(
+                f"{product_id} {state} {year}: {lines} lines, {agencies} agencies,"
+                f" {repeats} repeated, {decisions} dropped"
+            )
+    # The counters are written with the year, so a fact lost afterwards
+    # would not move them: each product-year's agencies and reported
+    # offenses are counted again from the agency facts that are there now
+    # (one grouped pass over the Return A offense measure).
+    stored: dict[tuple[str, int], list[int]] = {}
+    for product_id, _, year, _, _, _, agencies, offenses in totals:
+        entry = stored.setdefault((product_id, int(year)), [0, 0])
+        entry[0] += int(agencies)
+        entry[1] += int(offenses)
+    cursor.execute(
+        """
+        SELECT product_id, EXTRACT(YEAR FROM period_start)::int,
+               COUNT(DISTINCT subject_code),
+               COALESCE(SUM(value) FILTER (WHERE value_status = 'reported'), 0)
+          FROM silver_fbi.fact_crime_observation
+         WHERE product_id = ANY(%s) AND release_key = ANY(%s)
+           AND measure_id = ANY(%s) AND subject_type = 'agency'
+         GROUP BY 1, 2
+        """,
+        (
+            list(mirrors),
+            return_a_keys,
+            [
+                f"{item.offense_code}:offense:absolute_total"
+                for item in RETURN_A_PRODUCTS
+            ],
+        ),
+    )
+    present = {
+        (product_id, int(year)): (int(agencies), int(offenses))
+        for product_id, year, agencies, offenses in cursor.fetchall()
+    }
+    for (product_id, year), (agencies, offenses) in sorted(stored.items()):
+        found = present.get((product_id, year), (0, 0))
+        if found != (agencies, offenses):
+            dropped.append(
+                f"{product_id} {year}: counted {agencies} agencies and {offenses}"
+                f" offenses when loaded, the facts now hold {found[0]} and"
+                f" {found[1]}"
+            )
+    lines_outcome = RuleOutcome(
+        object_name,
+        "fail" if dropped else "pass",
+        observed_count=len(dropped),
+        expected_count=0,
+        evidence=dropped[:EVIDENCE_LIMIT],
+    )
+
+    ours = {
+        (product_id, state, int(year)): int(offenses)
+        for product_id, state, year, *_, offenses in totals
+    }
+    cde: dict[tuple[str, str, int], float] = {}
+    for item in RETURN_A_PRODUCTS:
+        cde_keys = newest.get(item.mirrors_product_id)
+        if not cde_keys:
+            continue
+        # About 52 states x 12 months x 11 years per product: the state
+        # subjects of fbi_fact_measure_subject_period_idx, never agency rows.
+        # Only whole years: a year the CDE publishes in part is not a total.
+        cursor.execute(
+            """
+            SELECT subject_code, EXTRACT(YEAR FROM period_start)::int,
+                   SUM(value)
+              FROM silver_fbi.fact_crime_observation
+             WHERE product_id = %s AND release_key = ANY(%s)
+               AND measure_id = %s
+               AND subject_type = 'state'
+               AND value_status = 'reported'
+               AND period_start >= MAKE_DATE(%s, 1, 1)
+               AND period_start < MAKE_DATE(%s, 1, 1)
+             GROUP BY 1, 2
+            HAVING COUNT(DISTINCT period_start) = 12
+            """,
+            (
+                item.mirrors_product_id,
+                cde_keys,
+                f"{item.offense_code}:offense:absolute_total",
+                min(loaded_years),
+                max(loaded_years) + 1,
+            ),
+        )
+        for state, year, value in cursor.fetchall():
+            if int(year) in loaded_years:
+                cde[(item.product_id, str(state), int(year))] = float(value)
+
+    failed: list[str] = []
+    warned: list[str] = []
+    for (product_id, state, year), published in sorted(cde.items()):
+        offenses = ours.get((product_id, state, year))
+        if offenses is None:
+            if year in with_totals:
+                failed.append(
+                    f"{product_id} {state} {year}: no Return A agencies,"
+                    f" the CDE state row has {published:.0f}"
+                )
+            continue
+        found = fbi_return_a_state_gap(product_id, state, year, offenses, published)
+        if found is not None:
+            (failed if found[0] == "fail" else warned).append(found[1])
+    if not cde:
+        sum_outcome = RuleOutcome("silver_fbi.fact_crime_observation", "not_applicable")
+    else:
+        gaps = failed + warned
+        newest_year = max(loaded_years)
+        # The dates line explains the newest year's gaps; it is not a gap, so
+        # it is not counted and does not take a gap's evidence slot.
+        header = (
+            [_fbi_newest_year_dates(cursor, return_a_keys, newest, newest_year)]
+            if any(f" {newest_year}: " in line for line in gaps)
+            else []
+        )
+        sum_outcome = RuleOutcome(
+            "silver_fbi.fact_crime_observation",
+            "fail" if failed else "warn" if warned else "pass",
+            observed_count=len(gaps),
+            expected_count=0,
+            evidence=header + gaps[:EVIDENCE_LIMIT],
+        )
+
+    # Compare only prefixes present in the year. A missing keeper leaves
+    # its code vacant even when a sibling is the only agency reporting.
+    cursor.execute(
+        """
+        WITH observed AS (
+            SELECT DISTINCT fact.release_key, EXTRACT(YEAR FROM period_start)::int AS yr,
+                   LEFT(subject_code, 7) AS ori7, subject_code, subject_label
+              FROM silver_fbi.fact_crime_observation AS fact
+             WHERE fact.product_id = %s AND fact.measure_id = %s
+               AND fact.subject_type = 'agency' AND fact.release_key = ANY(%s)
+               AND LEFT(subject_code, 7) IN (
+                   SELECT ori7 FROM control.fbi_return_a_agency_code)
+        )
+        SELECT obs.subject_code, STRING_AGG(DISTINCT obs.subject_label, ' / '
+                                             ORDER BY obs.subject_label)
+          FROM observed AS obs
+          LEFT JOIN control.fbi_return_a_agency_code AS owner ON owner.ori = obs.subject_code
+         GROUP BY obs.subject_code
+        HAVING BOOL_OR(owner.ori IS NULL OR NOT EXISTS (
+            SELECT 1 FROM unnest(owner.source_names) AS aliases(label)
+             WHERE upper(regexp_replace(trim(label), '[[:space:]]+', ' ', 'g')) =
+                   upper(regexp_replace(trim(obs.subject_label), '[[:space:]]+', ' ', 'g'))))
+        UNION ALL
+        SELECT DISTINCT keeper.ori, 'owner absent in ' || obs.yr
+          FROM observed AS obs
+          JOIN control.fbi_return_a_agency_code AS keeper ON keeper.ori = obs.ori7 || '00'
+         WHERE NOT EXISTS (
+             SELECT 1 FROM observed AS present WHERE present.yr = obs.yr
+                AND present.release_key = obs.release_key AND present.subject_code = keeper.ori)
+         ORDER BY 1, 2
+        """,
+        (
+            RETURN_A_PRODUCTS[0].product_id,
+            f"{RETURN_A_PRODUCTS[0].offense_code}:offense:absolute_total",
+            return_a_keys,
+        ),
+    )
+    changed = [f"{code}: {names}" for code, names in cursor.fetchall()]
+    keeper_outcome = RuleOutcome(
+        "control.fbi_return_a_agency_code",
+        "warn" if changed else "pass",
+        observed_count=len(changed),
+        expected_count=0,
+        evidence=changed[:EVIDENCE_LIMIT],
+    )
+    return [lines_outcome, sum_outcome, keeper_outcome]
+
+
 #: Each FBI fact table, the revision table its CDE facts are built from, and
 #: the Return A source-row table its master-file facts are built from.
 FBI_FACT_SOURCE_ROWS: tuple[tuple[str, str], ...] = (
@@ -1055,7 +1380,8 @@ def fbi_fact_source_rows(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutc
                    AND NOT EXISTS (
                        SELECT 1 FROM silver_fbi.return_a_source_row AS source_row
                         WHERE source_row.capture_id = fact.capture_id
-                          AND source_row.source_row_index = fact.source_row_index)
+                          AND source_row.source_row_index = fact.source_row_index
+                          AND source_row.ori7 = LEFT(fact.subject_code, 7))
                  GROUP BY fact.capture_id
                  ORDER BY 1, 2
                 """,
@@ -2887,6 +3213,509 @@ def religion_census_set_aside(
     return [
         RuleOutcome(
             "silver_religion_census.quarantine",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def bls_atus_request_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-ATUS-003 — every request's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.bls_atus_request")
+    if total == 0:
+        return [RuleOutcome("control.bls_atus_request", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT request.*
+              FROM control.bls_atus_request AS request
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.bls_atus_request AS later
+                    WHERE later.window_start = request.window_start
+                      AND later.batch_no = request.batch_no
+                      AND (later.created_at, later.run_id)
+                          > (request.created_at, request.run_id)
+             )
+        )
+        SELECT newest.window_start, newest.batch_no, newest.status, newest.run_id
+          FROM newest
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND newest.figure_count <> (
+                    SELECT COUNT(*) FROM silver_bls_atus.fact_figure AS fact
+                     WHERE fact.run_id = newest.run_id
+                ))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.bls_atus_request",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def bls_atus_series_titles(cursor: Any, scope: Mapping[str, Any]) -> list[RuleOutcome]:
+    """DQ-ATUS-004 — each registered series is published under its chosen title."""
+    del scope
+    from data_ingestion_toolbox.bls_atus.series import SERIES
+
+    published = _count(cursor, "SELECT COUNT(*) FROM gold_bls_atus.series_definition")
+    if published == 0:
+        return [RuleOutcome("gold_bls_atus.series_definition", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT registered.series_id, registered.title AS chosen_title,
+               definition.measure_label AS published_title
+          FROM UNNEST(%s::TEXT[], %s::TEXT[]) AS registered(series_id, title)
+          LEFT JOIN gold_bls_atus.series_definition AS definition
+            ON definition.metric_key = registered.series_id
+         WHERE definition.metric_key IS NULL
+            OR definition.measure_label IS DISTINCT FROM registered.title
+        """,
+        params=(
+            [item.series_id for item in SERIES],
+            [item.title for item in SERIES],
+        ),
+        order_by="1",
+    )
+    return [
+        RuleOutcome(
+            "gold_bls_atus.series_definition",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def ahrq_meps_ic_file_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MEPS-003 — every file's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.ahrq_meps_ic_file")
+    if total == 0:
+        return [RuleOutcome("control.ahrq_meps_ic_file", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT file.*
+              FROM control.ahrq_meps_ic_file AS file
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.ahrq_meps_ic_file AS later
+                    WHERE later.survey_year = file.survey_year
+                      AND later.file_scope = file.file_scope
+                      AND (later.created_at, later.run_id)
+                          > (file.created_at, file.run_id)
+             )
+        )
+        SELECT newest.survey_year, newest.file_scope, newest.status, newest.run_id
+          FROM newest
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND newest.figure_count <> (
+                    SELECT COUNT(*) FROM silver_ahrq_meps_ic.fact_figure AS fact
+                     WHERE fact.run_id = newest.run_id
+                ))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.ahrq_meps_ic_file",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def ahrq_meps_ic_share_agreement(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MEPS-004 — the stated share is the contribution over the premium."""
+    del scope
+    shares = _count(
+        cursor,
+        "SELECT COUNT(*) FROM gold_ahrq_meps_ic.observation_latest "
+        "WHERE metric_key IN ('single_employee_share', 'family_employee_share') "
+        "AND value IS NOT NULL",
+    )
+    if shares == 0:
+        return [RuleOutcome("gold_ahrq_meps_ic.observation_latest", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT figure.year, figure.geo_id, figure.coverage, figure.share,
+               ROUND(100 * figure.contribution / figure.premium, 2) AS from_dollars
+          FROM (
+                SELECT latest.year, latest.geo_id,
+                       SPLIT_PART(latest.metric_key, '_', 1) AS coverage,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key LIKE '%%share') AS share,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key LIKE '%%contribution')
+                           AS contribution,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key LIKE '%%premium')
+                           AS premium
+                  FROM gold_ahrq_meps_ic.observation_latest AS latest
+                 GROUP BY 1, 2, 3
+          ) AS figure
+         WHERE figure.premium > 0
+           AND ABS(figure.share - 100 * figure.contribution / figure.premium) > 0.1
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "gold_ahrq_meps_ic.observation_latest",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def nyfed_hhdc_file_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-HHDC-003 — every workbook's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.nyfed_hhdc_file")
+    if total == 0:
+        return [RuleOutcome("control.nyfed_hhdc_file", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT file.*
+              FROM control.nyfed_hhdc_file AS file
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.nyfed_hhdc_file AS later
+                    WHERE later.file_scope = file.file_scope
+                      AND later.release_label = file.release_label
+                      AND (later.created_at, later.run_id)
+                          > (file.created_at, file.run_id)
+             )
+        )
+        SELECT newest.file_scope, newest.release_label, newest.status, newest.run_id
+          FROM newest
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND newest.figure_count <> (
+                    SELECT COUNT(*) FROM silver_nyfed_hhdc.fact_figure AS fact
+                     WHERE fact.run_id = newest.run_id
+                ))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.nyfed_hhdc_file",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def nyfed_hhdc_parts_agreement(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-HHDC-004 — the stated total and the stage shares agree with their parts."""
+    del scope
+    report = _count(
+        cursor,
+        "SELECT COUNT(*) FROM gold_nyfed_hhdc.observation_latest "
+        "WHERE file_scope = 'report' AND value IS NOT NULL",
+    )
+    if report == 0:
+        return [RuleOutcome("gold_nyfed_hhdc.observation_latest", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT figure.year, figure.quarter, figure.check_name, figure.stated, figure.parts
+          FROM (
+                SELECT latest.year, latest.quarter, 'balance_total' AS check_name,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'balance_total')
+                           AS stated,
+                       SUM(latest.value) FILTER (
+                           WHERE latest.metric_key IN (
+                               'balance_mortgage', 'balance_heloc', 'balance_auto',
+                               'balance_credit_card', 'balance_student_loan', 'balance_other'
+                           )
+                       ) AS parts,
+                       0.001 AS tolerance
+                  FROM gold_nyfed_hhdc.observation_latest AS latest
+                 WHERE latest.file_scope = 'report'
+                 GROUP BY 1, 2
+                UNION ALL
+                SELECT latest.year, latest.quarter, 'balance_share' AS check_name,
+                       100 AS stated,
+                       SUM(latest.value) FILTER (
+                           WHERE latest.metric_key IN (
+                               'balance_share_current', 'balance_share_30_days_late',
+                               'balance_share_60_days_late', 'balance_share_90_days_late',
+                               'balance_share_120_plus_days_late',
+                               'balance_share_severely_derogatory'
+                           )
+                       ) AS parts,
+                       -- Six parts each rounded to two decimals.
+                       0.03 AS tolerance
+                  FROM gold_nyfed_hhdc.observation_latest AS latest
+                 WHERE latest.file_scope = 'report'
+                 GROUP BY 1, 2
+          ) AS figure
+         WHERE figure.stated IS NOT NULL AND figure.parts IS NOT NULL
+           AND ABS(figure.stated - figure.parts) > figure.tolerance
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "gold_nyfed_hhdc.observation_latest",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cdc_injury_deaths_read_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-INJURY-003 — each dataset's newest read is published whole or unchanged."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.cdc_injury_deaths_snapshot")
+    if total == 0:
+        return [RuleOutcome("control.cdc_injury_deaths_snapshot", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT snapshot.*
+              FROM control.cdc_injury_deaths_snapshot AS snapshot
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.cdc_injury_deaths_snapshot AS later
+                    WHERE later.dataset_level = snapshot.dataset_level
+                      AND (later.created_at, later.run_id)
+                          > (snapshot.created_at, snapshot.run_id)
+             )
+        )
+        SELECT newest.dataset_level, newest.status, newest.stored_count,
+               newest.run_id
+          FROM newest
+         WHERE newest.status IN ('capturing', 'captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND (newest.stored_count <> (
+                        SELECT COUNT(*) FROM silver_cdc_injury_deaths.fact_figure AS fact
+                         WHERE fact.run_id = newest.run_id)
+                     OR newest.row_count <> (
+                        SELECT COALESCE(SUM(page.row_count), 0)
+                          FROM control.cdc_injury_deaths_page AS page
+                         WHERE page.run_id = newest.run_id)))
+        """,
+        order_by="1",
+    )
+    return [
+        RuleOutcome(
+            "control.cdc_injury_deaths_snapshot",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cdc_injury_deaths_unplaced(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-INJURY-004 — places the newest published reads name that were not placed."""
+    del scope
+    published = _count(
+        cursor,
+        "SELECT COUNT(*) FROM control.cdc_injury_deaths_snapshot WHERE status = 'published'",
+    )
+    if published == 0:
+        return [RuleOutcome("silver_cdc_injury_deaths.figure_place", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT snapshot.run_id
+              FROM control.cdc_injury_deaths_snapshot AS snapshot
+             WHERE snapshot.status = 'published'
+               AND NOT EXISTS (
+                   SELECT 1 FROM control.cdc_injury_deaths_snapshot AS later
+                    WHERE later.dataset_level = snapshot.dataset_level
+                      AND later.status = 'published'
+                      AND later.published_at > snapshot.published_at
+               )
+        )
+        SELECT place.geo_type, place.source_geo_code, place.place_name, place.geo_id
+          FROM silver_cdc_injury_deaths.figure_place AS place
+          JOIN newest ON newest.run_id = place.run_id
+         WHERE place.geography_status <> 'resolved'
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "silver_cdc_injury_deaths.figure_place",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cdc_injury_deaths_parts_within_totals(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-INJURY-005 — a firearm part is never more than the total it is part of."""
+    del scope
+    counts = _count(
+        cursor,
+        "SELECT COUNT(*) FROM gold_cdc_injury_deaths.observation_latest "
+        "WHERE metric_key = 'firearm_deaths' AND value IS NOT NULL",
+    )
+    if counts == 0:
+        return [
+            RuleOutcome("gold_cdc_injury_deaths.observation_latest", "not_applicable")
+        ]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT figure.geo_id, figure.period_type, figure.period_start,
+               figure.period_end, figure.suicide, figure.firearm_suicide,
+               figure.homicide, figure.firearm_homicide, figure.firearm
+          FROM (
+                SELECT latest.geo_id, latest.period_type, latest.period_start,
+                       latest.period_end,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'suicide_deaths') AS suicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'firearm_suicide_deaths') AS firearm_suicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'homicide_deaths') AS homicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'firearm_homicide_deaths') AS firearm_homicide,
+                       MAX(latest.value) FILTER (WHERE latest.metric_key = 'firearm_deaths') AS firearm
+                  FROM gold_cdc_injury_deaths.observation_latest AS latest
+                 WHERE latest.unit = 'deaths'
+                 GROUP BY 1, 2, 3, 4
+          ) AS figure
+         WHERE figure.firearm_suicide > figure.suicide
+            OR figure.firearm_homicide > figure.homicide
+            OR figure.firearm_suicide + figure.firearm_homicide > figure.firearm
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "gold_cdc_injury_deaths.observation_latest",
+            "warn" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cms_marketplace_file_reconciliation(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MARKET-003 — every file's newest read is published whole."""
+    del scope
+    total = _count(cursor, "SELECT COUNT(*) FROM control.cms_marketplace_file")
+    if total == 0:
+        return [RuleOutcome("control.cms_marketplace_file", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        WITH newest AS (
+            SELECT file.*
+              FROM control.cms_marketplace_file AS file
+             WHERE NOT EXISTS (
+                   SELECT 1 FROM control.cms_marketplace_file AS later
+                    WHERE later.plan_year = file.plan_year
+                      AND later.file_scope = file.file_scope
+                      AND (later.created_at, later.run_id)
+                          > (file.created_at, file.run_id)
+             )
+        )
+        SELECT newest.plan_year, newest.file_scope, newest.status, newest.run_id
+          FROM newest
+          LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS figures,
+                       COUNT(DISTINCT fact.metric_key) AS metrics
+                  FROM silver_cms_marketplace.fact_figure AS fact
+                 WHERE fact.run_id = newest.run_id
+          ) AS stored ON newest.status IN ('silver_ready', 'published')
+         WHERE newest.status IN ('captured', 'silver_ready', 'quarantined')
+            OR (newest.status = 'published'
+                AND (stored.figures <> stored.metrics
+                         * (newest.county_count - newest.unplaced_county_count)
+                     OR newest.stated_row_count <> newest.captured_row_count))
+        """,
+        order_by="1, 2",
+    )
+    return [
+        RuleOutcome(
+            "control.cms_marketplace_file",
+            "fail" if offenders else "pass",
+            observed_count=offenders_total,
+            expected_count=0,
+            evidence=offenders[:EVIDENCE_LIMIT],
+        )
+    ]
+
+
+def cms_marketplace_unplaced_counties(
+    cursor: Any, scope: Mapping[str, Any]
+) -> list[RuleOutcome]:
+    """DQ-MARKET-004 — places a newest published file names that were not placed."""
+    del scope
+    published = _count(
+        cursor,
+        "SELECT COUNT(*) FROM control.cms_marketplace_file WHERE status = 'published'",
+    )
+    if published == 0:
+        return [RuleOutcome("silver_cms_marketplace.county_listing", "not_applicable")]
+    offenders, offenders_total = _offenders(
+        cursor,
+        """
+        SELECT listing.plan_year, listing.state_code, listing.source_county,
+               listing.county_name, listing.geography_status
+          FROM silver_cms_marketplace.county_listing AS listing
+          JOIN gold_cms_marketplace.file_latest AS file ON file.run_id = listing.run_id
+         WHERE listing.geography_status <> 'resolved'
+        UNION ALL
+        SELECT place.plan_year, place.geo_type, place.source_code,
+               place.place_name, place.geography_status
+          FROM silver_cms_marketplace.enrollment_place AS place
+          JOIN gold_cms_marketplace.file_latest AS file ON file.run_id = place.run_id
+         WHERE place.geography_status <> 'resolved'
+        """,
+        order_by="1, 2, 3",
+    )
+    return [
+        RuleOutcome(
+            "silver_cms_marketplace.county_listing",
             "warn" if offenders else "pass",
             observed_count=offenders_total,
             expected_count=0,
@@ -5070,6 +5899,7 @@ ACS_SERVED_DATASETS: tuple[str, ...] = (
     "dec2000sf3",
     "dec1990stf1",
     "dec1990stf3",
+    "dec1980stf3",
 )
 
 #: Served rows one superseded-arm statement joins at most, by its estimate.
@@ -5922,6 +6752,7 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-FBI-011": fbi_return_a_matches_cde,
     "DQ-FBI-014": fbi_county_agency_rate_is_current,
     "DQ-FBI-015": fbi_fact_source_rows,
+    "DQ-FBI-016": fbi_return_a_agencies_add_up,
     "DQ-NASS-002": nass_slice_ledger,
     "DQ-NASS-003": nass_suppression_vocabulary,
     "DQ-ERS-002": ers_file_reconciliation,
@@ -5961,6 +6792,17 @@ SOURCE_EXECUTORS: Mapping[str, RuleExecutor] = {
     "DQ-ILINET-003": cdc_ilinet_set_aside_rows,
     "DQ-VEH-003": vehicle_registrations_set_aside,
     "DQ-RELIGION-003": religion_census_set_aside,
+    "DQ-MEPS-003": ahrq_meps_ic_file_reconciliation,
+    "DQ-MEPS-004": ahrq_meps_ic_share_agreement,
+    "DQ-ATUS-003": bls_atus_request_reconciliation,
+    "DQ-ATUS-004": bls_atus_series_titles,
+    "DQ-HHDC-003": nyfed_hhdc_file_reconciliation,
+    "DQ-HHDC-004": nyfed_hhdc_parts_agreement,
+    "DQ-INJURY-003": cdc_injury_deaths_read_reconciliation,
+    "DQ-INJURY-004": cdc_injury_deaths_unplaced,
+    "DQ-INJURY-005": cdc_injury_deaths_parts_within_totals,
+    "DQ-MARKET-003": cms_marketplace_file_reconciliation,
+    "DQ-MARKET-004": cms_marketplace_unplaced_counties,
     "DQ-DECENNIAL-003": decennial_part_sums,
     "DQ-DECENNIAL-004": decennial_tract_county_sums,
     "DQ-USASPENDING-002": usaspending_request_reconciliation,

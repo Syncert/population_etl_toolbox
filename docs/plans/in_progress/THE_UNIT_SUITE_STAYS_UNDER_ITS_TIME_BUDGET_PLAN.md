@@ -162,3 +162,14 @@ rerun passed. PERF-001 and the step's `timeout` now both read 180 seconds, and
 `docs/reference/TESTING_CONTRACT.md` and `docs/reference/CI_EVIDENCE_MAP.md`
 carry the same value. The guard stays, and `--durations=25` still names the
 slowest tests on every run.
+
+## Budget raised again (2026-12-28)
+
+The suite is 4,217 tests. Three review rounds of the Parquet export's restart
+handling added 132 tests that each run a small real export (PR 450); on the
+hosted runner the export folder went from 46 s to 88 s and the run needed about
+192 s, so the 180-second guard killed two runs whose tests all passed. The same
+day the suite took 76 to 170 s from run to run on unchanged code. PERF-001 and
+the step's `timeout` now read 240 seconds, with the two reference documents.
+The coordinator chose this over cutting the reviewer's cases; it is one line to
+change back.

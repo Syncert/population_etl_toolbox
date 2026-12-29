@@ -131,8 +131,9 @@ met. Completing one plan is a checkpoint, not the end of a backlog run.
 4. **Claim exactly one plan.** Move the selected file from `to_do/` to
    `in_progress/` before implementation. Update its internal status,
    last-updated value, and next-pickup checkpoint in the same change.
-5. **Read the contract.** Read the entire active plan and the applicable
-   documents under `docs/reference/`. Inspect only the implementation, tests,
+5. **Read the contract.** Read the entire active plan and the parts of the
+   applicable documents under `docs/reference/` that the reading rule in
+   `AGENTS.md` selects. Inspect only the implementation, tests,
    migrations, configuration, and documentation needed to verify the plan's
    assumptions and acceptance criteria.
 6. **Establish the gap.** Run the smallest deterministic test or executable

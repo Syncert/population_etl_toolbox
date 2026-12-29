@@ -316,11 +316,25 @@ def crosswalk_1990() -> dict[str, dict[str, Measure1990]]:
     )
 
 
-def requested_cells(dataset: str) -> set[str]:
-    """Every cell a 1990 file is read for."""
-    return {
-        cell for measure in crosswalk_1990()[dataset].values() for cell in measure.cells
-    }
+def measures(dataset: str, tables: frozenset[str] | None = None) -> list[Measure1990]:
+    """The declared measures of a 1990 file, or those of the named ACS tables.
+
+    `tables` (ACS table ids such as `B25044`) narrows a load to measures added
+    after the file was first read, so a state already loaded is read again
+    for those measures only and its earlier values are not written twice.
+    """
+    declared = list(crosswalk_1990()[dataset].values())
+    if tables is None:
+        return declared
+    unknown = set(tables) - {m.acs_variable.split("_", 1)[0] for m in declared}
+    if unknown:
+        raise ValueError(f"{dataset} declares no measure of {sorted(unknown)}")
+    return [m for m in declared if m.acs_variable.split("_", 1)[0] in tables]
+
+
+def requested_cells(dataset: str, tables: frozenset[str] | None = None) -> set[str]:
+    """Every cell a 1990 file is read for (those of `tables` when named)."""
+    return {cell for measure in measures(dataset, tables) for cell in measure.cells}
 
 
 @dataclass(frozen=True)
@@ -332,7 +346,9 @@ class Value1990:
     value_status: str
 
 
-def measure_values(dataset: str, cells: dict[str, str]) -> list[Value1990]:
+def measure_values(
+    dataset: str, cells: dict[str, str], tables: frozenset[str] | None = None
+) -> list[Value1990]:
     """Every declared measure of one geography, from its cells.
 
     A sum is taken only when every cell is a number; one that is not makes
@@ -341,7 +357,7 @@ def measure_values(dataset: str, cells: dict[str, str]) -> list[Value1990]:
     `sentinel`, not a zero.
     """
     values: list[Value1990] = []
-    for measure in crosswalk_1990()[dataset].values():
+    for measure in measures(dataset, tables):
         parts = [cells.get(cell, "") for cell in measure.cells]
         source = "+".join(parts)
         try:
@@ -383,6 +399,7 @@ def revision_values(
     dataset: str,
     header: list[Stf1990Geography],
     cells_by_record: dict[str, dict[str, str]],
+    tables: frozenset[str] | None = None,
 ) -> list[dict[str, object]]:
     """`silver_census.observation_revision` rows for one state's 1990 file.
 
@@ -392,7 +409,9 @@ def revision_values(
     is the header record's position and `source_column_index` the measure's,
     so a row is traceable to the header record and the crosswalk entry. A
     served geography with no segment record refuses: the segment tables of
-    one disc hold every logical record of its header.
+    one disc hold every logical record of its header. With `tables`, only
+    the measures of those ACS tables are replayed: a measure left out writes
+    no row, so it never shadows the value an earlier capture holds.
     """
     rows: list[dict[str, object]] = []
     for row_index, geography in enumerate(header):
@@ -401,7 +420,7 @@ def revision_values(
             raise Stf1990FormatError(
                 f"{dataset} logical record {geography.logical_record} has no segment cells"
             )
-        for column_index, value in enumerate(measure_values(dataset, cells)):
+        for column_index, value in enumerate(measure_values(dataset, cells, tables)):
             table_id = value.acs_variable.split("_", 1)[0]
             rows.append(
                 {

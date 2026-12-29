@@ -1,0 +1,215 @@
+{
+ "status": "REQUEST_SUCCEEDED",
+ "responseTime": 44,
+ "message": [],
+ "Results": {
+  "series": [
+   {
+    "seriesID": "TUU10101AA01011987",
+    "catalog": {
+     "series_title": "Avg hrs per day - Working and work-related activities (includes travel)",
+     "series_id": "TUU10101AA01011987",
+     "seasonality": "Not Seasonally Adjusted",
+     "survey_name": "American Time Use",
+     "survey_abbreviation": "TU",
+     "measure_data_type": "Average hours per day",
+     "cps_labor_force_status": "All persons",
+     "demographic_age": "15 years and over",
+     "demographic_race": "All races",
+     "demographic_gender": "Both sexes",
+     "demographic_children": "All persons",
+     "demographic_education": "All education levels",
+     "cps_family_children": "All persons",
+     "cps_activity": "Working and work-related activities (includes travel)",
+     "day_of_week": "All days",
+     "earnings": "All persons"
+    },
+    "data": [
+     {
+      "year": "2022",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.50",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2021",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.50",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2020",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "-",
+      "footnotes": [
+       {
+        "code": "M",
+        "text": "See Footnote M on <a href=\"/tus/footnote.htm#m\" target=\"new\">www.bls.gov/tus/footnote.htm</a>."
+       }
+      ]
+     },
+     {
+      "year": "2019",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.61",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2018",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.57",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2017",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.59",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2016",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.61",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2015",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.53",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2014",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.59",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2013",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.46",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2012",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.53",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2011",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.57",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2010",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.50",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2009",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.53",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2008",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.73",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.81",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.75",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2005",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.70",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2004",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.66",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2003",
+      "period": "A01",
+      "periodName": "Annual",
+      "value": "3.69",
+      "footnotes": [
+       {}
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

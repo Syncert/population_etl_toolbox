@@ -21,7 +21,7 @@ r control.acs_ingestion_slices
     column last_error text
     column county_fips text
     constraint acs_ingestion_slices_check CHECK (((finished_at IS NULL) OR ((started_at IS NOT NULL) AND (started_at <= finished_at))))
-    constraint acs_ingestion_slices_dataset_census_check CHECK ((dataset = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint acs_ingestion_slices_dataset_census_check CHECK ((dataset = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint acs_ingestion_slices_focus_county_check CHECK (((county_fips IS NULL) OR ((geo_level = 'tract'::text) AND (county_fips ~ '^[0-9]{3}$'::text))))
     constraint acs_ingestion_slices_geo_level_metro_check CHECK ((geo_level = ANY (ARRAY['us'::text, 'state'::text, 'county'::text, 'place'::text, 'tract'::text, 'metro'::text])))
     constraint acs_ingestion_slices_pkey PRIMARY KEY (id)
@@ -34,6 +34,30 @@ r control.acs_ingestion_slices
     index acs_ingestion_slices_status_idx CREATE INDEX acs_ingestion_slices_status_idx ON control.acs_ingestion_slices USING btree (status)
     index acs_ingestion_slices_uniq_nostate CREATE UNIQUE INDEX acs_ingestion_slices_uniq_nostate ON control.acs_ingestion_slices USING btree (dataset, year, geo_level) WHERE (state_fips IS NULL)
     index acs_ingestion_slices_uniq_state_county CREATE UNIQUE INDEX acs_ingestion_slices_uniq_state_county ON control.acs_ingestion_slices USING btree (dataset, year, geo_level, state_fips, COALESCE(county_fips, ''::text)) WHERE (state_fips IS NOT NULL)
+
+r control.ahrq_meps_ic_file
+    column run_id uuid NOT NULL
+    column file_scope text NOT NULL
+    column survey_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column place_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint ahrq_meps_ic_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint ahrq_meps_ic_file_figure_count_check CHECK ((figure_count >= 0))
+    constraint ahrq_meps_ic_file_file_scope_check CHECK ((file_scope ~ '^(tii[a-z][0-9]+|[A-Z]{2})$'::text))
+    constraint ahrq_meps_ic_file_pkey PRIMARY KEY (run_id)
+    constraint ahrq_meps_ic_file_place_count_check CHECK ((place_count >= 0))
+    constraint ahrq_meps_ic_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint ahrq_meps_ic_file_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint ahrq_meps_ic_file_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint ahrq_meps_ic_file_survey_year_check CHECK ((((survey_year >= 1996) AND (survey_year <= 2100)) AND (survey_year <> 2007)))
+    index ahrq_meps_ic_file_capture_idx CREATE INDEX ahrq_meps_ic_file_capture_idx ON control.ahrq_meps_ic_file USING btree (capture_id)
+    index ahrq_meps_ic_file_period_idx CREATE INDEX ahrq_meps_ic_file_period_idx ON control.ahrq_meps_ic_file USING btree (file_scope, survey_year, status)
+    index ahrq_meps_ic_file_pkey CREATE UNIQUE INDEX ahrq_meps_ic_file_pkey ON control.ahrq_meps_ic_file USING btree (run_id)
 
 r control.bea_table_capture
     column run_id uuid NOT NULL
@@ -59,6 +83,36 @@ r control.bea_table_capture
     constraint bea_table_capture_table_code_check CHECK ((table_code ~ '^(CA|SA|MA|PA)[A-Z0-9]+$'::text))
     index bea_table_capture_capture_idx CREATE INDEX bea_table_capture_capture_idx ON control.bea_table_capture USING btree (capture_id)
     index bea_table_capture_pkey CREATE UNIQUE INDEX bea_table_capture_pkey ON control.bea_table_capture USING btree (run_id)
+
+r control.bls_atus_request
+    column run_id uuid NOT NULL
+    column window_start integer NOT NULL
+    column window_end integer NOT NULL
+    column batch_no integer NOT NULL
+    column series_digest text NOT NULL
+    column series_ids text[] NOT NULL
+    column capture_id uuid NOT NULL
+    column series_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint bls_atus_request_batch_no_check CHECK ((batch_no >= 1))
+    constraint bls_atus_request_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint bls_atus_request_check CHECK ((window_end >= window_start))
+    constraint bls_atus_request_figure_count_check CHECK ((figure_count >= 0))
+    constraint bls_atus_request_pkey PRIMARY KEY (run_id)
+    constraint bls_atus_request_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint bls_atus_request_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint bls_atus_request_series_count_check CHECK ((series_count >= 0))
+    constraint bls_atus_request_series_digest_check CHECK ((series_digest ~ '^[0-9a-f]{16}$'::text))
+    constraint bls_atus_request_series_ids_check CHECK (((cardinality(series_ids) >= 1) AND (cardinality(series_ids) <= 50)))
+    constraint bls_atus_request_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint bls_atus_request_window_start_check CHECK (((window_start >= 2003) AND (window_start <= 2100)))
+    index bls_atus_request_capture_idx CREATE INDEX bls_atus_request_capture_idx ON control.bls_atus_request USING btree (capture_id)
+    index bls_atus_request_pkey CREATE UNIQUE INDEX bls_atus_request_pkey ON control.bls_atus_request USING btree (run_id)
+    index bls_atus_request_slice_idx CREATE INDEX bls_atus_request_slice_idx ON control.bls_atus_request USING btree (window_start, batch_no, series_digest, status)
 
 r control.bls_ingestion_slices
     column id bigint NOT NULL DEFAULT nextval('control.bls_ingestion_slices_id_seq'::regclass)
@@ -283,6 +337,52 @@ r control.cdc_ilinet_release
     constraint cdc_ilinet_release_status_check CHECK ((status = ANY (ARRAY['capturing'::text, 'failed'::text, 'captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
     index cdc_ilinet_release_pkey CREATE UNIQUE INDEX cdc_ilinet_release_pkey ON control.cdc_ilinet_release USING btree (release_id)
     index cdc_ilinet_release_status_idx CREATE INDEX cdc_ilinet_release_status_idx ON control.cdc_ilinet_release USING btree (status, created_at)
+
+r control.cdc_injury_deaths_page
+    column run_id uuid NOT NULL
+    column page_number integer NOT NULL
+    column capture_id uuid NOT NULL
+    column row_count integer NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cdc_injury_deaths_page_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint cdc_injury_deaths_page_page_number_check CHECK ((page_number >= 0))
+    constraint cdc_injury_deaths_page_pkey PRIMARY KEY (run_id, page_number)
+    constraint cdc_injury_deaths_page_row_count_check CHECK ((row_count >= 0))
+    constraint cdc_injury_deaths_page_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.cdc_injury_deaths_snapshot(run_id)
+    index cdc_injury_deaths_page_capture_idx CREATE INDEX cdc_injury_deaths_page_capture_idx ON control.cdc_injury_deaths_page USING btree (capture_id)
+    index cdc_injury_deaths_page_pkey CREATE UNIQUE INDEX cdc_injury_deaths_page_pkey ON control.cdc_injury_deaths_page USING btree (run_id, page_number)
+
+r control.cdc_injury_deaths_snapshot
+    column run_id uuid NOT NULL
+    column dataset_level text NOT NULL
+    column dataset_id text NOT NULL
+    column view_capture_id uuid NOT NULL
+    column rows_updated_at bigint NOT NULL
+    column page_count integer NOT NULL DEFAULT 0
+    column row_count integer NOT NULL DEFAULT 0
+    column set_aside_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column stored_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column parser_contract text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cdc_injury_deaths_snapshot_dataset_id_check CHECK ((dataset_id ~ '^[a-z0-9]{4}-[a-z0-9]{4}$'::text))
+    constraint cdc_injury_deaths_snapshot_dataset_level_check CHECK ((dataset_level = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint cdc_injury_deaths_snapshot_figure_count_check CHECK ((figure_count >= 0))
+    constraint cdc_injury_deaths_snapshot_page_count_check CHECK ((page_count >= 0))
+    constraint cdc_injury_deaths_snapshot_pkey PRIMARY KEY (run_id)
+    constraint cdc_injury_deaths_snapshot_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint cdc_injury_deaths_snapshot_row_count_check CHECK ((row_count >= 0))
+    constraint cdc_injury_deaths_snapshot_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint cdc_injury_deaths_snapshot_set_aside_count_check CHECK ((set_aside_count >= 0))
+    constraint cdc_injury_deaths_snapshot_status_check CHECK ((status = ANY (ARRAY['capturing'::text, 'captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint cdc_injury_deaths_snapshot_stored_count_check CHECK ((stored_count >= 0))
+    constraint cdc_injury_deaths_snapshot_stored_within_read CHECK ((stored_count <= figure_count))
+    constraint cdc_injury_deaths_snapshot_view_capture_id_fkey FOREIGN KEY (view_capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    index cdc_injury_deaths_snapshot_level_idx CREATE INDEX cdc_injury_deaths_snapshot_level_idx ON control.cdc_injury_deaths_snapshot USING btree (dataset_level, status, created_at)
+    index cdc_injury_deaths_snapshot_pkey CREATE UNIQUE INDEX cdc_injury_deaths_snapshot_pkey ON control.cdc_injury_deaths_snapshot USING btree (run_id)
 
 r control.cdc_release_page
     column run_id uuid NOT NULL
@@ -509,6 +609,35 @@ r control.cms_ltc_file
     index cms_ltc_file_capture_idx CREATE INDEX cms_ltc_file_capture_idx ON control.cms_ltc_file USING btree (capture_id)
     index cms_ltc_file_pkey CREATE UNIQUE INDEX cms_ltc_file_pkey ON control.cms_ltc_file USING btree (run_id)
     index cms_ltc_file_release_idx CREATE INDEX cms_ltc_file_release_idx ON control.cms_ltc_file USING btree (series_id, period_start, status)
+
+r control.cms_marketplace_file
+    column run_id uuid NOT NULL
+    column file_scope text NOT NULL
+    column plan_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column captured_row_count integer NOT NULL DEFAULT 0
+    column stated_row_count integer
+    column county_count integer NOT NULL DEFAULT 0
+    column unplaced_county_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cms_marketplace_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint cms_marketplace_file_captured_row_count_check CHECK ((captured_row_count >= 0))
+    constraint cms_marketplace_file_county_count_check CHECK ((county_count >= 0))
+    constraint cms_marketplace_file_file_scope_check CHECK ((file_scope ~ '^(federal|[A-Z]{2}|enrollment_county|enrollment_state)$'::text))
+    constraint cms_marketplace_file_pkey PRIMARY KEY (run_id)
+    constraint cms_marketplace_file_plan_year_check CHECK (((plan_year >= 2014) AND (plan_year <= 2100)))
+    constraint cms_marketplace_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint cms_marketplace_file_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint cms_marketplace_file_stated_row_count_check CHECK ((stated_row_count >= 0))
+    constraint cms_marketplace_file_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    constraint cms_marketplace_file_unplaced_county_count_check CHECK ((unplaced_county_count >= 0))
+    constraint cms_marketplace_file_unplaced_within_counties CHECK ((unplaced_county_count <= county_count))
+    index cms_marketplace_file_capture_idx CREATE INDEX cms_marketplace_file_capture_idx ON control.cms_marketplace_file USING btree (capture_id)
+    index cms_marketplace_file_period_idx CREATE INDEX cms_marketplace_file_period_idx ON control.cms_marketplace_file USING btree (file_scope, plan_year, status)
+    index cms_marketplace_file_pkey CREATE UNIQUE INDEX cms_marketplace_file_pkey ON control.cms_marketplace_file USING btree (run_id)
 
 v control.data_quality_latest_result
     column rule_id text
@@ -787,6 +916,72 @@ r control.epa_aqs_file
     index epa_aqs_file_capture_idx CREATE INDEX epa_aqs_file_capture_idx ON control.epa_aqs_file USING btree (capture_id)
     index epa_aqs_file_pkey CREATE UNIQUE INDEX epa_aqs_file_pkey ON control.epa_aqs_file USING btree (run_id)
 
+r control.fbi_return_a_agency_code
+    column ori7 text NOT NULL
+    column agency_key text NOT NULL
+    column ori text NOT NULL
+    column canonical_name text NOT NULL
+    column source_names text[] NOT NULL
+    column first_data_year integer NOT NULL
+    column first_group text NOT NULL
+    column first_counties integer[] NOT NULL
+    column first_line bigint NOT NULL
+    column first_sha256 text NOT NULL
+    constraint fbi_return_a_agency_code_first_data_year_check CHECK (((first_data_year >= 1960) AND (first_data_year <= 2100)))
+    constraint fbi_return_a_agency_code_first_line_check CHECK ((first_line > 0))
+    constraint fbi_return_a_agency_code_first_sha256_check CHECK ((first_sha256 ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_agency_code_ori7_check CHECK ((ori7 ~ '^[A-Z]{2}[A-Z0-9]{5}$'::text))
+    constraint fbi_return_a_agency_code_ori_key UNIQUE (ori)
+    constraint fbi_return_a_agency_code_pkey PRIMARY KEY (ori7, agency_key)
+    constraint return_a_owner_shape CHECK (((substr(ori, 1, 7) = ori7) AND (ori ~ '^[A-Z]{2}[A-Z0-9]{5}(00|[ZY][0-9A-Z])$'::text)))
+    index fbi_return_a_agency_code_ori_key CREATE UNIQUE INDEX fbi_return_a_agency_code_ori_key ON control.fbi_return_a_agency_code USING btree (ori)
+    index fbi_return_a_agency_code_pkey CREATE UNIQUE INDEX fbi_return_a_agency_code_pkey ON control.fbi_return_a_agency_code USING btree (ori7, agency_key)
+
+r control.fbi_return_a_dropped_line
+    column capture_id uuid NOT NULL
+    column parser_contract text NOT NULL
+    column source_row_index bigint NOT NULL
+    column data_year integer NOT NULL
+    column state_code text NOT NULL
+    column ori7 text NOT NULL
+    column agency_name text NOT NULL
+    column line_checksum text NOT NULL
+    column covered_by text
+    column kept_row_index bigint NOT NULL
+    column kept_checksum text NOT NULL
+    column kept_covered_by text
+    column reason text NOT NULL
+    constraint fbi_return_a_dropped_line_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fbi_return_a_dropped_line_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
+    constraint fbi_return_a_dropped_line_kept_checksum_check CHECK ((kept_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_dropped_line_kept_row_index_check CHECK ((kept_row_index > 0))
+    constraint fbi_return_a_dropped_line_line_checksum_check CHECK ((line_checksum ~ '^[0-9a-f]{64}$'::text))
+    constraint fbi_return_a_dropped_line_pkey PRIMARY KEY (capture_id, parser_contract, source_row_index)
+    constraint fbi_return_a_dropped_line_reason_check CHECK ((reason = ANY (ARRAY['reporting'::text, 'population'::text, 'covered_by_sibling'::text])))
+    constraint fbi_return_a_dropped_line_source_row_index_check CHECK ((source_row_index > 0))
+    constraint fbi_return_a_dropped_line_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    constraint return_a_distinct_lines CHECK (((source_row_index <> kept_row_index) AND (line_checksum <> kept_checksum)))
+    index fbi_return_a_dropped_line_pkey CREATE UNIQUE INDEX fbi_return_a_dropped_line_pkey ON control.fbi_return_a_dropped_line USING btree (capture_id, parser_contract, source_row_index)
+
+r control.fbi_return_a_state_total
+    column release_key text NOT NULL
+    column data_year integer NOT NULL
+    column product_id text NOT NULL
+    column state_code text NOT NULL
+    column line_count integer NOT NULL
+    column repeated_lines integer NOT NULL
+    column agency_count integer NOT NULL
+    column reported_offenses bigint NOT NULL
+    constraint fbi_return_a_state_total_agency_count_check CHECK ((agency_count >= 0))
+    constraint fbi_return_a_state_total_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
+    constraint fbi_return_a_state_total_line_count_check CHECK ((line_count >= 0))
+    constraint fbi_return_a_state_total_pkey PRIMARY KEY (release_key, data_year, product_id, state_code)
+    constraint fbi_return_a_state_total_release_key_check CHECK ((release_key ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text))
+    constraint fbi_return_a_state_total_release_key_data_year_fkey FOREIGN KEY (release_key, data_year) REFERENCES control.fbi_return_a_year(release_key, data_year) ON DELETE CASCADE
+    constraint fbi_return_a_state_total_repeated_lines_check CHECK ((repeated_lines >= 0))
+    constraint fbi_return_a_state_total_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    index fbi_return_a_state_total_pkey CREATE UNIQUE INDEX fbi_return_a_state_total_pkey ON control.fbi_return_a_state_total USING btree (release_key, data_year, product_id, state_code)
+
 r control.fbi_return_a_year
     column release_key text NOT NULL
     column data_year integer NOT NULL
@@ -797,6 +992,7 @@ r control.fbi_return_a_year
     column participation_count bigint NOT NULL
     column unresolved_county_codes integer NOT NULL
     column loaded_at timestamp with time zone NOT NULL DEFAULT now()
+    column parser_contract text
     constraint fbi_return_a_year_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint fbi_return_a_year_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
     constraint fbi_return_a_year_observation_count_check CHECK ((observation_count >= 0))
@@ -1334,6 +1530,34 @@ r control.noaa_storm_events_file
     index noaa_storm_events_file_pkey CREATE UNIQUE INDEX noaa_storm_events_file_pkey ON control.noaa_storm_events_file USING btree (run_id, file_name)
     index noaa_storm_events_file_year_idx CREATE INDEX noaa_storm_events_file_year_idx ON control.noaa_storm_events_file USING btree (data_year, status, published_at)
 
+r control.nyfed_hhdc_file
+    column run_id uuid NOT NULL
+    column file_scope text NOT NULL
+    column release_label text NOT NULL
+    column capture_id uuid NOT NULL
+    column edition text
+    column edition_year integer
+    column place_count integer NOT NULL DEFAULT 0
+    column figure_count integer NOT NULL DEFAULT 0
+    column status text NOT NULL
+    column published_at timestamp with time zone
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    column updated_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint nyfed_hhdc_file_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint nyfed_hhdc_file_edition_year_check CHECK (((edition_year >= 2003) AND (edition_year <= 2100)))
+    constraint nyfed_hhdc_file_figure_count_check CHECK ((figure_count >= 0))
+    constraint nyfed_hhdc_file_file_scope_check CHECK ((file_scope = ANY (ARRAY['report'::text, 'state'::text])))
+    constraint nyfed_hhdc_file_pkey PRIMARY KEY (run_id)
+    constraint nyfed_hhdc_file_place_count_check CHECK ((place_count >= 0))
+    constraint nyfed_hhdc_file_published_has_edition CHECK (((status <> 'published'::text) OR ((edition IS NOT NULL) AND (edition_year IS NOT NULL))))
+    constraint nyfed_hhdc_file_published_has_time CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))
+    constraint nyfed_hhdc_file_release_check CHECK ((((file_scope = 'report'::text) AND (release_label ~ '^[0-9]{4}Q[1-4]$'::text)) OR ((file_scope = 'state'::text) AND (release_label = 'current'::text))))
+    constraint nyfed_hhdc_file_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint nyfed_hhdc_file_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'silver_ready'::text, 'quarantined'::text, 'published'::text])))
+    index nyfed_hhdc_file_capture_idx CREATE INDEX nyfed_hhdc_file_capture_idx ON control.nyfed_hhdc_file USING btree (capture_id)
+    index nyfed_hhdc_file_pkey CREATE UNIQUE INDEX nyfed_hhdc_file_pkey ON control.nyfed_hhdc_file USING btree (run_id)
+    index nyfed_hhdc_file_release_idx CREATE INDEX nyfed_hhdc_file_release_idx ON control.nyfed_hhdc_file USING btree (file_scope, release_label, status)
+
 r control.publisher_ready_event
     column event_id uuid NOT NULL
     column source_code text NOT NULL
@@ -1588,7 +1812,7 @@ r control.vehicle_registrations_document
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     constraint vehicle_registrations_document_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint vehicle_registrations_document_data_year_check CHECK (((data_year IS NULL) OR ((data_year >= 1990) AND (data_year <= 2100))))
-    constraint vehicle_registrations_document_document_kind_check CHECK ((document_kind = ANY (ARRAY['index'::text, 'rpt28'::text, 'mv1'::text])))
+    constraint vehicle_registrations_document_document_kind_check CHECK ((document_kind = ANY (ARRAY['index'::text, 'rpt28'::text, 'mv1'::text, 'mv1_series'::text])))
     constraint vehicle_registrations_document_kept_row_count_check CHECK ((kept_row_count >= 0))
     constraint vehicle_registrations_document_payload_checksum_check CHECK ((payload_checksum ~ '^[0-9a-f]{64}$'::text))
     constraint vehicle_registrations_document_pkey PRIMARY KEY (release_id, document_key)
@@ -1596,7 +1820,7 @@ r control.vehicle_registrations_document
     constraint vehicle_registrations_document_repeated_row_count_check CHECK ((repeated_row_count >= 0))
     constraint vehicle_registrations_document_row_count_check CHECK ((row_count >= 0))
     constraint vehicle_registrations_document_status_check CHECK ((status = ANY (ARRAY['captured'::text, 'unchanged'::text, 'parsed'::text, 'set_aside'::text])))
-    constraint vehicle_registrations_document_year_of_kind CHECK (((document_kind = 'index'::text) = (data_year IS NULL)))
+    constraint vehicle_registrations_document_year_of_kind CHECK (((document_kind = ANY (ARRAY['index'::text, 'mv1_series'::text])) = (data_year IS NULL)))
     index vehicle_registrations_document_capture_idx CREATE INDEX vehicle_registrations_document_capture_idx ON control.vehicle_registrations_document USING btree (capture_id)
     index vehicle_registrations_document_key_idx CREATE INDEX vehicle_registrations_document_key_idx ON control.vehicle_registrations_document USING btree (document_key, release_id)
     index vehicle_registrations_document_pkey CREATE UNIQUE INDEX vehicle_registrations_document_pkey ON control.vehicle_registrations_document USING btree (release_id, document_key)
@@ -2324,6 +2548,202 @@ v gold.v_metric_timeseries_by_geo
     body     v_metric_timeseries_by_geo.margin_of_error,
     body     v_metric_timeseries_by_geo.margin_of_error_pct
     body    FROM gold_fred.v_metric_timeseries_by_geo;
+
+v gold_ahrq_meps_ic.measure_definition
+    column metric_key text
+    column measure_id text
+    column table_number text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    body SELECT metric_key,
+    body     metric_key AS measure_id,
+    body     table_number,
+    body     label AS measure_label,
+    body     unit,
+    body     ((((((basis || ' Private-sector employers of every size; government employers are '::text) || 'not in this table. An estimate from a yearly survey of employers, with the '::text) || 'standard error the agency states. Nothing was surveyed for 2007, and before 2003 '::text) || 'some states are not shown separately. Source: Agency for Healthcare Research and '::text) || 'Quality, Medical Expenditure Panel Survey, Insurance Component, table '::text) || table_number) || '.'::text AS observation_basis
+    body    FROM ( VALUES ('single_premium'::text,'II.C.1'::text,'Average total premium for single coverage'::text,'dollars per year'::text,'The average yearly premium for a plan covering one employee: the employer''s part and the '::text || 'employee''s part together, per enrolled employee.'::text), ('single_employee_contribution'::text,'II.C.2'::text,'Average employee contribution for single coverage'::text,'dollars per year'::text,'The part of the yearly premium the employee pays for a plan covering one employee, '::text || 'averaged over enrolled employees.'::text), ('single_employee_share'::text,'II.C.3'::text,'Share of premiums paid by employees with single coverage'::text,'percent'::text,'The part of all single-coverage premiums that employees pay, as the agency states it.'::text), ('family_premium'::text,'II.D.1'::text,'Average total premium for family coverage'::text,'dollars per year'::text,'The average yearly premium for a family plan: the employer''s part and the employee''s part '::text || 'together, per enrolled employee.'::text), ('family_employee_contribution'::text,'II.D.2'::text,'Average employee contribution for family coverage'::text,'dollars per year'::text,'The part of the yearly premium the employee pays for a family plan, averaged over enrolled '::text || 'employees.'::text), ('family_employee_share'::text,'II.D.3'::text,'Share of premiums paid by employees with family coverage'::text,'percent'::text,'The part of all family-coverage premiums that employees pay, as the agency states it.'::text), ('individual_deductible'::text,'II.F.2'::text,'Average individual deductible for single coverage'::text,'dollars per year'::text,'The average yearly deductible of employees with single coverage in a plan that has a '::text || 'deductible. Employees in plans without one are left out. Published from 2002.'::text), ('family_deductible'::text,'II.F.3'::text,'Average family deductible for family coverage'::text,'dollars per year'::text,'The average yearly family deductible of employees with family coverage in a plan that has a '::text || 'deductible. Employees in plans without one are left out. Published from 2002.'::text)) measure(metric_key, table_number, label, unit, basis);
+
+v gold_ahrq_meps_ic.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column table_number text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     table_number,
+    body     'ahrq_meps_ic:v1'::text AS schema_version
+    body    FROM gold_ahrq_meps_ic.measure_definition;
+
+v gold_ahrq_meps_ic.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'AHRQ_MEPS_IC'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label || ' (private-sector employers)'::text AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_ahrq_meps_ic', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey, Insurance Component'::text AS source_name,
+    body     'government-survey'::text AS source_type,
+    body     'https://meps.ahrq.gov/data_stats/quick_tables_search.jsp?component=2&subcomponent=2'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_ahrq_meps_ic.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_ahrq_meps_ic.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_ahrq_meps_ic.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column standard_error numeric
+    column standard_error_source text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, year) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     standard_error,
+    body     standard_error_source,
+    body     footnote,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_ahrq_meps_ic.observation_revision revision
+    body   ORDER BY metric_key, geo_id, year, retrieved_at DESC, capture_id DESC;
+
+v gold_ahrq_meps_ic.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column standard_error numeric
+    column standard_error_source text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.observation_basis,
+    body     fact.survey_year AS year,
+    body     make_date(fact.survey_year, 1, 1) AS period_start,
+    body     make_date(fact.survey_year, 12, 31) AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.standard_error,
+    body     fact.standard_error_source,
+    body     fact.footnote,
+    body     file.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((fact.survey_year || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_ahrq_meps_ic.fact_figure fact
+    body      JOIN control.ahrq_meps_ic_file file ON file.run_id = fact.run_id
+    body      JOIN gold_ahrq_meps_ic.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE file.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
 
 v gold_bea.disposable_income_real
     column geo_id text
@@ -3244,6 +3664,239 @@ v gold_bls.v_metric_timeseries_by_geo
     body     margin_of_error_pct
     body    FROM gold_bls.fact_observation;
 
+v gold_bls_atus.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column measure_data_type text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     measure_data_type,
+    body     'bls_atus:v1'::text AS schema_version
+    body    FROM gold_bls_atus.series_definition;
+
+v gold_bls_atus.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'BLS_ATUS'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label || ' (American Time Use Survey)'::text AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_bls_atus', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'U.S. Bureau of Labor Statistics, American Time Use Survey'::text AS source_name,
+    body     'government-survey'::text AS source_type,
+    body     'https://www.bls.gov/tus/'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_bls_atus.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_bls_atus.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_bls_atus.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column activity text
+    column sex text
+    column age text
+    column labor_force_status text
+    column household_children text
+    column days text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, year) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     activity,
+    body     sex,
+    body     age,
+    body     labor_force_status,
+    body     household_children,
+    body     days,
+    body     observation_basis,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     footnote,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_bls_atus.observation_revision revision
+    body   ORDER BY metric_key, year, retrieved_at DESC, capture_id DESC;
+
+v gold_bls_atus.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column activity text
+    column sex text
+    column age text
+    column labor_force_status text
+    column household_children text
+    column days text
+    column observation_basis text
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.series_id AS metric_key,
+    body     definition.measure_id,
+    body     definition.measure_label,
+    body     definition.unit,
+    body     definition.activity,
+    body     definition.sex,
+    body     definition.age,
+    body     definition.labor_force_status,
+    body     definition.household_children,
+    body     definition.days,
+    body     definition.observation_basis,
+    body     fact.year,
+    body     make_date(fact.year, 1, 1) AS period_start,
+    body     make_date(fact.year, 12, 31) AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.footnote,
+    body     request.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (fact.year || '|'::text) || fact.series_id AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_bls_atus.fact_figure fact
+    body      JOIN control.bls_atus_request request ON request.run_id = fact.run_id
+    body      JOIN gold_bls_atus.series_definition definition ON definition.metric_key = fact.series_id
+    body   WHERE request.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
+v gold_bls_atus.series_definition
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column measure_data_type text
+    column unit text
+    column activity text
+    column sex text
+    column age text
+    column labor_force_status text
+    column household_children text
+    column days text
+    column observation_basis text
+    body SELECT DISTINCT ON (catalog.series_id) catalog.series_id AS metric_key,
+    body     catalog.series_id AS measure_id,
+    body     catalog.series_title AS measure_label,
+    body     catalog.measure_data_type,
+    body         CASE
+    body             WHEN catalog.measure_data_type ~~* 'Average hours per day%'::text THEN 'hours per day'::text
+    body             WHEN catalog.measure_data_type ~~* 'Average minutes per day%'::text THEN 'minutes per day'::text
+    body             WHEN catalog.measure_data_type ~~* 'Percent%'::text THEN 'percent'::text
+    body             WHEN catalog.measure_data_type ~~* 'Number of persons%thousands%'::text THEN 'thousands of people'::text
+    body             ELSE COALESCE(catalog.measure_data_type, 'as stated'::text)
+    body         END AS unit,
+    body     catalog.catalog ->> 'cps_activity'::text AS activity,
+    body     catalog.catalog ->> 'demographic_gender'::text AS sex,
+    body     catalog.catalog ->> 'demographic_age'::text AS age,
+    body     catalog.catalog ->> 'cps_labor_force_status'::text AS labor_force_status,
+    body     catalog.catalog ->> 'demographic_children'::text AS household_children,
+    body     catalog.catalog ->> 'day_of_week'::text AS days,
+    body     ((((((('An annual national estimate from the American Time Use Survey, as the Bureau of '::text || 'Labor Statistics publishes it: '::text) || COALESCE(catalog.measure_data_type, 'as stated'::text)) || '. People aged 15 and over unless the series names another group; an average '::text) || 'over every day of the year unless it names the days. No figure is published '::text) || 'for 2020, when collection stopped for two months. Source: BLS, American Time '::text) || 'Use Survey, series '::text) || catalog.series_id) || '.'::text AS observation_basis
+    body    FROM silver_bls_atus.series_catalog catalog
+    body      JOIN control.bls_atus_request request ON request.run_id = catalog.run_id
+    body   WHERE request.status = 'published'::text
+    body   ORDER BY catalog.series_id, request.published_at DESC, catalog.capture_id DESC;
+
 v gold_bls_qcew.measure_export
     column source_object_key text
     column measure_id text
@@ -4092,6 +4745,221 @@ v gold_cdc_ilinet.metric_publisher
     body            FROM gold_cdc_ilinet.area_revision served_row
     body           WHERE served_row.measure_id = measure.measure_id) served ON served.publication_time IS NOT NULL;
 
+v gold_cdc_injury_deaths.measure_definition
+    column metric_key text
+    column measure_id text
+    column intent_code text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    body SELECT metric_key,
+    body     metric_key AS measure_id,
+    body     intent_code,
+    body     label AS measure_label,
+    body     unit,
+    body     (((((((definition || ' '::text) ||
+    body         CASE
+    body             WHEN unit = 'deaths'::text THEN ('The number of deaths of residents of the place, as CDC counts them. '::text || 'CDC withholds counts from 1 to 9 ("1-9", served as suppressed, never '::text) || 'as zero) and for a few counties states only a range such as "10-50". '::text
+    body             ELSE (('Deaths per 100,000 residents, as CDC states it; national monthly rates are '::text || 'stated at a yearly pace. Where CDC''s Bayesian model made the rate '::text) || '(counties with 1 to 9 deaths), the rate is not shown here; CDC''s '::text) || 'unstable rates are not shown either. '::text
+    body         END) || 'Firearm deaths include firearm suicides and firearm homicides, so these measures '::text) || 'overlap and are not to be added together. Periods: calendar years from 2019 and '::text) || 'the latest trailing twelve months; the nation also by month. Recent periods are '::text) || 'provisional and CDC revises them. Source: Centers for Disease Control and '::text) || 'Prevention, Mapping Injury, Overdose, and Violence, from National Vital '::text) || 'Statistics System death certificates.'::text AS observation_basis
+    body    FROM ( VALUES ('suicide_deaths'::text,'All_Suicide'::text,'Suicide deaths'::text,'deaths'::text,'Deaths from suicide, by any method.'::text), ('suicide_death_rate'::text,'All_Suicide'::text,'Suicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from suicide, by any method.'::text), ('homicide_deaths'::text,'All_Homicide'::text,'Homicide deaths'::text,'deaths'::text,'Deaths from homicide, by any method.'::text), ('homicide_death_rate'::text,'All_Homicide'::text,'Homicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from homicide, by any method.'::text), ('firearm_deaths'::text,'FA_Deaths'::text,'Firearm injury deaths'::text,'deaths'::text,'Deaths from any firearm injury: suicide, homicide, unintentional, legal intervention '::text || 'and undetermined intent.'::text), ('firearm_death_rate'::text,'FA_Deaths'::text,'Firearm injury deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from any firearm injury: suicide, homicide, unintentional, legal intervention '::text || 'and undetermined intent.'::text), ('firearm_suicide_deaths'::text,'FA_Suicide'::text,'Firearm suicide deaths'::text,'deaths'::text,'Deaths from firearm suicide.'::text), ('firearm_suicide_death_rate'::text,'FA_Suicide'::text,'Firearm suicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from firearm suicide.'::text), ('firearm_homicide_deaths'::text,'FA_Homicide'::text,'Firearm homicide deaths'::text,'deaths'::text,'Deaths from firearm homicide.'::text), ('firearm_homicide_death_rate'::text,'FA_Homicide'::text,'Firearm homicide deaths per 100,000 people'::text,'deaths per 100,000 people'::text,'Deaths from firearm homicide.'::text)) measure(metric_key, intent_code, label, unit, definition);
+
+v gold_cdc_injury_deaths.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column intent_code text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     intent_code,
+    body     'cdc_injury_deaths:v1'::text AS schema_version
+    body    FROM gold_cdc_injury_deaths.measure_definition;
+
+v gold_cdc_injury_deaths.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'CDC_INJURY_DEATHS'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     served.valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_cdc_injury_deaths', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Centers for Disease Control and Prevention, Mapping Injury, Overdose, and Violence'::text AS source_name,
+    body     'government-public-health'::text AS source_type,
+    body     'https://www.cdc.gov/injury-violence-data/data-vis/index.html'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             COALESCE(array_agg(DISTINCT grouped.time_grain ORDER BY grouped.time_grain) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_time_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                         CASE revision.period_type
+    body                             WHEN 'year'::text THEN 'ANNUAL'::text
+    body                             WHEN 'month'::text THEN 'MONTHLY'::text
+    body                             ELSE 'TRAILING_12_MONTHS'::text
+    body                         END AS time_grain,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_cdc_injury_deaths.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, (
+    body                         CASE revision.period_type
+    body                             WHEN 'year'::text THEN 'ANNUAL'::text
+    body                             WHEN 'month'::text THEN 'MONTHLY'::text
+    body                             ELSE 'TRAILING_12_MONTHS'::text
+    body                         END), revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_cdc_injury_deaths.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_cdc_injury_deaths.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column period_type text
+    column year integer
+    column period_start date
+    column period_end date
+    column period_label text
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column data_as_of date
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column source_row_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, period_type, period_start, period_end) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     period_type,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     period_label,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     data_as_of,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     source_row_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_cdc_injury_deaths.observation_revision revision
+    body   ORDER BY metric_key, geo_id, period_type, period_start, period_end, published_at DESC, capture_id DESC;
+
+v gold_cdc_injury_deaths.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column period_type text
+    column year integer
+    column period_start date
+    column period_end date
+    column period_label text
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column data_as_of date
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column source_row_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.observation_basis,
+    body     fact.period_type,
+    body     EXTRACT(year FROM fact.period_end)::integer AS year,
+    body     fact.period_start,
+    body     fact.period_end,
+    body     fact.period_label,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.data_as_of,
+    body     snapshot.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((((((fact.period_type || '|'::text) || fact.period_start) || '|'::text) || fact.period_end) || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.source_row_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_cdc_injury_deaths.fact_figure fact
+    body      JOIN control.cdc_injury_deaths_snapshot snapshot ON snapshot.run_id = fact.run_id
+    body      JOIN gold_cdc_injury_deaths.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE snapshot.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
 v gold_census.acs_tract_comparable
     column geo_id text
     column observation_date date
@@ -4291,7 +5159,7 @@ r gold_census.dim_acs_table
     column survey_span_years integer NOT NULL
     column reference_url text
     column updated_at timestamp with time zone NOT NULL DEFAULT now()
-    constraint dim_acs_table_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint dim_acs_table_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint dim_acs_table_dataset_code_vintage_year_table_id_key UNIQUE (dataset_code, vintage_year, table_id)
     constraint dim_acs_table_pkey PRIMARY KEY (acs_table_sk)
     constraint dim_acs_table_survey_span_years_census_check CHECK ((survey_span_years = ANY (ARRAY[0, 1, 5])))
@@ -4312,7 +5180,7 @@ r gold_census.dim_acs_variable
     column is_publishable_default boolean NOT NULL DEFAULT true
     column updated_at timestamp with time zone NOT NULL DEFAULT now()
     constraint dim_acs_variable_acs_table_sk_fkey FOREIGN KEY (acs_table_sk) REFERENCES gold_census.dim_acs_table(acs_table_sk)
-    constraint dim_acs_variable_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint dim_acs_variable_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint dim_acs_variable_dataset_code_vintage_year_variable_code_key UNIQUE (dataset_code, vintage_year, variable_code)
     constraint dim_acs_variable_pkey PRIMARY KEY (acs_variable_sk)
     constraint dim_acs_variable_value_role_check CHECK ((value_role = ANY (ARRAY['ESTIMATE'::text, 'MOE'::text, 'ANNOTATION'::text])))
@@ -4569,7 +5437,7 @@ p gold_census.rpt_acs_observations
     column units text
     column metric_code text
     column metric_display_name text
-    constraint rpt_acs_observations_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text])))
+    constraint rpt_acs_observations_dataset_code_census_check CHECK ((dataset_code = ANY (ARRAY['acs1'::text, 'acs5'::text, 'dec2000sf1'::text, 'dec2000sf3'::text, 'dec1990stf1'::text, 'dec1990stf3'::text, 'dec1980stf3'::text])))
     constraint rpt_acs_observations_published_value_check CHECK (((value_status <> 'valid'::text) OR (estimate_value IS NOT NULL)))
     constraint rpt_acs_observations_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'absent'::text, 'blank'::text, 'sentinel'::text, 'invalid'::text])))
     index ix_rpt_acs_latest_selection CREATE INDEX ix_rpt_acs_latest_selection ON ONLY gold_census.rpt_acs_observations USING btree (geo_id, variable_code, metric_code, observation_date DESC, updated_at DESC, (
@@ -6427,6 +7295,349 @@ v gold_cms_ltc.metric_publisher
     body            FROM gold_cms_ltc.area_latest latest
     body              JOIN control.cms_ltc_file file ON file.run_id = latest.run_id
     body           WHERE latest.series_id = measure.series_id AND latest.measure_id = measure.measure_id) served ON served.publication_time IS NOT NULL;
+
+v gold_cms_marketplace.county_rating_area
+    column plan_year integer
+    column geo_id text
+    column state_code text
+    column county_name text
+    column rating_area integer
+    column rating_area_label text
+    column rating_areas_in_county integer
+    column capture_id uuid
+    body SELECT listing.plan_year,
+    body     listing.geo_id,
+    body     listing.state_code,
+    body     listing.county_name,
+    body     area.rating_area,
+    body     (listing.state_code || ' Rating Area '::text) || area.rating_area AS rating_area_label,
+    body     cardinality(listing.rating_areas) AS rating_areas_in_county,
+    body     listing.capture_id
+    body    FROM silver_cms_marketplace.county_listing listing
+    body      JOIN gold_cms_marketplace.file_latest file ON file.run_id = listing.run_id
+    body      CROSS JOIN LATERAL unnest(listing.rating_areas) area(rating_area)
+    body   WHERE listing.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]);
+
+v gold_cms_marketplace.file_latest
+    column plan_year integer
+    column file_scope text
+    column capture_id uuid
+    column run_id uuid
+    column captured_row_count integer
+    column county_count integer
+    column unplaced_county_count integer
+    column published_at timestamp with time zone
+    body SELECT DISTINCT ON (plan_year, file_scope) plan_year,
+    body     file_scope,
+    body     capture_id,
+    body     run_id,
+    body     captured_row_count,
+    body     county_count,
+    body     unplaced_county_count,
+    body     published_at
+    body    FROM control.cms_marketplace_file file
+    body   WHERE status = 'published'::text
+    body   ORDER BY plan_year, file_scope, published_at DESC, run_id DESC;
+
+v gold_cms_marketplace.measure_definition
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column product text
+    column observation_basis text
+    body WITH premium(measure_id, label, basis) AS (
+    body          VALUES ('lowest_bronze_premium'::text,'Lowest-cost bronze plan: listed monthly premium'::text,'The lowest premium of the bronze and expanded bronze plans listed in the county.'::text), ('lowest_silver_premium'::text,'Lowest-cost silver plan: listed monthly premium'::text,'The lowest premium of the silver plans listed in the county.'::text), ('second_lowest_silver_premium'::text,'Second-lowest-cost silver plan: listed monthly premium'::text,(('The listed premium of the silver plan ranked second-lowest. From plan year 2016 '::text || 'silver plans are ranked by the part of the premium that pays for essential health '::text) || 'benefits, as CMS ranks them; the 2014 and 2015 files do not state that part, so '::text) || 'those years are ranked by the listed premium.'::text), ('second_lowest_silver_ehb_premium'::text,'Second-lowest-cost silver plan: monthly premium for essential health benefits'::text,('The listed premium of the second-lowest-cost silver plan times the share of it the '::text || 'file says pays for essential health benefits. This is the amount federal premium '::text) || 'tax credits are figured from. Not in the files before plan year 2016.'::text), ('lowest_gold_premium'::text,'Lowest-cost gold plan: listed monthly premium'::text,'The lowest premium of the gold plans listed in the county.'::text)
+    body         ), measure AS (
+    body          SELECT (premium.measure_id || ':age_'::text) || age.age AS metric_key,
+    body             premium.measure_id,
+    body             age.age,
+    body             (premium.label || ', age '::text) || age.age AS measure_label,
+    body             'dollars per month'::text AS unit,
+    body             (premium.basis || ' For one adult of that age who does not use tobacco, before '::text) || 'any tax credit.'::text AS basis
+    body            FROM premium
+    body              CROSS JOIN ( VALUES (21), (27), (30), (40), (50), (60)) age(age)
+    body         UNION ALL
+    body          SELECT other.measure_id,
+    body             other.measure_id,
+    body             NULL::integer,
+    body             other.label,
+    body             other.unit,
+    body             other.basis
+    body            FROM ( VALUES ('second_lowest_silver_medical_deductible'::text,'Second-lowest-cost silver plan: medical deductible, one person'::text,'dollars per year'::text,'The medical deductible of the silver plan ranked second-lowest at age 40, at '::text || 'standard cost sharing. A separate prescription deductible is noted beside it.'::text), ('second_lowest_silver_out_of_pocket_maximum'::text,'Second-lowest-cost silver plan: medical out-of-pocket maximum, one person'::text,'dollars per year'::text,'The medical out-of-pocket maximum of the silver plan ranked second-lowest at age 40, '::text || 'at standard cost sharing. A separate prescription maximum is noted beside it.'::text), ('issuers'::text,'Insurers selling individual medical plans on HealthCare.gov'::text,'insurers'::text,'The number of different issuer identifiers among the plans listed in the county.'::text), ('plans'::text,'Individual medical plans listed on HealthCare.gov'::text,'plans'::text,'The number of plans listed in the county, of every metal level and catastrophic.'::text)) other(measure_id, label, unit, basis)
+    body         ), enrollment(measure_id, label, unit, basis) AS (
+    body          VALUES ('plan_selections'::text,'People who selected a Marketplace plan in open enrollment'::text,'people'::text,'The number of people who selected a plan, or were re-enrolled in one, during the '::text || 'open enrollment period for the plan year.'::text), ('consumers_with_tax_credit'::text,'People who selected a Marketplace plan with a premium tax credit'::text,'people'::text,'The number of those people with an advance premium tax credit.'::text), ('average_premium'::text,'Average premium per person before tax credits'::text,'dollars per month'::text,'The average monthly premium per person of the plans people selected, before any '::text || 'premium tax credit.'::text), ('average_premium_after_tax_credit'::text,'Average premium per person after tax credits'::text,'dollars per month'::text,'The average monthly premium per person after the advance premium tax credit, over '::text || 'everyone who selected a plan, with or without a credit.'::text), ('average_tax_credit'::text,'Average premium tax credit of people receiving one'::text,'dollars per month'::text,'The average monthly advance premium tax credit, over the people who receive one.'::text), ('average_premium_after_tax_credit_of_recipients'::text,'Average premium after tax credits of people receiving one'::text,'dollars per month'::text,'The average monthly premium per person after the advance premium tax credit, over '::text || 'the people who receive one.'::text)
+    body         )
+    body  SELECT measure.metric_key,
+    body     measure.measure_id,
+    body     measure.age,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     'plan_landscape'::text AS product,
+    body     ((measure.basis || ' A plan is listed in a county when it is sold in any part of it. '::text) || 'States that run their own exchange are not in these files. Source: Centers for '::text) || 'Medicare & Medicaid Services, HealthCare.gov plan landscape files.'::text AS observation_basis
+    body    FROM measure
+    body UNION ALL
+    body  SELECT enrollment.measure_id AS metric_key,
+    body     enrollment.measure_id,
+    body     NULL::integer AS age,
+    body     enrollment.label AS measure_label,
+    body     enrollment.unit,
+    body     'open_enrollment'::text AS product,
+    body     (((((enrollment.basis || ' County figures cover states that use HealthCare.gov. State figures '::text) || 'start in 2017 and include states with their own exchange, which report their own '::text) || 'and may define them differently. CMS withholds a figure that would reveal ten '::text) || 'people or fewer, and rounds dollars to whole dollars from 2020. Source: Centers '::text) || 'for Medicare & Medicaid Services, Marketplace Open Enrollment Period Public Use '::text) || 'Files.'::text AS observation_basis
+    body    FROM enrollment;
+
+v gold_cms_marketplace.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column product text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     age,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     product,
+    body         CASE product
+    body             WHEN 'open_enrollment'::text THEN 'cms_marketplace_enrollment:v1'::text
+    body             ELSE 'cms_marketplace_landscape:v1'::text
+    body         END AS schema_version
+    body    FROM gold_cms_marketplace.measure_definition;
+
+v gold_cms_marketplace.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'CMS_MARKETPLACE'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label ||
+    body         CASE export.product
+    body             WHEN 'open_enrollment'::text THEN ' (Marketplace)'::text
+    body             ELSE ' (HealthCare.gov)'::text
+    body         END AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['ANNUAL'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_cms_marketplace', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body         CASE export.product
+    body             WHEN 'open_enrollment'::text THEN 'Centers for Medicare & Medicaid Services Marketplace Open Enrollment Period Public Use Files'::text
+    body             ELSE 'Centers for Medicare & Medicaid Services HealthCare.gov plan landscape files'::text
+    body         END AS source_name,
+    body     'government-administrative-records'::text AS source_type,
+    body         CASE export.product
+    body             WHEN 'open_enrollment'::text THEN 'https://www.cms.gov/data-research/statistics-trends-reports/marketplace-products/2026-marketplace-open-enrollment-period-public-use-files'::text
+    body             ELSE 'https://www.healthcare.gov/health-plan-information/'::text
+    body         END AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             max(grouped.max_year)::text AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year) AS max_year,
+    body                     max(revision.value) AS value
+    body                    FROM gold_cms_marketplace.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_cms_marketplace.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_cms_marketplace.observation_latest
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column plan_year integer
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column plan_id text
+    column plan_name text
+    column issuer_name text
+    column metal_level text
+    column source_row_index integer
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, year) metric_key,
+    body     measure_id,
+    body     age,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     plan_year,
+    body     year,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     plan_id,
+    body     plan_name,
+    body     issuer_name,
+    body     metal_level,
+    body     source_row_index,
+    body     footnote,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_cms_marketplace.observation_revision revision
+    body   ORDER BY metric_key, geo_id, year, retrieved_at DESC, capture_id DESC;
+
+v gold_cms_marketplace.observation_revision
+    column metric_key text
+    column measure_id text
+    column age integer
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column plan_year integer
+    column year integer
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column plan_id text
+    column plan_name text
+    column issuer_name text
+    column metal_level text
+    column source_row_index integer
+    column footnote text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.age,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.observation_basis,
+    body     fact.plan_year,
+    body     fact.plan_year AS year,
+    body     make_date(fact.plan_year, 1, 1) AS period_start,
+    body     make_date(fact.plan_year, 12, 31) AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     fact.plan_id,
+    body     fact.plan_name,
+    body     fact.issuer_name,
+    body     fact.metal_level,
+    body     fact.source_row_index,
+    body     fact.footnote,
+    body     file.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((fact.plan_year || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_cms_marketplace.fact_figure fact
+    body      JOIN control.cms_marketplace_file file ON file.run_id = fact.run_id
+    body      JOIN gold_cms_marketplace.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE file.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
+v gold_cms_marketplace.state_coverage
+    column plan_year integer
+    column geo_id text
+    column state_fips text
+    column coverage_status text
+    column counties_listed integer
+    body WITH years AS (
+    body          SELECT DISTINCT file_latest.plan_year
+    body            FROM gold_cms_marketplace.file_latest
+    body           WHERE file_latest.file_scope <> ALL (ARRAY['enrollment_county'::text, 'enrollment_state'::text])
+    body         ), states AS (
+    body          SELECT entity.geo_id,
+    body             entity.state_fips
+    body            FROM silver_ref.dim_geo_entity entity
+    body           WHERE entity.geo_type = 'state'::text AND entity.state_fips <= '56'::text
+    body         ), listed AS (
+    body          SELECT listing.plan_year,
+    body             'state:'::text || split_part(split_part(listing.geo_id, '|'::text, 1), ':'::text, 2) AS geo_id,
+    body             count(*)::integer AS counties_listed
+    body            FROM silver_cms_marketplace.county_listing listing
+    body              JOIN gold_cms_marketplace.file_latest file ON file.run_id = listing.run_id
+    body           WHERE listing.geo_id IS NOT NULL
+    body           GROUP BY listing.plan_year, ('state:'::text || split_part(split_part(listing.geo_id, '|'::text, 1), ':'::text, 2))
+    body         )
+    body  SELECT years.plan_year,
+    body     states.geo_id,
+    body     states.state_fips,
+    body         CASE
+    body             WHEN listed.geo_id IS NULL THEN 'not_in_files'::text
+    body             ELSE 'listed'::text
+    body         END AS coverage_status,
+    body     COALESCE(listed.counties_listed, 0) AS counties_listed
+    body    FROM years
+    body      CROSS JOIN states
+    body      LEFT JOIN listed ON listed.plan_year = years.plan_year AND listed.geo_id = states.geo_id;
 
 v gold_dol_childcare.measure_definition
     column metric_key text
@@ -8684,6 +9895,8 @@ v gold_fbi.county_agency_rate
     column methodology_url text
     column documentation_url text
     column not_loaded_oris text[]
+    column low_report boolean
+    column low_report_oris text[]
     body SELECT served.product_id,
     body     served.release_key,
     body     release.refresh_date,
@@ -8719,8 +9932,11 @@ v gold_fbi.county_agency_rate
     body     release.counted_entity_note,
     body     release.methodology_url,
     body     release.documentation_url,
-    body     served.not_loaded_oris
+    body     served.not_loaded_oris,
+    body     low.geo_id IS NOT NULL AS low_report,
+    body     COALESCE(low.low_report_oris, ARRAY[]::text[]) AS low_report_oris
     body    FROM gold_fbi.county_agency_rate_month served
+    body      LEFT JOIN gold_fbi.county_low_report_month low ON low.product_id = served.product_id AND low.release_key = served.release_key AND low.geo_id = served.geo_id AND low.period = served.period
     body      JOIN silver_fbi.dim_offense_measure measure ON measure.product_id = served.product_id AND measure.measure_id = served.measure_id
     body      JOIN silver_fbi.dim_ucr_dataset_release release ON release.product_id = served.product_id AND release.release_key = served.release_key
     body   WHERE release.status = 'published'::text;
@@ -8753,6 +9969,19 @@ r gold_fbi.county_agency_rate_month
     index county_agency_rate_month_pkey CREATE UNIQUE INDEX county_agency_rate_month_pkey ON gold_fbi.county_agency_rate_month USING btree (product_id, release_key, measure_id, geo_id, period)
     index fbi_county_agency_rate_geo_idx CREATE INDEX fbi_county_agency_rate_geo_idx ON gold_fbi.county_agency_rate_month USING btree (geo_id, product_id, measure_id, period_start DESC)
     index fbi_county_agency_rate_state_idx CREATE INDEX fbi_county_agency_rate_state_idx ON gold_fbi.county_agency_rate_month USING btree (state_fips, product_id, measure_id, period_start DESC)
+
+r gold_fbi.county_low_report_month
+    column product_id text NOT NULL
+    column release_key text NOT NULL
+    column geo_id text NOT NULL
+    column period text NOT NULL
+    column low_report_oris text[] NOT NULL
+    column low_report_usual numeric NOT NULL
+    column county_usual numeric NOT NULL
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint county_low_report_month_pkey PRIMARY KEY (product_id, release_key, geo_id, period)
+    constraint county_low_report_month_threshold_check CHECK (((county_usual > (0)::numeric) AND (low_report_usual >= (0.1 * county_usual)) AND (cardinality(low_report_oris) > 0)))
+    index county_low_report_month_pkey CREATE UNIQUE INDEX county_low_report_month_pkey ON gold_fbi.county_low_report_month USING btree (product_id, release_key, geo_id, period)
 
 v gold_fbi.county_rollup
     column product_id text
@@ -8997,6 +10226,8 @@ v gold_fbi.latest_county_agency_rate
     column methodology_url text
     column documentation_url text
     column not_loaded_oris text[]
+    column low_report boolean
+    column low_report_oris text[]
     body SELECT rate.product_id,
     body     rate.release_key,
     body     rate.refresh_date,
@@ -9032,7 +10263,9 @@ v gold_fbi.latest_county_agency_rate
     body     rate.counted_entity_note,
     body     rate.methodology_url,
     body     rate.documentation_url,
-    body     rate.not_loaded_oris
+    body     rate.not_loaded_oris,
+    body     rate.low_report,
+    body     rate.low_report_oris
     body    FROM gold_fbi.county_agency_rate rate
     body      JOIN ( SELECT dim_ucr_dataset_release.product_id,
     body             max(dim_ucr_dataset_release.refresh_date) AS refresh_date
@@ -9423,6 +10656,31 @@ v gold_fbi.reporting_coverage
     body    FROM silver_fbi.fact_reporting_participation coverage
     body      JOIN silver_fbi.dim_ucr_dataset_release release ON release.product_id = coverage.product_id AND release.release_key = coverage.release_key
     body   WHERE release.status = 'published'::text;
+
+r gold_fbi.return_a_agency_usual
+    column release_key text NOT NULL
+    column ori text NOT NULL
+    column data_year integer NOT NULL
+    column usual_offenses numeric NOT NULL
+    column reference_months integer NOT NULL
+    column judged boolean NOT NULL
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint return_a_agency_usual_judged_check CHECK ((judged = (reference_months >= 6)))
+    constraint return_a_agency_usual_pkey PRIMARY KEY (release_key, ori, data_year)
+    index return_a_agency_usual_pkey CREATE UNIQUE INDEX return_a_agency_usual_pkey ON gold_fbi.return_a_agency_usual USING btree (release_key, ori, data_year)
+
+r gold_fbi.return_a_low_report_month
+    column release_key text NOT NULL
+    column ori text NOT NULL
+    column period text NOT NULL
+    column period_start date NOT NULL
+    column reported_offenses numeric NOT NULL
+    column usual_offenses numeric NOT NULL
+    column refreshed_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint return_a_low_report_month_pkey PRIMARY KEY (release_key, ori, period)
+    constraint return_a_low_report_month_threshold_check CHECK (((usual_offenses >= (20)::numeric) AND (reported_offenses <= (0.1 * usual_offenses))))
+    index fbi_return_a_low_report_period_idx CREATE INDEX fbi_return_a_low_report_period_idx ON gold_fbi.return_a_low_report_month USING btree (release_key, period)
+    index return_a_low_report_month_pkey CREATE UNIQUE INDEX return_a_low_report_month_pkey ON gold_fbi.return_a_low_report_month USING btree (release_key, ori, period)
 
 v gold_fcc_bdc.availability_observation
     column run_id uuid
@@ -14098,6 +15356,226 @@ v gold_noaa_storm_events.year_release
     body   WHERE file_kind = 'details'::text AND status = 'published'::text
     body   ORDER BY data_year, published_at DESC;
 
+v gold_nyfed_hhdc.measure_definition
+    column metric_key text
+    column measure_id text
+    column file_scope text
+    column measure_label text
+    column unit text
+    column source_table text
+    column source_column text
+    column observation_basis text
+    body SELECT metric_key,
+    body     metric_key AS measure_id,
+    body     file_scope,
+    body     label AS measure_label,
+    body     unit,
+    body     source_table,
+    body     source_column,
+    body     ((basis || ' '::text) ||
+    body         CASE file_scope
+    body             WHEN 'report'::text THEN 'From the workbook of the Quarterly Report on Household Debt '::text || 'and Credit, which restates every quarter from 2003 each time.'::text
+    body             ELSE ('From the State Level Household Debt Statistics workbook, which the '::text || 'New York Fed says need not match the quarterly report: it leaves out '::text) || 'the territories and other areas and has sampling variation of its own.'::text
+    body         END) || ' Source: New York Fed Consumer Credit Panel / Equifax.'::text AS observation_basis
+    body    FROM ( VALUES ('balance_mortgage'::text,'report'::text,'Household debt balance: mortgages'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Mortgage'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_heloc'::text,'report'::text,'Household debt balance: home equity lines of credit'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'HE Revolving'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_auto'::text,'report'::text,'Household debt balance: auto loans'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Auto Loan'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_credit_card'::text,'report'::text,'Household debt balance: credit cards'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Credit Card'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_student_loan'::text,'report'::text,'Household debt balance: student loans'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Student Loan'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_other'::text,'report'::text,'Household debt balance: other household debt'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Other'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_total'::text,'report'::text,'Household debt balance: all debt'::text,'trillions of dollars'::text,'Total Debt Balance and Its Composition'::text,'Total'::text,'What households owe at the end of the quarter, in trillions of dollars of that quarter. Other is the New York Fed''s own category for the rest of household debt.'::text), ('balance_share_current'::text,'report'::text,'Share of household debt that is current'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'Current'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_30_days_late'::text,'report'::text,'Share of household debt 30 days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'30 days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_60_days_late'::text,'report'::text,'Share of household debt 60 days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'60 days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_90_days_late'::text,'report'::text,'Share of household debt 90 days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'90 days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_120_plus_days_late'::text,'report'::text,'Share of household debt 120 or more days late'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'120+ days late'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('balance_share_severely_derogatory'::text,'report'::text,'Share of household debt severely derogatory'::text,'percent'::text,'Total Balance by Delinquency Status'::text,'Severely Derogatory'::text,'The part of all household debt in each stage of delinquency at the end of the quarter, in the New York Fed''s own stages.'::text), ('pct_balance_90plus_mortgage'::text,'report'::text,'Share of balance 90 or more days late: mortgages'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'MORTGAGE'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_heloc'::text,'report'::text,'Share of balance 90 or more days late: home equity lines of credit'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'HELOC'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_auto'::text,'report'::text,'Share of balance 90 or more days late: auto loans'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'AUTO'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_credit_card'::text,'report'::text,'Share of balance 90 or more days late: credit cards'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'CC'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_student_loan'::text,'report'::text,'Share of balance 90 or more days late: student loans'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'STUDENT LOAN'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_other'::text,'report'::text,'Share of balance 90 or more days late: other household debt'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'OTHER'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_90plus_all'::text,'report'::text,'Share of balance 90 or more days late: all debt'::text,'percent'::text,'Percent of Balance 90+ Days Delinquent by Loan Type'::text,'ALL'::text,'The part of each kind of debt that is 90 or more days late at the end of the quarter.'::text), ('pct_balance_new_30plus_mortgage'::text,'report'::text,'Share of balance newly 30 or more days late: mortgages'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'MORTGAGE'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_heloc'::text,'report'::text,'Share of balance newly 30 or more days late: home equity lines of credit'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'HELOC'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_auto'::text,'report'::text,'Share of balance newly 30 or more days late: auto loans'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'AUTO'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_credit_card'::text,'report'::text,'Share of balance newly 30 or more days late: credit cards'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'CC'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_student_loan'::text,'report'::text,'Share of balance newly 30 or more days late: student loans'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'STUDENT LOAN'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_other'::text,'report'::text,'Share of balance newly 30 or more days late: other household debt'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'OTHER'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_30plus_all'::text,'report'::text,'Share of balance newly 30 or more days late: all debt'::text,'percent'::text,'New Delinquent* Balances by Loan Type'::text,'Total'::text,'The part of each kind of debt that became 30 or more days late during the quarter (the report''s flow into early delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_mortgage'::text,'report'::text,'Share of balance newly 90 or more days late: mortgages'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'MORTGAGE'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_heloc'::text,'report'::text,'Share of balance newly 90 or more days late: home equity lines of credit'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'HELOC'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_auto'::text,'report'::text,'Share of balance newly 90 or more days late: auto loans'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'AUTO'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_credit_card'::text,'report'::text,'Share of balance newly 90 or more days late: credit cards'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'CC'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_student_loan'::text,'report'::text,'Share of balance newly 90 or more days late: student loans'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'STUDENT LOAN'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_other'::text,'report'::text,'Share of balance newly 90 or more days late: other household debt'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'OTHER'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('pct_balance_new_90plus_all'::text,'report'::text,'Share of balance newly 90 or more days late: all debt'::text,'percent'::text,'New Seriously Delinquent* Balances by Loan Type'::text,'ALL'::text,'The part of each kind of debt that became 90 or more days late during the quarter (the report''s flow into serious delinquency), as the New York Fed states it.'::text), ('consumers_with_credit_report'::text,'state'::text,'Consumers with a credit report'::text,'consumers'::text,'population'::text,''::text,'People aged 18 or older with an Equifax credit report at the end of the fourth quarter, estimated from the New York Fed''s 5 percent sample.'::text), ('per_capita_auto'::text,'state'::text,'Auto loan debt per consumer'::text,'dollars per consumer with a credit report'::text,'auto'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident.'::text), ('per_capita_credit_card'::text,'state'::text,'Credit card debt per consumer'::text,'dollars per consumer with a credit report'::text,'creditcard'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident.'::text), ('per_capita_mortgage'::text,'state'::text,'Mortgage debt per consumer'::text,'dollars per consumer with a credit report'::text,'mortgage'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident. Home equity lines of credit are not included.'::text), ('per_capita_student_loan'::text,'state'::text,'Student loan debt per consumer'::text,'dollars per consumer with a credit report'::text,'studentloan'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident. Drawn from a 1 percent sample.'::text), ('per_capita_total'::text,'state'::text,'All household debt per consumer'::text,'dollars per consumer with a credit report'::text,'total'::text,''::text,'The average balance per consumer with an Equifax credit report, aged 18 or older, at the end of the fourth quarter, in dollars of that year. Consumers without a credit report are not counted, so this is not per resident.'::text), ('state_pct_balance_90plus_auto'::text,'state'::text,'Share of auto loan debt 90 or more days late'::text,'percent'::text,'auto_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter.'::text), ('state_pct_balance_90plus_credit_card'::text,'state'::text,'Share of credit card debt 90 or more days late'::text,'percent'::text,'creditcard_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter.'::text), ('state_pct_balance_90plus_mortgage'::text,'state'::text,'Share of mortgage debt 90 or more days late'::text,'percent'::text,'mortgage_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter.'::text), ('state_pct_balance_90plus_student_loan'::text,'state'::text,'Share of student loan debt 90 or more days late or in default'::text,'percent'::text,'studentloan_delinq'::text,''::text,'The part of the balance 90 or more days late at the end of the fourth quarter. Includes loans in default. Drawn from a 1 percent sample.'::text)) measure(metric_key, file_scope, label, unit, source_table, source_column, basis);
+
+v gold_nyfed_hhdc.measure_export
+    column source_object_key text
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column observation_basis text
+    column file_scope text
+    column source_table text
+    column source_column text
+    column schema_version text
+    body SELECT metric_key AS source_object_key,
+    body     metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     observation_basis,
+    body     file_scope,
+    body     source_table,
+    body     source_column,
+    body     'nyfed_hhdc:v1'::text AS schema_version
+    body    FROM gold_nyfed_hhdc.measure_definition;
+
+v gold_nyfed_hhdc.metric_publisher
+    column source_code text
+    column publisher_contract_version text
+    column source_object_key text
+    column source_object_type text
+    column metric_display_name text
+    column units text
+    column measure_kind text
+    column valid_geo_grains text[]
+    column valid_time_grains text[]
+    column aggregation_characteristic text
+    column physical_lineage jsonb
+    column source_watermark text
+    column source_run_id uuid
+    column publication_time timestamp with time zone
+    column source_name text
+    column source_type text
+    column reference_url text
+    body SELECT 'NYFED_HHDC'::text AS source_code,
+    body     '1.0'::text AS publisher_contract_version,
+    body     served.metric_key AS source_object_key,
+    body     'measure'::text AS source_object_type,
+    body     export.measure_label ||
+    body         CASE export.file_scope
+    body             WHEN 'state'::text THEN ' (state tables)'::text
+    body             ELSE ''::text
+    body         END AS metric_display_name,
+    body     export.unit AS units,
+    body     'source_fact'::text AS measure_kind,
+    body     served.valid_geo_grains,
+    body     ARRAY['QUARTERLY'::text] AS valid_time_grains,
+    body     NULL::text AS aggregation_characteristic,
+    body     jsonb_build_object('schema', 'gold_nyfed_hhdc', 'relation', 'observation_revision', 'key', served.metric_key) AS physical_lineage,
+    body     served.source_watermark,
+    body     served.source_run_id,
+    body     served.publication_time,
+    body     'Federal Reserve Bank of New York, Household Debt and Credit (New York Fed Consumer Credit Panel / Equifax)'::text AS source_name,
+    body     'government-statistical-program'::text AS source_type,
+    body     'https://www.newyorkfed.org/microeconomics/hhdc'::text AS reference_url
+    body    FROM ( SELECT grouped.metric_key,
+    body             ((max(grouped.max_period) / 10) || 'Q'::text) || (max(grouped.max_period) % 10) AS source_watermark,
+    body             COALESCE(array_agg(DISTINCT gold_glossary.geo_grain(grouped.geo_type) ORDER BY (gold_glossary.geo_grain(grouped.geo_type))) FILTER (WHERE grouped.value IS NOT NULL), ARRAY[]::text[]) AS valid_geo_grains,
+    body             (array_agg(grouped.run_id ORDER BY grouped.published_at DESC))[1] AS source_run_id,
+    body             max(grouped.published_at) AS publication_time
+    body            FROM ( SELECT revision.metric_key,
+    body                     revision.geo_type,
+    body                     revision.run_id,
+    body                     revision.published_at,
+    body                     max(revision.year * 10 + revision.quarter) AS max_period,
+    body                     max(revision.value) AS value
+    body                    FROM gold_nyfed_hhdc.observation_revision revision
+    body                   GROUP BY revision.metric_key, revision.geo_type, revision.run_id, revision.published_at) grouped
+    body           GROUP BY grouped.metric_key) served
+    body      JOIN gold_nyfed_hhdc.measure_export export ON export.source_object_key = served.metric_key
+    body   WHERE served.publication_time IS NOT NULL;
+
+v gold_nyfed_hhdc.observation_latest
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column file_scope text
+    column observation_basis text
+    column year integer
+    column quarter smallint
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column release_label text
+    column edition text
+    column attribution text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT DISTINCT ON (metric_key, geo_id, year, quarter) metric_key,
+    body     measure_id,
+    body     measure_label,
+    body     unit,
+    body     file_scope,
+    body     observation_basis,
+    body     year,
+    body     quarter,
+    body     period_start,
+    body     period_end,
+    body     geo_id,
+    body     geo_sk,
+    body     geo_type,
+    body     geo_level,
+    body     value_source,
+    body     value,
+    body     value_status,
+    body     missing_reason,
+    body     release_label,
+    body     edition,
+    body     attribution,
+    body     published_at,
+    body     retrieved_at,
+    body     release_key,
+    body     source_record_id,
+    body     capture_id,
+    body     run_id
+    body    FROM gold_nyfed_hhdc.observation_revision revision
+    body   ORDER BY metric_key, geo_id, year, quarter, retrieved_at DESC, capture_id DESC;
+
+v gold_nyfed_hhdc.observation_revision
+    column metric_key text
+    column measure_id text
+    column measure_label text
+    column unit text
+    column file_scope text
+    column observation_basis text
+    column year integer
+    column quarter smallint
+    column period_start date
+    column period_end date
+    column geo_id text
+    column geo_sk bigint
+    column geo_type text
+    column geo_level text
+    column value_source text
+    column value numeric
+    column value_status text
+    column missing_reason text
+    column release_label text
+    column edition text
+    column attribution text
+    column published_at timestamp with time zone
+    column retrieved_at timestamp with time zone
+    column release_key text
+    column source_record_id text
+    column capture_id uuid
+    column run_id uuid
+    body SELECT fact.metric_key,
+    body     measure.measure_id,
+    body     measure.measure_label,
+    body     measure.unit,
+    body     measure.file_scope,
+    body     measure.observation_basis,
+    body     fact.period_year AS year,
+    body     fact.period_quarter AS quarter,
+    body     make_date(fact.period_year, 3 * fact.period_quarter - 2, 1) AS period_start,
+    body     (make_date(fact.period_year, 3 * fact.period_quarter - 2, 1) + '3 mons'::interval - '1 day'::interval)::date AS period_end,
+    body     fact.geo_id,
+    body     fact.geo_sk,
+    body     fact.geo_type,
+    body     gold_glossary.geo_grain(fact.geo_type) AS geo_level,
+    body     fact.value_source,
+    body     fact.value,
+    body     fact.value_status,
+    body     fact.missing_reason,
+    body     file.release_label,
+    body     file.edition,
+    body     (('Source: New York Fed Consumer Credit Panel / Equifax. © '::text || file.edition_year) || ' Federal Reserve Bank of New York. Content from the New York Fed subject to '::text) || 'the Terms of Use at newyorkfed.org.'::text AS attribution,
+    body     file.published_at,
+    body     fact.retrieved_at,
+    body     to_char((fact.retrieved_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'::text) AS release_key,
+    body     (((((fact.period_year || 'Q'::text) || fact.period_quarter) || '|'::text) || fact.geo_id) || '|'::text) || fact.metric_key AS source_record_id,
+    body     fact.capture_id,
+    body     fact.run_id
+    body    FROM silver_nyfed_hhdc.fact_figure fact
+    body      JOIN control.nyfed_hhdc_file file ON file.run_id = fact.run_id
+    body      JOIN gold_nyfed_hhdc.measure_definition measure ON measure.metric_key = fact.metric_key
+    body   WHERE file.status = 'published'::text AND (fact.geography_status <> ALL (ARRAY['unmapped'::text, 'unsupported'::text, 'ambiguous'::text]));
+
 v gold_pep.measure_export
     column source_object_key text
     column metric_display_name text
@@ -15731,7 +17209,10 @@ v gold_vehicle_registrations.metric_publisher
     body     'measure'::text AS source_object_type,
     body     measure.measure_label AS metric_display_name,
     body     measure.unit AS units,
-    body     'source_fact'::text AS measure_kind,
+    body         CASE
+    body             WHEN measure.measure_id ~~ 'fhwa_mv1_state_sum:%'::text THEN 'derived_summary'::text
+    body             ELSE 'source_fact'::text
+    body         END AS measure_kind,
     body     served.valid_geo_grains,
     body     ARRAY['ANNUAL'::text] AS valid_time_grains,
     body     NULL::text AS aggregation_characteristic,
@@ -15741,7 +17222,11 @@ v gold_vehicle_registrations.metric_publisher
     body     served.publication_time,
     body         CASE measure.publisher
     body             WHEN 'wisdot_rpt28'::text THEN 'WisDOT DMV Report 28, registered vehicles by county and city/village/town'::text
-    body             ELSE 'FHWA Highway Statistics, Table MV-1, state motor-vehicle registrations'::text
+    body             ELSE
+    body             CASE
+    body                 WHEN measure.measure_id ~~ 'fhwa_mv1_state_sum:%'::text THEN 'Sum of the 50 states and DC in FHWA Highway Statistics, Table MV-1 (derived)'::text
+    body                 ELSE 'FHWA Highway Statistics, Table MV-1, state motor-vehicle registrations'::text
+    body             END
     body         END AS source_name,
     body     'government-statistics'::text AS source_type,
     body         CASE measure.publisher
@@ -15888,6 +17373,30 @@ v gold_vehicle_registrations.registration_revision
     body             value.capture_id,
     body             value.release_id
     body            FROM silver_vehicle_registrations.fhwa_mv1_figure value
+    body         UNION ALL
+    body          SELECT (('fhwa_mv1_state_sum:'::text || state_sum.vehicle_class) || ':'::text) || state_sum.ownership,
+    body             state_sum.data_year,
+    body             'us:1'::text,
+    body             'nation'::text,
+    body             '50 states and DC (sum)'::text,
+    body             state_sum.value,
+    body             'valid'::text,
+    body             ('sum of '::text || state_sum.areas) || ' state figures'::text,
+    body             ARRAY[]::text[] AS "array",
+    body             (((state_sum.data_year::text || '|mv1_state_sum|'::text) || state_sum.vehicle_class) || '|'::text) || state_sum.ownership,
+    body             state_sum.capture_id,
+    body             state_sum.release_id
+    body            FROM ( SELECT latest.data_year,
+    body                     latest.vehicle_class,
+    body                     latest.ownership,
+    body                     sum(latest.value) AS value,
+    body                     count(*) AS areas,
+    body                     (array_agg(latest.capture_id ORDER BY latest.published_at DESC, latest.release_id DESC))[1] AS capture_id,
+    body                     (array_agg(latest.release_id ORDER BY latest.published_at DESC, latest.release_id DESC))[1] AS release_id
+    body                    FROM gold_vehicle_registrations.fhwa_mv1_latest latest
+    body                   WHERE latest.geo_type = 'state'::text AND latest.geo_id <> 'state:72'::text
+    body                   GROUP BY latest.data_year, latest.vehicle_class, latest.ownership
+    body                  HAVING count(*) = 51 AND count(DISTINCT latest.geo_id) = 51 AND bool_and(latest.value_status = 'valid'::text AND latest.value IS NOT NULL) AND (min(latest.data_year) >= 2000 OR bool_and(latest.value > 0::numeric))) state_sum
     body         )
     body  SELECT served.measure_id,
     body     served.measure_id AS metric_key,
@@ -16119,6 +17628,69 @@ r raw_fred.fred_series
     constraint fred_series_pkey PRIMARY KEY (series_id)
     index fred_series_pkey CREATE UNIQUE INDEX fred_series_pkey ON raw_fred.fred_series USING btree (series_id)
 
+r silver_ahrq_meps_ic.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column survey_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column standard_error numeric
+    column standard_error_source text
+    column footnote text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint ahrq_meps_ic_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint ahrq_meps_ic_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['suppressed'::text, 'not_shown_separately'::text])))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, survey_year, capture_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_standard_error_check CHECK ((standard_error >= (0)::numeric))
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    index ahrq_meps_ic_fact_capture_idx CREATE INDEX ahrq_meps_ic_fact_capture_idx ON silver_ahrq_meps_ic.fact_figure USING btree (capture_id)
+    index ahrq_meps_ic_fact_run_idx CREATE INDEX ahrq_meps_ic_fact_run_idx ON silver_ahrq_meps_ic.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_ahrq_meps_ic.fact_figure USING btree (metric_key, geo_id, survey_year, capture_id)
+
+r silver_ahrq_meps_ic.figure_place
+    column capture_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column run_id uuid NOT NULL
+    column survey_year integer NOT NULL
+    column place_name text NOT NULL
+    column geo_type text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint ahrq_meps_ic_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    constraint figure_place_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint figure_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint figure_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint figure_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint figure_place_pkey PRIMARY KEY (capture_id, geo_id)
+    constraint figure_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index ahrq_meps_ic_place_run_idx CREATE INDEX ahrq_meps_ic_place_run_idx ON silver_ahrq_meps_ic.figure_place USING btree (run_id)
+    index figure_place_pkey CREATE UNIQUE INDEX figure_place_pkey ON silver_ahrq_meps_ic.figure_place USING btree (capture_id, geo_id)
+
+r silver_ahrq_meps_ic.quarantine
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_ahrq_meps_ic.quarantine USING btree (capture_id, error_code)
+
 r silver_bea.dim_line
     column table_code text NOT NULL
     column line_code text NOT NULL
@@ -16280,6 +17852,63 @@ r silver_bls.observation_revision
     constraint observation_revision_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text, 'invalid'::text])))
     index bls_observation_revision_current_idx CREATE INDEX bls_observation_revision_current_idx ON silver_bls.observation_revision USING btree (program, series_id, year, period, is_latest DESC)
     index observation_revision_pkey CREATE UNIQUE INDEX observation_revision_pkey ON silver_bls.observation_revision USING btree (capture_id, observation_index)
+
+r silver_bls_atus.fact_figure
+    column series_id text NOT NULL
+    column year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column footnote text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint bls_atus_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint bls_atus_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_id_check CHECK ((geo_id = 'us:1'::text))
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = 'nation'::text))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = 'not_published'::text))
+    constraint fact_figure_pkey PRIMARY KEY (series_id, year, capture_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    constraint fact_figure_year_check CHECK (((year >= 2003) AND (year <= 2100)))
+    index bls_atus_fact_capture_idx CREATE INDEX bls_atus_fact_capture_idx ON silver_bls_atus.fact_figure USING btree (capture_id)
+    index bls_atus_fact_run_idx CREATE INDEX bls_atus_fact_run_idx ON silver_bls_atus.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_bls_atus.fact_figure USING btree (series_id, year, capture_id)
+
+r silver_bls_atus.quarantine
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_bls_atus.quarantine USING btree (capture_id, error_code)
+
+r silver_bls_atus.series_catalog
+    column capture_id uuid NOT NULL
+    column series_id text NOT NULL
+    column run_id uuid NOT NULL
+    column series_title text NOT NULL
+    column measure_data_type text
+    column catalog jsonb NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint series_catalog_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint series_catalog_pkey PRIMARY KEY (capture_id, series_id)
+    constraint series_catalog_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint series_catalog_series_id_check CHECK ((series_id ~ '^TU[A-Z0-9]+$'::text))
+    index bls_atus_catalog_run_idx CREATE INDEX bls_atus_catalog_run_idx ON silver_bls_atus.series_catalog USING btree (run_id)
+    index series_catalog_pkey CREATE UNIQUE INDEX series_catalog_pkey ON silver_bls_atus.series_catalog USING btree (capture_id, series_id)
 
 r silver_bls_qcew.dim_industry
     column industry_code text NOT NULL
@@ -16730,6 +18359,72 @@ r silver_cdc_ilinet.week_value
     index cdc_ilinet_week_value_capture_idx CREATE INDEX cdc_ilinet_week_value_capture_idx ON silver_cdc_ilinet.week_value USING btree (capture_id)
     index cdc_ilinet_week_value_region_idx CREATE INDEX cdc_ilinet_week_value_region_idx ON silver_cdc_ilinet.week_value USING btree (region, measure_id, week_start)
     index week_value_pkey CREATE UNIQUE INDEX week_value_pkey ON silver_cdc_ilinet.week_value USING btree (region_type, region, mmwr_year, mmwr_week, measure_id, release_id)
+
+r silver_cdc_injury_deaths.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column period_type text NOT NULL
+    column period_start date NOT NULL
+    column period_end date NOT NULL
+    column run_id uuid NOT NULL
+    column capture_id uuid NOT NULL
+    column source_row_id text NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text NOT NULL
+    column value_status text NOT NULL
+    column missing_reason text
+    column data_as_of date NOT NULL
+    column period_label text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint cdc_injury_deaths_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint cdc_injury_deaths_fact_modeled_not_carried CHECK (((missing_reason IS DISTINCT FROM 'modeled'::text) OR ((value IS NULL) AND (value_source = 'rate_m=1'::text))))
+    constraint cdc_injury_deaths_fact_period_order CHECK ((period_end >= period_start))
+    constraint cdc_injury_deaths_fact_valid_has_no_reason CHECK (((value_status <> 'valid'::text) OR (missing_reason IS NULL)))
+    constraint cdc_injury_deaths_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['suppressed'::text, 'range_only'::text, 'modeled'::text, 'unstable'::text])))
+    constraint fact_figure_period_type_check CHECK ((period_type = ANY (ARRAY['year'::text, 'month'::text, 'trailing_12_months'::text])))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, period_type, period_start, period_end, run_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_value_check CHECK ((value >= (0)::numeric))
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    index cdc_injury_deaths_fact_capture_idx CREATE INDEX cdc_injury_deaths_fact_capture_idx ON silver_cdc_injury_deaths.fact_figure USING btree (capture_id)
+    index cdc_injury_deaths_fact_geo_idx CREATE INDEX cdc_injury_deaths_fact_geo_idx ON silver_cdc_injury_deaths.fact_figure USING btree (geo_id)
+    index cdc_injury_deaths_fact_metric_geo_idx CREATE INDEX cdc_injury_deaths_fact_metric_geo_idx ON silver_cdc_injury_deaths.fact_figure USING btree (metric_key, geo_id)
+    index cdc_injury_deaths_fact_run_idx CREATE INDEX cdc_injury_deaths_fact_run_idx ON silver_cdc_injury_deaths.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_cdc_injury_deaths.fact_figure USING btree (metric_key, geo_id, period_type, period_start, period_end, run_id)
+
+r silver_cdc_injury_deaths.figure_place
+    column run_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column geo_type text NOT NULL
+    column source_geo_code text NOT NULL
+    column place_name text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cdc_injury_deaths_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    constraint figure_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint figure_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint figure_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint figure_place_pkey PRIMARY KEY (run_id, geo_id)
+    constraint figure_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index figure_place_pkey CREATE UNIQUE INDEX figure_place_pkey ON silver_cdc_injury_deaths.figure_place USING btree (run_id, geo_id)
+
+r silver_cdc_injury_deaths.quarantine
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_pkey PRIMARY KEY (run_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_cdc_injury_deaths.quarantine USING btree (run_id, error_code)
 
 r silver_census.fact_demographics
     column demographic_sk bigint NOT NULL DEFAULT nextval('silver_census.fact_demographics_demographic_sk_seq'::regclass)
@@ -17587,6 +19282,104 @@ r silver_cms_ltc.quarantine
     index quarantine_capture_id_source_row_index_error_code_key CREATE UNIQUE INDEX quarantine_capture_id_source_row_index_error_code_key ON silver_cms_ltc.quarantine USING btree (capture_id, source_row_index, error_code)
     index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_cms_ltc.quarantine USING btree (quarantine_sk)
 
+r silver_cms_marketplace.county_listing
+    column capture_id uuid NOT NULL
+    column state_code text NOT NULL
+    column source_county text NOT NULL
+    column run_id uuid NOT NULL
+    column plan_year integer NOT NULL
+    column county_name text NOT NULL
+    column geo_id text
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column county_match text
+    column rating_areas integer[] NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cms_marketplace_listing_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR ((geo_id IS NOT NULL) AND (geo_sk IS NOT NULL) AND (county_match IS NOT NULL))))
+    constraint county_listing_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint county_listing_county_match_check CHECK ((county_match = ANY (ARRAY['code'::text, 'name'::text, 'independent_city'::text, 'source_spelling'::text])))
+    constraint county_listing_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint county_listing_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'ambiguous'::text, 'unmapped'::text])))
+    constraint county_listing_pkey PRIMARY KEY (capture_id, state_code, source_county)
+    constraint county_listing_rating_areas_check CHECK ((cardinality(rating_areas) > 0))
+    constraint county_listing_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint county_listing_state_code_check CHECK ((state_code ~ '^[A-Z]{2}$'::text))
+    index cms_marketplace_listing_geo_idx CREATE INDEX cms_marketplace_listing_geo_idx ON silver_cms_marketplace.county_listing USING btree (geo_id, plan_year)
+    index cms_marketplace_listing_run_idx CREATE INDEX cms_marketplace_listing_run_idx ON silver_cms_marketplace.county_listing USING btree (run_id)
+    index county_listing_pkey CREATE UNIQUE INDEX county_listing_pkey ON silver_cms_marketplace.county_listing USING btree (capture_id, state_code, source_county)
+
+r silver_cms_marketplace.enrollment_place
+    column capture_id uuid NOT NULL
+    column source_code text NOT NULL
+    column run_id uuid NOT NULL
+    column plan_year integer NOT NULL
+    column place_name text
+    column platform text
+    column geo_type text NOT NULL
+    column geo_id text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint cms_marketplace_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    constraint enrollment_place_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint enrollment_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint enrollment_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint enrollment_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint enrollment_place_pkey PRIMARY KEY (capture_id, source_code)
+    constraint enrollment_place_platform_check CHECK ((platform = ANY (ARRAY['HC.gov'::text, 'SBM'::text, 'SBE'::text])))
+    constraint enrollment_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index cms_marketplace_place_run_idx CREATE INDEX cms_marketplace_place_run_idx ON silver_cms_marketplace.enrollment_place USING btree (run_id)
+    index enrollment_place_pkey CREATE UNIQUE INDEX enrollment_place_pkey ON silver_cms_marketplace.enrollment_place USING btree (capture_id, source_code)
+
+r silver_cms_marketplace.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column plan_year integer NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column plan_id text
+    column plan_name text
+    column issuer_name text
+    column metal_level text
+    column source_row_index integer
+    column footnote text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint cms_marketplace_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint cms_marketplace_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['county'::text, 'state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = ANY (ARRAY['no_plan_listed'::text, 'one_silver_plan_listed'::text, 'not_a_dollar_amount'::text, 'suppressed'::text, 'not_reported'::text])))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, plan_year, capture_id)
+    constraint fact_figure_plan_id_check CHECK ((plan_id ~ '^[0-9]{5}[A-Z]{2}[0-9]{7}$'::text))
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_source_row_index_check CHECK ((source_row_index >= 1))
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    index cms_marketplace_fact_capture_idx CREATE INDEX cms_marketplace_fact_capture_idx ON silver_cms_marketplace.fact_figure USING btree (capture_id)
+    index cms_marketplace_fact_run_idx CREATE INDEX cms_marketplace_fact_run_idx ON silver_cms_marketplace.fact_figure USING btree (run_id)
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_cms_marketplace.fact_figure USING btree (metric_key, geo_id, plan_year, capture_id)
+
+r silver_cms_marketplace.quarantine
+    column run_id uuid NOT NULL
+    column capture_id uuid NOT NULL
+    column source_row_index integer NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, source_row_index, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint quarantine_source_row_index_check CHECK ((source_row_index >= 0))
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_cms_marketplace.quarantine USING btree (capture_id, source_row_index, error_code)
+
 r silver_dol_childcare.fact_price
     column metric_key text NOT NULL
     column geo_id text NOT NULL
@@ -18408,9 +20201,8 @@ r silver_fbi.return_a_source_row
     column run_id uuid NOT NULL
     column release_key text NOT NULL
     column data_year integer NOT NULL
-    column ori text NOT NULL
+    column ori7 text NOT NULL
     column line_checksum text NOT NULL
-    column parser_contract_version text NOT NULL
     column created_at timestamp with time zone NOT NULL DEFAULT now()
     constraint return_a_source_row_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
     constraint return_a_source_row_data_year_check CHECK (((data_year >= 1960) AND (data_year <= 2100)))
@@ -20016,6 +21808,67 @@ r silver_noaa_storm_events.zone_county
     index noaa_storm_events_zone_match_idx CREATE INDEX noaa_storm_events_zone_match_idx ON silver_noaa_storm_events.zone_county USING btree (state, zone, zone_name_key)
     index zone_county_pkey CREATE UNIQUE INDEX zone_county_pkey ON silver_noaa_storm_events.zone_county USING btree (zone_file, state, zone, county_fips5)
 
+r silver_nyfed_hhdc.fact_figure
+    column metric_key text NOT NULL
+    column geo_id text NOT NULL
+    column period_year integer NOT NULL
+    column period_quarter smallint NOT NULL
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column geo_sk bigint NOT NULL
+    column geo_type text NOT NULL
+    column geography_status text NOT NULL
+    column value numeric
+    column value_source text
+    column value_status text NOT NULL
+    column missing_reason text
+    column retrieved_at timestamp with time zone NOT NULL
+    constraint fact_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint fact_figure_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint fact_figure_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint fact_figure_geography_status_check CHECK ((geography_status = 'resolved'::text))
+    constraint fact_figure_missing_reason_check CHECK ((missing_reason = 'not_published'::text))
+    constraint fact_figure_period_quarter_check CHECK (((period_quarter >= 1) AND (period_quarter <= 4)))
+    constraint fact_figure_period_year_check CHECK (((period_year >= 2003) AND (period_year <= 2100)))
+    constraint fact_figure_pkey PRIMARY KEY (metric_key, geo_id, period_year, period_quarter, capture_id)
+    constraint fact_figure_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint fact_figure_value_status_check CHECK ((value_status = ANY (ARRAY['valid'::text, 'missing'::text])))
+    constraint nyfed_hhdc_fact_missing_value_absent CHECK (((value_status <> 'missing'::text) OR ((value IS NULL) AND (missing_reason IS NOT NULL))))
+    constraint nyfed_hhdc_fact_valid_value_present CHECK (((value_status <> 'valid'::text) OR (value IS NOT NULL)))
+    index fact_figure_pkey CREATE UNIQUE INDEX fact_figure_pkey ON silver_nyfed_hhdc.fact_figure USING btree (metric_key, geo_id, period_year, period_quarter, capture_id)
+    index nyfed_hhdc_fact_capture_idx CREATE INDEX nyfed_hhdc_fact_capture_idx ON silver_nyfed_hhdc.fact_figure USING btree (capture_id)
+    index nyfed_hhdc_fact_run_idx CREATE INDEX nyfed_hhdc_fact_run_idx ON silver_nyfed_hhdc.fact_figure USING btree (run_id)
+
+r silver_nyfed_hhdc.figure_place
+    column capture_id uuid NOT NULL
+    column geo_id text NOT NULL
+    column run_id uuid NOT NULL
+    column place_code text NOT NULL
+    column geo_type text NOT NULL
+    column geo_sk bigint
+    column geography_status text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint figure_place_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint figure_place_geo_sk_fkey FOREIGN KEY (geo_sk) REFERENCES silver_ref.dim_geo_entity(geo_sk)
+    constraint figure_place_geo_type_check CHECK ((geo_type = ANY (ARRAY['state'::text, 'nation'::text])))
+    constraint figure_place_geography_status_check CHECK ((geography_status = ANY (ARRAY['resolved'::text, 'unmapped'::text])))
+    constraint figure_place_pkey PRIMARY KEY (capture_id, geo_id)
+    constraint figure_place_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    constraint nyfed_hhdc_place_resolved_has_key CHECK (((geography_status <> 'resolved'::text) OR (geo_sk IS NOT NULL)))
+    index figure_place_pkey CREATE UNIQUE INDEX figure_place_pkey ON silver_nyfed_hhdc.figure_place USING btree (capture_id, geo_id)
+    index nyfed_hhdc_place_run_idx CREATE INDEX nyfed_hhdc_place_run_idx ON silver_nyfed_hhdc.figure_place USING btree (run_id)
+
+r silver_nyfed_hhdc.quarantine
+    column capture_id uuid NOT NULL
+    column run_id uuid NOT NULL
+    column error_code text NOT NULL
+    column error_summary text NOT NULL
+    column created_at timestamp with time zone NOT NULL DEFAULT now()
+    constraint quarantine_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
+    constraint quarantine_pkey PRIMARY KEY (capture_id, error_code)
+    constraint quarantine_run_id_fkey FOREIGN KEY (run_id) REFERENCES control.ingestion_run(run_id)
+    index quarantine_pkey CREATE UNIQUE INDEX quarantine_pkey ON silver_nyfed_hhdc.quarantine USING btree (capture_id, error_code)
+
 r silver_pep.dim_measure
     column metric_code text NOT NULL
     column display_name text NOT NULL
@@ -20942,7 +22795,7 @@ r silver_vehicle_registrations.fhwa_mv1_figure
     column value numeric
     column value_status text NOT NULL
     constraint fhwa_mv1_figure_capture_id_fkey FOREIGN KEY (capture_id) REFERENCES raw_capture.response_capture(capture_id)
-    constraint fhwa_mv1_figure_data_year_check CHECK (((data_year >= 1990) AND (data_year <= 2100)))
+    constraint fhwa_mv1_figure_data_year_check CHECK (((data_year >= 1900) AND (data_year <= 2100)))
     constraint fhwa_mv1_figure_ownership_check CHECK ((ownership = ANY (ARRAY['private_commercial'::text, 'publicly_owned'::text, 'total'::text])))
     constraint fhwa_mv1_figure_pkey PRIMARY KEY (data_year, area_name, vehicle_class, ownership, release_id)
     constraint fhwa_mv1_figure_release_id_fkey FOREIGN KEY (release_id) REFERENCES control.vehicle_registrations_release(release_id)

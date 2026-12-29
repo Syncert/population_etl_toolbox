@@ -287,6 +287,9 @@ def _load_measures(cursor: Any, *, scope: dict) -> None:
 
 
 def _load_agencies(cursor: Any, *, scope: dict) -> None:
+    from ..return_a.identity import check_directory
+
+    check_directory(cursor, scope)
     cursor.execute(
         """
         INSERT INTO silver_fbi.dim_agency (

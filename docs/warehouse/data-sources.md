@@ -33,25 +33,30 @@ Marks: ● the publisher's own figure · ◐ built by the warehouse (summed, ave
 | [Census 2000 and 1990](#census_acs_decennial) | U.S. Census Bureau | ● | ● | ● |  | ● | ● |  | 1990–2000 | One-time history load | Partly loaded |
 | [Population Estimates Program](#census_pep) | U.S. Census Bureau | ● | ● | ● |  | ● |  | ● | 1970–2025 | Monthly check | Loaded |
 | [Religious congregations and membership studies](#religion_census) | ASARB (ARDA files 1952–2010) | ◌ | ● | ● |  |  |  |  | 1952, 1971, 1980, 1990 served; 2000–2020 held | Operator-triggered | Not loaded yet |
-| [SOI county-to-county migration](#irs_migration) | IRS Statistics of Income |  |  | ● |  |  |  |  | 1990–2023 | Monthly | Loaded |
+| [SOI county-to-county migration](#irs_migration) | IRS Statistics of Income |  |  | ● |  |  |  |  | 1990–2024 (2023–2024 registered, not loaded yet) | Monthly | Loaded |
 | [BLS labor and prices (LAUS, CPS, CES, CPI, JOLTS, average prices, Consumer Expenditure)](#bls) | Bureau of Labor Statistics | ● | ● | ● | ● | ◌ |  | ◌ | 1990–2026 | Monthly | Loaded |
 | [SOI individual income tax statistics by county and state](#irs_soi) | IRS Statistics of Income | ● | ● | ● |  |  |  |  | 1989–2023 | Monthly | Loaded |
+| [How people spend the day (American Time Use Survey)](#bls_atus) | Bureau of Labor Statistics | ● |  |  |  |  |  |  | 2003–2025 (no 2020) | Monthly | Not loaded yet |
 | [Quarterly Census of Employment and Wages](#bls_qcew) | Bureau of Labor Statistics | ● | ● | ● |  |  |  |  | 2014–2025 | Monthly | Partly loaded |
 | [County Business Patterns](#census_cbp) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 2016–2023 | Monthly | Loaded |
 | [Regional economic accounts](#bea) | Bureau of Economic Analysis | ● | ● | ● | ◐ |  |  | ● | 1969–2024 | Weekly | Loaded |
-| [SAIPE and SAHIE](#census_saipe_sahie) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 1989–2024 | Monthly | Partly loaded |
+| [SAIPE and SAHIE](#census_saipe_sahie) | U.S. Census Bureau | ● | ● | ● |  |  |  |  | 1989–2025 | Monthly | Partly loaded |
 | [2020 Census counts](#census_decennial) | U.S. Census Bureau | ● | ● | ● |  |  | ● |  | 2020 | On demand | Not loaded yet |
 | [Nursing home residents and beds](#cms_ltc) | Centers for Medicare & Medicaid Services | ◐ | ◐ | ◐ |  |  |  |  | 2011–2026 | Monthly | Not loaded yet |
 | [College housing capacity and enrolment](#nces_ipeds) | National Center for Education Statistics | ◐ | ◐ | ◐ |  |  |  |  | 2012–2024 | Monthly | Not loaded yet |
 | [Hospital beds and occupancy by week](#hhs_hospital_capacity) | U.S. Department of Health and Human Services | ◐ | ◐ | ◐ |  |  |  |  | 2020–2024 | Operator-triggered (frozen) | Not loaded yet |
 | [COVID-19 case records by county, month and age](#cdc_covid_cases) | Centers for Disease Control and Prevention | ◐ | ◐ | ◐ |  |  |  |  | 2020–2024 | Operator-triggered (frozen) | Not loaded yet |
 | [Influenza-like illness by state and week (ILINet)](#cdc_ilinet) | Centers for Disease Control and Prevention | ◐ | ◐ |  |  |  |  |  | 1997–present (states 2010–) | Weekly (Fri) | Not loaded yet |
-| [Registered vehicles by type (WisDOT Report 28, FHWA MV-1)](#vehicle_registrations) | Wisconsin Department of Transportation; Federal Highway Administration | ● | ● | ◌ |  |  |  | ◌ | 2015–present (Wisconsin counties: years WisDOT links) | Monthly (5th) | Not loaded yet |
+| [Registered vehicles by type (WisDOT Report 28, FHWA MV-1)](#vehicle_registrations) | Wisconsin Department of Transportation; Federal Highway Administration | ● | ● | ◌ |  |  |  | ◌ | States 1900–present; Wisconsin counties: years WisDOT links | Monthly (5th) | Not loaded yet |
 | [LEHD Origin-Destination Employment Statistics](#census_lodes) | U.S. Census Bureau |  | ◐ | ◐ |  |  |  |  | 2002–2023 | Monthly | Partly loaded |
 | [Building Permits Survey](#census_bps) | U.S. Census Bureau | ● | ● | ● |  | ● |  |  | 2000–2026 | Monthly | Loaded |
 | [House Price Index (annual, all transactions)](#fhfa_hpi) | Federal Housing Finance Agency |  |  | ● |  |  |  |  | 1975–2025 | Monthly | Loaded |
 | [Fair Market Rents and income limits](#hud_fmr_il) | HUD |  |  | ● |  |  |  |  | 2026–2027 | Monthly | Loaded |
 | [Gasoline, diesel and home energy prices](#eia) | Energy Information Administration | ● | ◌ |  |  |  |  | ● | 1973–2026 | Weekly | Partly loaded |
+| [Employer health premiums and deductibles](#ahrq_meps_ic) | Agency for Healthcare Research and Quality | ● | ● |  |  |  |  |  | 1996–2025 (no 2007) | Monthly | Not loaded yet |
+| [Household debt and delinquency](#nyfed_hhdc) | Federal Reserve Bank of New York | ● | ● |  |  |  |  |  | 2003–2026 | Monthly | Not loaded yet |
+| [Suicide, homicide and firearm injury deaths](#cdc_injury_deaths) | Centers for Disease Control and Prevention | ● | ● | ● |  |  |  |  | 2019–2026 | Monthly | Not loaded yet |
+| [Marketplace health plan premiums and enrollment](#cms_marketplace) | Centers for Medicare & Medicaid Services | ● | ● | ● |  |  |  |  | 2014–2027 | Monthly | Not loaded yet |
 | [County childcare prices](#dol_childcare) | DOL Women's Bureau |  |  | ● |  |  |  |  | 2008–2022 | Monthly | Not yet loaded |
 | [FRED national indicators](#fred) | Federal Reserve Bank of St. Louis | ● |  |  |  |  |  |  | 1990–2026 | Monthly | Loaded |
 | [Crime Data Explorer and Return A master files](#fbi_ucr) | FBI | ● | ● | ◐ |  |  |  | ● | 1990–2025 | Weekly | Loaded |
@@ -92,15 +97,15 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Shown on:** every place page (People, Work and Money, Housing, Health chapters); the property tax load card in Work and Money's Taxes and public money group; the map, explorer and compare pages.
 
 <a id="census_acs_decennial"></a>
-### Census 2000 and 1990 (`CENSUS_ACS_DECENNIAL`)
+### Census 2000, 1990 and 1980 (`CENSUS_ACS_DECENNIAL`)
 
 - **Publisher:** U.S. Census Bureau
-- **Code:** `src/data_ingestion_toolbox/census_acs (decennial.py, load_1990.py)` · DAG `acs_ingest (2000); operator load (1990 discs)` · One-time history load
+- **Code:** `src/data_ingestion_toolbox/census_acs (decennial.py, load_1990.py, load_1980.py)` · DAG `acs_ingest (2000); operator load (1990 discs, 1980 STF 3A)` · One-time history load
 - **Publisher releases:** Fixed historical releases
 - **Credential:** CENSUS_API_KEY (2000 only)
-- **Years:** 2000 SF1 and SF3 from the Data API; 1990 STF1A and STF3A from the Bureau's archived discs
-- **Datasets:** dec2000sf1 (100-percent counts); dec2000sf3 (long-form sample); dec1990stf1; dec1990stf3
-- **Measures:** The ACS curated tables, crosswalked to the 2000 and 1990 tables (decennial_crosswalk.json, decennial_1990_crosswalk.json). No margins of error.
+- **Years:** 2000 SF1 and SF3 from the Data API; 1990 STF1A and STF3A from the Bureau's archived discs; 1980 STF 3A (vehicles available only, states and counties) from the Bureau's archive
+- **Datasets:** dec2000sf1 (100-percent counts); dec2000sf3 (long-form sample); dec1990stf1; dec1990stf3; dec1980stf3 (vehicles available)
+- **Measures:** The ACS curated tables, crosswalked to the 2000 and 1990 tables (decennial_crosswalk.json, decennial_1990_crosswalk.json). Vehicles available (added 2026-12-21): tenure by vehicles available and aggregate vehicles (ACS B25044, B25046) for 2000 (H044, H046) and 1990 (H037, H038); households by vehicles available for 1980 (tables 121 and 123 as B08201_001E-004E; the 1980 file has only "3 or more", which no single ACS estimate measures, so it is kept in the total). No margins of error.
 - **Capture and control:** `raw_census.acs_variables`, `control.acs_ingestion_slices`
 - **Silver:** `silver_census.observation_revision`, `silver_census.fact_demographics`
 - **Gold:** `gold_census.rpt_acs_observations (2000, 1990 partitions)`
@@ -128,7 +133,7 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Code:** `src/data_ingestion_toolbox/irs_migration` · DAG `irs_migration_ingest` · Monthly, 5th 15:00 UTC
 - **Publisher releases:** One new year pair a year
 - **Credential:** none
-- **Years:** Filing-year pairs 1990-1991 to 2022-2023; before 2018-2019 the individuals count is exemptions claimed, before 2011-2012 returns processed by late September, and before 1995-1996 no AGI
+- **Years:** Filing-year pairs 1990-1991 to 2023-2024 registered (2023-2024 not loaded yet); before 2018-2019 the individuals count is exemptions claimed, before 2011-2012 returns processed by late September, and before 1995-1996 no AGI
 - **Datasets:** countyinflowYYYY.csv; countyoutflowYYYY.csv; countyYYYY.zip; YYYYtoYYYYcountymigration.zip
 - **Measures:** Returns, individuals and adjusted gross income for each county pair, plus non-migrants and SOI's totals (same state, other state, foreign). Small flows are in SOI's Other flows rows.
 - **Capture and control:** `control.irs_migration_file`
@@ -247,13 +252,13 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Code:** `src/data_ingestion_toolbox/census_saipe_sahie` · DAG `census_saipe_sahie_ingest` · Monthly, 15th 06:00 UTC
 - **Publisher releases:** SAIPE each December, SAHIE each spring
 - **Credential:** CENSUS_API_KEY
-- **Years:** SAIPE 1989-2024; SAHIE 2006-2023
+- **Years:** SAIPE 1989-2025; SAHIE 2006-2024
 - **Datasets:** saipe (/timeseries/poverty/saipe); sahie (/timeseries/healthins/sahie)
 - **Measures:** Poverty rate and count (all ages, under 18), median household income; uninsured share and count under 65. All with 90% intervals.
 - **Capture and control:** `control.census_sae_slice`
 - **Silver:** `silver_census_sae.observation_revision`, `silver_census_sae.fact_estimate`, `silver_census_sae.dim_measure`
 - **Gold:** `gold_census_sae.estimate_revision`, `gold_census_sae.estimate_latest`
-- **Status (live count 2026-10-31):** Partly loaded. Only 2022–2024 is loaded; the registry declares 1989–2024.
+- **Status (live count 2026-10-31):** Partly loaded. Only 2022–2024 is loaded; the registry declares 1989–2025.
 
 <a id="census_decennial"></a>
 ### 2020 Census counts (`CENSUS_DECENNIAL`)
@@ -369,12 +374,12 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 
 - **Publishers:** Wisconsin Department of Transportation (Division of Motor Vehicles); Federal Highway Administration
 - **Code:** `src/data_ingestion_toolbox/vehicle_registrations` · DAG `vehicle_registrations_ingest` · Monthly, 5th 15:00 UTC ([operations](../user-guides/VEHICLE_REGISTRATIONS_PIPELINE_OPERATIONS.md))
-- **Publisher releases:** WisDOT DMV Report 28, "Valid Vehicle Type By County within CVT" (calendar year, PDF), linked from `wisconsindot.gov/Pages/about-wisdot/newsroom/statistics/veh-info.aspx` and its previous-years page; FHWA Highway Statistics table MV-1, "State Motor-Vehicle Registrations" (yearly, Excel, `www.fhwa.dot.gov/policyinformation/statistics/<year>/xls/mv1.xlsx`). Public Domain U.S. and Wisconsin government works.
+- **Publisher releases:** WisDOT DMV Report 28, "Valid Vehicle Type By County within CVT" (calendar year, PDF), linked from `wisconsindot.gov/Pages/about-wisdot/newsroom/statistics/veh-info.aspx` and its previous-years page; FHWA Highway Statistics table MV-1, "State Motor-Vehicle Registrations" (yearly, Excel, `www.fhwa.dot.gov/policyinformation/statistics/<year>/xls/mv1.xlsx`); FHWA's MV-1 series 1900 onward on the DOT open-data portal (`data.transportation.gov`, dataset `4dra-vxq7`, CSV), for each year with no workbook. Public Domain U.S. and Wisconsin government works.
 - **Credential:** none
-- **Years:** Report 28 for every calendar year the two WisDOT pages link; MV-1 from 2015 (a year FHWA has not posted answers 404 and is recorded as not posted).
-- **Measures:** Report 28: registered autocycles (AUCY), automobiles (AUTO), motorcycles (CYCL), trailers (TRLR) and trucks (TRUK, which includes pick-ups, vans and most SUVs) and their printed Sum, per Wisconsin county and city, village or town. MV-1: automobiles, buses, trucks, motorcycles and all motor vehicles, private and commercial, publicly owned and total, per state, the District and the nation. Each figure keeps the publisher's text; FHWA's stored decimals (estimates) are kept; a blank or dashed cell is not reported, never zero.
+- **Years:** Report 28 for every calendar year the two WisDOT pages link; MV-1 workbooks 2015–2024 (loaded 2026-11-17; no longer requested since FHWA's host stopped answering on 2026-12-21); the MV-1 series for 1900–2014 and every later year with no loaded workbook. Counties outside Wisconsin: no free national county source; Census household vehicles available cover every county (ACS `B25046`, `B25044`, `B08201` from 2009; the 1990 and 2000 censuses `B25044`/`B25046`; the 1980 census `B08201_001`-`004`; see Census 2000, 1990 and 1980).
+- **Measures:** Report 28: registered autocycles (AUCY), automobiles (AUTO), motorcycles (CYCL), trailers (TRLR) and trucks (TRUK, which includes pick-ups, vans and most SUVs) and their printed Sum, per Wisconsin county and city, village or town. MV-1: automobiles, buses, trucks, motorcycles and all motor vehicles, private and commercial, publicly owned and total, per state, the District and the nation; from the series, one total per class through 1999 and private and public from 2000 (no all-vehicles figure, no national Total). The nation for every year is also served as a derived, labelled sum of the 50 states and DC (`fhwa_mv1_state_sum:*`), only where all 51 are reported. Each figure keeps the publisher's text; FHWA's stored decimals (estimates) are kept; a blank or dashed cell is not reported, never zero.
 - **Placement:** A Wisconsin county by WisDOT's county code (alphabetical 01–71, Menominee 73); the statewide Sum on Wisconsin; an MV-1 row by its state name. City, village and town lines, and vehicles WisDOT places in no county, are kept in `gold_vehicle_registrations.wisdot_registration_latest` but not served as a geography.
-- **Capture and control:** `control.vehicle_registrations_release`, `control.vehicle_registrations_document` (index pages, each Report 28 and each MV-1 year; a document repeating its published capture is `unchanged`; printed totals that disagree are recorded on the document)
+- **Capture and control:** `control.vehicle_registrations_release`, `control.vehicle_registrations_document` (index pages, each Report 28, each MV-1 year and the MV-1 series; a document repeating its published capture is `unchanged`; printed totals that disagree are recorded on the document)
 - **Silver:** `silver_vehicle_registrations.wisdot_count`, `silver_vehicle_registrations.fhwa_mv1_figure`, `silver_vehicle_registrations.wisdot_county`, `silver_vehicle_registrations.dim_measure`, `silver_vehicle_registrations.quarantine`
 - **Gold:** `gold_vehicle_registrations.registration_revision`, `gold_vehicle_registrations.registration_latest`, `gold_vehicle_registrations.wisdot_registration_latest`, `gold_vehicle_registrations.fhwa_mv1_latest`
 - **Status:** Not loaded yet (added 2026-11-17, plan `vehicle-fleet-tables`).
@@ -445,6 +450,64 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Status (operator checks 2026-11-06):** Partly loaded. Gasoline loaded every week 2015-01-05 to 2026-11-02 for the nation, 9 states and 19 areas. The diesel and home-energy routes (#314) load on their first weekly run after deploy; check with `LIVE_CHECKS_314.sql`.
 - **Shown on:** place pages, Cost of living section: gasoline and diesel per gallon, home heating (natural gas, heating oil, propane) and electricity, each from the smallest area EIA publishes that contains the place, named beside the price.
 
+<a id="ahrq_meps_ic"></a>
+### Employer health premiums and deductibles (`AHRQ_MEPS_IC`)
+
+- **Publisher:** Agency for Healthcare Research and Quality (AHRQ), Medical Expenditure Panel Survey, Insurance Component
+- **Code:** `src/data_ingestion_toolbox/ahrq_meps_ic` · DAG `ahrq_meps_ic_ingest` · Monthly, 13th 16:00 UTC ([operations](../user-guides/AHRQ_MEPS_IC_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** once a year, in summer, for the survey year before
+- **Credential:** none
+- **Years:** 1996–2006 and 2008–2025; no survey was held for 2007. Every state from 2003; 40 to 43 states a year before that. Deductibles from 2002.
+- **Measures:** Private-sector employers of every size, for the nation, each state and the District of Columbia: the average yearly premium for single and for family coverage; what the employee pays of it, in dollars and in percent; the average deductible of plans that have one. Each with its standard error.
+- **Capture and control:** `control.ahrq_meps_ic_file` (one row per read of a file)
+- **Silver:** `silver_ahrq_meps_ic.fact_figure`, `silver_ahrq_meps_ic.figure_place`, `silver_ahrq_meps_ic.quarantine`
+- **Gold:** `gold_ahrq_meps_ic.observation_revision`, `gold_ahrq_meps_ic.observation_latest`
+- **Status:** Not loaded yet (added 2026-12-23, plan `HEALTH_INSURANCE_PREMIUMS_PLAN`).
+
+<a id="nyfed_hhdc"></a>
+### Household debt and delinquency (`NYFED_HHDC`)
+
+- **Publisher:** Federal Reserve Bank of New York, Household Debt and Credit (source: New York Fed Consumer Credit Panel / Equifax)
+- **Code:** `src/data_ingestion_toolbox/nyfed_hhdc` · DAG `nyfed_hhdc_ingest` · Monthly, 15th 15:00 UTC ([operations](../user-guides/NYFED_HHDC_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** the quarterly report five to seven weeks after each quarter; the state workbook each February
+- **Credential:** none
+- **Reuse terms:** copying and redistribution allowed with the source line "New York Fed Consumer Credit Panel / Equifax" and the New York Fed copyright notice; changes must be marked; no endorsement ([terms](https://www.newyorkfed.org/privacy/termsofuse)). Every gold row carries an `attribution` column.
+- **Years:** the nation every quarter from 2003 Q1; every state, DC and Puerto Rico at the fourth quarter of each year from 2003.
+- **Measures:** Nation: balances by loan type and total, share of debt in each stage of delinquency, share 90+ days late by loan type, shares newly 30+ and 90+ days late. States: debt per consumer with a credit report by loan type, share 90+ days late, consumers counted.
+- **Capture and control:** `control.nyfed_hhdc_file` (one row per read of a workbook)
+- **Silver:** `silver_nyfed_hhdc.fact_figure`, `silver_nyfed_hhdc.figure_place`, `silver_nyfed_hhdc.quarantine`
+- **Gold:** `gold_nyfed_hhdc.observation_revision`, `gold_nyfed_hhdc.observation_latest`
+- **Status:** Not loaded yet (added 2026-12-24, plan `HOUSEHOLD_DEBT_PLAN`).
+
+<a id="cdc_injury_deaths"></a>
+### Suicide, homicide and firearm injury deaths (`CDC_INJURY_DEATHS`)
+
+- **Publisher:** Centers for Disease Control and Prevention, Mapping Injury, Overdose, and Violence (National Vital Statistics System death certificates)
+- **Code:** `src/data_ingestion_toolbox/cdc_injury_deaths` · DAG `cdc_injury_deaths_ingest` · Monthly, 22nd 16:00 UTC ([operations](../user-guides/CDC_INJURY_DEATHS_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** monthly (the trailing twelve months); the years now and then
+- **Credential:** none
+- **Years:** calendar years 2019–2024 for counties and states, 2019–2025 for the nation; the latest trailing twelve months; national months from January 2019. Recent periods are provisional.
+- **Measures:** deaths and deaths per 100,000 people from suicide, homicide, any firearm injury, firearm suicide and firearm homicide. They overlap and are not to be added. Counts of 1 to 9 are withheld by CDC and served as withheld; modeled county rates are not shown.
+- **Capture and control:** `control.cdc_injury_deaths_snapshot` (one row per read of a dataset), `control.cdc_injury_deaths_page`
+- **Silver:** `silver_cdc_injury_deaths.fact_figure`, `silver_cdc_injury_deaths.figure_place`, `silver_cdc_injury_deaths.quarantine`
+- **Gold:** `gold_cdc_injury_deaths.observation_revision`, `gold_cdc_injury_deaths.observation_latest`
+- **Status:** Not loaded yet (added 2026-12-24).
+
+<a id="cms_marketplace"></a>
+### Marketplace health plan premiums and enrollment (`CMS_MARKETPLACE`)
+
+- **Publisher:** Centers for Medicare & Medicaid Services (CMS)
+- **Code:** `src/data_ingestion_toolbox/cms_marketplace` · DAG `cms_marketplace_ingest` · Monthly, 11th 15:00 UTC ([operations](../user-guides/CMS_MARKETPLACE_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** plans: a new plan year each autumn, corrected through the following summer; open enrollment: once a year, after it closes
+- **Credential:** none
+- **Years:** open enrollment 2015–2026 by county (HealthCare.gov states) and 2017–2026 by state and nation. Plan years 2014–2027, for the states that sold plans through HealthCare.gov that year (36 in 2014, 29 in 2027). States with their own exchange are not in the files; `gold_cms_marketplace.state_coverage` lists them for each year.
+- **Measures:** Per county: the listed monthly premium, before any tax credit, of the lowest-cost bronze, silver and gold plan and of the second-lowest-cost silver plan at ages 21, 27, 30, 40, 50 and 60; the part of that second-lowest premium that pays for essential health benefits (from 2016); that plan's medical deductible and out-of-pocket maximum; the numbers of insurers and plans; the county's rating area. From open enrollment, per county, state and nation: people who selected a plan, those with a premium tax credit, the average premium per person before and after credits, and the average credit.
+- **Placement:** By county code from plan year 2017; by exact county name before it. A county that cannot be placed is counted by DQ-MARKET-004 and not served.
+- **Capture and control:** `control.cms_marketplace_file` (one row per read of a file)
+- **Silver:** `silver_cms_marketplace.fact_figure`, `silver_cms_marketplace.county_listing`, `silver_cms_marketplace.enrollment_place`, `silver_cms_marketplace.quarantine`
+- **Gold:** `gold_cms_marketplace.observation_revision`, `gold_cms_marketplace.observation_latest`, `gold_cms_marketplace.county_rating_area`, `gold_cms_marketplace.state_coverage`
+- **Status:** Not loaded yet (added 2026-12-23, plan `HEALTH_INSURANCE_PREMIUMS_PLAN`).
+
 <a id="dol_childcare"></a>
 ### County childcare prices (`DOL_CHILDCARE`)
 
@@ -460,6 +523,20 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Gold:** `gold_dol_childcare.observation_revision`, `gold_dol_childcare.observation_latest`
 - **Status:** Not yet loaded. Loads whole on the first monthly run after deploy; see `docs/user-guides/DOL_CHILDCARE_PIPELINE_OPERATIONS.md`.
 - **Shown on:** county pages, Cost of living section: the eight prices for the newest study year, imputed prices marked; other pages say the prices are published for counties only.
+
+<a id="bls_atus"></a>
+### How people spend the day (`BLS_ATUS`)
+
+- **Publisher:** Bureau of Labor Statistics, American Time Use Survey (LABSTAT `tu` database)
+- **Code:** `src/data_ingestion_toolbox/bls_atus` · DAG `bls_atus_ingest` · Monthly, 15th 14:00 UTC ([operations](../user-guides/BLS_ATUS_PIPELINE_OPERATIONS.md))
+- **Publisher releases:** once a year, in late June, for the year before
+- **Credential:** BLS_API_KEY (the BLS loader's key; requests count against its 500 a day)
+- **Years:** 2003–2025. BLS publishes no annual estimate for 2020, when collection stopped for two months; it is `missing`, `not_published`, with BLS's footnote.
+- **Measures:** People aged 15 and over, national annual estimates as BLS publishes them: average hours per day in each main activity, the share who did it, by sex, age, work status and children, and waking hours spent alone or with others. Nothing is computed from the survey's microdata.
+- **Capture and control:** `raw_capture.response_capture` (one keyed API answer per batch of 50 series and 20-year window), `control.bls_atus_request`
+- **Silver:** `silver_bls_atus.fact_figure`, `silver_bls_atus.series_catalog`, `silver_bls_atus.quarantine`
+- **Gold:** `gold_bls_atus.series_definition`, `gold_bls_atus.observation_revision`, `gold_bls_atus.observation_latest`
+- **Status:** Not loaded yet.
 
 <a id="fred"></a>
 ### FRED national indicators (`FRED`)
@@ -488,10 +565,10 @@ Other areas: Census regions and divisions and county subdivisions (PEP), CPI and
 - **Years:** CDE API: monthly, January 1990 to June 2023, for the registered agencies. Return A master files: every reporting agency, monthly, 2015–2025
 - **Datasets:** CDE API: 10 offense products: violent, assault, burglary, larceny, motor vehicle theft, homicide, rape, robbery, arson, property. Return A: one national fixed-width file a year, `master_files/reta/reta-<year>.zip`, read with the FBI's own layout; products `return_a_violent_crime` and `return_a_property_crime`
 - **Measures:** Offenses and offenses cleared by arrest, as counts and rates, and monthly reporting participation (population covered). Return A has no violent or property total, so each is the CDE's definition summed from the file's offense components and labelled as derived; overlapping agencies are checked against the CDE's own totals (DQ-FBI-011). County rate per ADR-0012: agency totals summed, refused below 50% agency coverage.
-- **Capture and control:** `control.fbi_ucr_release`, `control.fbi_return_a_year`
-- **Silver:** `silver_fbi.observation_revision`, `silver_fbi.return_a_source_row` (one row per agency line read, which every Return A fact names), `silver_fbi.fact_crime_observation`, `silver_fbi.dim_agency(_version)`, `silver_fbi.agency_geography_relationship`, `silver_fbi.fact_reporting_participation`
+- **Capture and control:** `control.fbi_ucr_release`, `control.fbi_return_a_year`, `control.fbi_return_a_agency_code`, `control.fbi_return_a_dropped_line` (paired hashes, coverage and decision per capture and parser contract), `control.fbi_return_a_state_total`
+- **Silver:** `silver_fbi.observation_revision`, `silver_fbi.return_a_source_row` (physical ori7 and checksum for each line a Return A fact references), `silver_fbi.fact_crime_observation`, `silver_fbi.dim_agency(_version)`, `silver_fbi.agency_geography_relationship`, `silver_fbi.fact_reporting_participation`
 - **Gold:** `gold_fbi.crime_observation`, `gold_fbi.latest_release_observation`, `gold_fbi.county_rollup`, `gold_fbi.latest_county_rollup`, `gold_fbi.reporting_coverage`, `gold_fbi.agency_observation_area_filter`
-- **Status (live count 2026-10-31):** Loaded. Agency, state and nation 1990–2023; county rollup 1990–2023 (33 years) from the six-agency Wisconsin API sample. Return A 2015–2025 for every agency was loaded 2026-10-31 by `python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015`: 13,290,720 crime and 6,645,360 participation facts. Their source rows (#319) are rebuilt by the scheduled run's `backfill_return_a_source_rows` task (expected 276,890 rows over 11 years; DQ-FBI-015 checks every fact has one). The master-file load is not yet on a schedule; that work is in progress.
+- **Status (live count 2026-10-31):** Loaded. Agency, state and nation 1990–2023; county rollup 1990–2023 (33 years) from the six-agency Wisconsin API sample. Return A 2015–2025 for every agency was loaded 2026-10-31 by `python -m data_ingestion_toolbox.fbi_ucr.return_a.load --years 2025-2015`: 13,290,720 crime and 6,645,360 participation facts. Their source rows (#319) are rebuilt by the scheduled run's `backfill_return_a_source_rows` task (expected 276,890 rows over 11 years; DQ-FBI-015 checks every fact has one). The weekly DAG loads registered years. See the [FBI operations guide](../user-guides/FBI_UCR_PIPELINE_OPERATIONS.md) before replay.
 - **Shown on:** place pages, Crime chapter: violent and property crime rates as the program published them, and the county rollup with its agency coverage (`CountyCrimeRollup`); map and explorer.
 
 <a id="fema_nri"></a>
@@ -749,13 +826,13 @@ in `gold_<source>`, whose `metric_publisher` view feeds the catalog the API and 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Taxes | [`CENSUS_GOVFIN`](#census_govfin) | Census Annual Survey of State and Local Government Finances (`asslgf` API); Census of Governments unit files | Nation, state; county areas summed from their governments | FY 2017–2024 (API); 2002, 2012, 2017, 2022 (unit files; 2007 only in the 1967–2012 history file, not loaded) | Monthly, 18th | Taxes collected by type (property, sales, income, other), charges, aid, debt; tax mix; tax burden | `control.census_govfin_slice` → `silver_census_govfin.*` → `gold_census_govfin.tax_mix`, `tax_burden` | Taxes and public money; governor table |
 | Taxes | [`IRS_SOI`](#irs_soi) | IRS Statistics of Income county and state income data | Nation, state, county | Tax years 1989–2023 (tax and EITC items from 2010; nation from 2020) | Monthly, 7th | AGI, wages, income tax, EITC and more; federal income tax as a share of AGI; share of returns claiming the EITC | `control.irs_soi_file` → `silver_irs_soi.*` → `gold_irs_soi.observation_latest` | Taxes and public money; explorer, map |
-| Taxes | [`IRS_MIGRATION`](#irs_migration) (extended) | IRS SOI county-to-county migration | County pairs | 1990-1991 to 2022-2023 (txt 1990–91, xls 1995–2010, CSV from 2011) | Monthly, 5th | Movers in and out, their AGI, by county pair | `control.irs_migration_file` → `silver_irs_migration.fact_flow` → `gold_irs_migration.flow_latest` | County People chapter |
+| Taxes | [`IRS_MIGRATION`](#irs_migration) (extended) | IRS SOI county-to-county migration | County pairs | 1990-1991 to 2023-2024 (txt 1990–91, xls 1995–2010, CSV from 2011) | Monthly, 5th | Movers in and out, their AGI, by county pair | `control.irs_migration_file` → `silver_irs_migration.fact_flow` → `gold_irs_migration.flow_latest` | County People chapter |
 | Taxes | [`BEA`](#bea) (extended) | BEA regional accounts CAINC4, CAINC35, SAINC35, SAINC50, SAINC51 | County (CAINC), state and nation (SAINC) | County programs to 2022; state to 2025 | Weekly, Wednesday | Payments by program; personal taxes; after-tax income; where income comes from | `control.bea_table_capture` → `silver_bea.fact_observation` → `gold_bea.observation_latest`, `disposable_income_real` | Taxes and public money |
 | Taxes | [`CENSUS_ACS`](#census_acs) (extended) | ACS table B25103, median real estate taxes paid | Nation to tract | ACS years held | Monthly check | Median property tax; as a percent of median home value | `control.acs_ingestion_slices` → `silver_census.fact_demographics` → `gold_census.rpt_acs_observations` | Taxes and public money (property tax load) |
 | Elections | [`ELECTIONS`](#elections) | MIT Election Data and Science Lab on Harvard Dataverse; congress-legislators; Wikidata | State, county; House districts as contests | President by county 2000–2024, by state 1976–2024; Senate and House 1976–2024; seat terms from 1969 | Monthly, 3rd; lean groups daily | Republican two-party share, two-party margin, total votes; seat holders; governors; lean groups; governor-term fiscal change | `control.elections_run`, `elections_file` → `silver_elections.*` → `gold_elections.*` | State governor table; explorer and map |
 | Cost of living | [`BLS`](#bls) (extended) | BLS Average Price (`ap`), CPI-U (`cu`) and Consumer Expenditure Survey (`cx`) | Nation, 4 regions, 9 divisions, 23 metros | 1990–2026, monthly (spending 1990–2025, annual) | Monthly, 1st | 11 dollar prices (gasoline, eggs, milk, bread, beef, chicken, bananas, coffee, electricity, utility gas); 11 CPI items (incl. national day care and preschool); minutes of work; yearly household grocery spending (nation, 4 regions, 5 household sizes) | `control.bls_ingestion_slices` → `silver_bls.fact_labor_statistics` → `gold_bls.mv_bls_latest` | Cost of living section |
 | Cost of living | [`EIA`](#eia) (extended) | EIA petroleum, electricity and natural gas prices | Nation, 9 states, 19 areas (fuel); every state (electricity, gas) | Gasoline and diesel from 2015; electricity from 2001; natural gas from 1973; heating oil and propane from 1990 (winter) | Weekly, Tuesday | Gasoline and diesel per gallon; electricity, natural gas, heating oil, propane | `control.eia_read`, `eia_page` → `silver_eia.fact_retail_price`, `fact_energy_price` → `gold_eia.observation_latest` | Cost of living section |
-| Crime | [`FBI_UCR`](#fbi_ucr) (extended) | FBI Return A master files (`reta-<year>.zip`) | Every agency, placed in counties; state; nation | 2015–2025, monthly | Operator load (schedule in progress); source-row backfill weekly | Violent and property crime, offenses cleared, participation | `control.fbi_return_a_year` → `silver_fbi.return_a_source_row`, `fact_crime_observation` → `gold_fbi.county_rollup` | Crime chapter |
+| Crime | [`FBI_UCR`](#fbi_ucr) (extended) | FBI Return A master files (`reta-<year>.zip`) | Every agency, placed in counties; state; nation | 2015–2025, monthly | Weekly load and source-row backfill | Violent and property crime, offenses cleared, participation | `control.fbi_return_a_year` → `silver_fbi.return_a_source_row`, `fact_crime_observation` → `gold_fbi.county_rollup` | Crime chapter |
 | Housing | [`CENSUS_BPS`](#census_bps) (history) | Census Building Permits Survey | Nation, state, county monthly and annual; place annual | 2000–2026 (places from 2007) | Monthly, 25th | Units, buildings and valuation authorized, by structure type | `control.census_bps_slice` → `silver_census_bps.fact_observation` → `gold_census_bps.observation_latest` | Housing chapter |
 
 ### Measures the warehouse derives from them

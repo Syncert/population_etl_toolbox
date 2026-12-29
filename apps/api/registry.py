@@ -1691,6 +1691,217 @@ OBSERVATION_DISPATCH: dict[str, ObservationDispatch] = {
             analysis_ready=True,
         ),
         ObservationDispatch(
+            source_code="AHRQ_MEPS_IC",
+            latest_relation="gold_ahrq_meps_ic.observation_latest",
+            released_relation="gold_ahrq_meps_ic.observation_revision",
+            lineage_schema="gold_ahrq_meps_ic",
+            lineage_relation="observation_revision",
+            # What private-sector employers' health plans cost, by state and
+            # for the nation (health-insurance-premiums).
+            lineage_key_column="metric_key",
+            # AHRQ names no release for a replaced file; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                # The standard error AHRQ states for the estimate.
+                ("standard_error", "standard_error::TEXT"),
+                # Why there is no figure (`suppressed`, `not_shown_separately`),
+                # and AHRQ's mark on one below its reliability standard.
+                ("missing_reason", "missing_reason"),
+                ("footnote", "footnote"),
+                ("value_source", "value_source"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year"),
+            released_order=("year", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
+            source_code="CDC_INJURY_DEATHS",
+            latest_relation="gold_cdc_injury_deaths.observation_latest",
+            released_relation="gold_cdc_injury_deaths.observation_revision",
+            lineage_schema="gold_cdc_injury_deaths",
+            lineage_relation="observation_revision",
+            # Suicide, homicide and firearm deaths by county, state and nation
+            # (CDC Mapping Injury, Overdose, and Violence).
+            lineage_key_column="metric_key",
+            # CDC names no release; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                # `year`, `month` (nation only) or `trailing_12_months`.
+                ("period_type", "period_type"),
+                ("period_label", "period_label"),
+                # Why there is no figure: `suppressed` (1-9), `range_only`,
+                # `modeled` (a model's rate, not shown) or `unstable`.
+                ("missing_reason", "missing_reason"),
+                ("value_source", "value_source"),
+                ("data_as_of", "data_as_of::TEXT"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "period_start", "period_end"),
+            released_order=("period_start", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
+            source_code="BLS_ATUS",
+            latest_relation="gold_bls_atus.observation_latest",
+            released_relation="gold_bls_atus.observation_revision",
+            lineage_schema="gold_bls_atus",
+            lineage_relation="observation_revision",
+            # How people spend the day and who they spend it with, national
+            # annual estimates (american-time-use).
+            lineage_key_column="metric_key",
+            # BLS names no release for a revised estimate; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                # What the series measures, as BLS's catalog names it.
+                ("activity", "activity"),
+                ("sex", "sex"),
+                ("age", "age"),
+                ("labor_force_status", "labor_force_status"),
+                ("household_children", "household_children"),
+                ("days", "days"),
+                # Why there is no figure (`not_published`), with BLS's footnote.
+                ("missing_reason", "missing_reason"),
+                ("footnote", "footnote"),
+                ("value_source", "value_source"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year"),
+            released_order=("year", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
+            source_code="NYFED_HHDC",
+            latest_relation="gold_nyfed_hhdc.observation_latest",
+            released_relation="gold_nyfed_hhdc.observation_revision",
+            lineage_schema="gold_nyfed_hhdc",
+            lineage_relation="observation_revision",
+            # What households owe and how much of it is late: the nation each
+            # quarter and every state's fourth quarter (household-debt).
+            lineage_key_column="metric_key",
+            # A newer report restates history; the read orders the captures.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                ("quarter", "quarter::TEXT"),
+                # `report` (the quarterly report) or `state` (the state tables).
+                ("file_scope", "file_scope"),
+                ("missing_reason", "missing_reason"),
+                ("value_source", "value_source"),
+                # The source line and notice the New York Fed's terms require.
+                ("attribution", "attribution"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year", "quarter"),
+            released_order=("year", "quarter", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
+            source_code="CMS_MARKETPLACE",
+            latest_relation="gold_cms_marketplace.observation_latest",
+            released_relation="gold_cms_marketplace.observation_revision",
+            lineage_schema="gold_cms_marketplace",
+            lineage_relation="observation_revision",
+            # One metric per figure and age (`lowest_silver_premium:age_40`),
+            # listed premiums for counties only; what open enrollment buyers
+            # paid also for states and the nation (health-insurance-premiums).
+            lineage_key_column="metric_key",
+            # CMS names no release for a corrected file; the read orders them.
+            release_expression="release_key",
+            release_order_expression="retrieved_at",
+            period_start_expression="period_start::TEXT",
+            period_end_expression="period_end::TEXT",
+            geo_level_expression=_GRAIN_OF_GEO_TYPE,
+            value_status_column="value_status",
+            unit_expression="unit",
+            dimension_expressions=(
+                ("measure_id", "measure_id"),
+                ("age", "age::TEXT"),
+                ("plan_year", "plan_year::TEXT"),
+                # The plan the figure is read from; empty for a count.
+                ("plan_id", "plan_id"),
+                ("plan_name", "plan_name"),
+                ("issuer_name", "issuer_name"),
+                ("metal_level", "metal_level"),
+                # Why there is no figure (`no_plan_listed`, `suppressed`), and a
+                # note on it (a separate prescription deductible, a state's own
+                # exchange).
+                ("missing_reason", "missing_reason"),
+                ("footnote", "footnote"),
+                ("value_source", "value_source"),
+            ),
+            source_record_id_column="source_record_id",
+            capture_id_column="capture_id",
+            filter_conditions=(
+                _GEO_ID_FILTER,
+                _GEO_TYPE_GRAIN_FILTER,
+                _STATE_OF_GEO_ID_FILTER,
+                ("year_from", "year >= :year_from"),
+                ("year_to", "year <= :year_to"),
+            ),
+            latest_order=("geo_id", "year"),
+            released_order=("year", "geo_id", "retrieved_at", "capture_id"),
+            analysis_ready=True,
+        ),
+        ObservationDispatch(
             source_code="DOL_CHILDCARE",
             latest_relation="gold_dol_childcare.observation_latest",
             released_relation="gold_dol_childcare.observation_revision",
@@ -2788,6 +2999,36 @@ SOURCE_DISCOVERY: dict[str, SourceDiscovery] = {
         SourceDiscovery(
             source_code="NCES_CCD",
             display_name="NCES Common Core of Data (public schools)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="AHRQ_MEPS_IC",
+            display_name="Employer health premiums (AHRQ, MEPS Insurance Component)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="BLS_ATUS",
+            display_name="How people spend the day (BLS, American Time Use Survey)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="NYFED_HHDC",
+            display_name="Household debt and delinquency (New York Fed Consumer Credit Panel / Equifax)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="CDC_INJURY_DEATHS",
+            display_name="Suicide, homicide and firearm injury deaths (CDC)",
+            route_segment=None,
+            neutral_paths=DISPATCH_ANALYSIS_PATHS,
+        ),
+        SourceDiscovery(
+            source_code="CMS_MARKETPLACE",
+            display_name="Marketplace health plan premiums and enrollment (CMS)",
             route_segment=None,
             neutral_paths=DISPATCH_ANALYSIS_PATHS,
         ),

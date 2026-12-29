@@ -108,10 +108,11 @@ def test_saipe_first_run_loads_the_whole_history() -> None:
 
 
 def test_saipe_part_loaded_fills_the_gap_and_complete_is_the_window() -> None:
-    """Covers: ETL-110 -- OFFICE_LAB's two SAIPE years fill the rest; a complete SAHIE is two years."""
-    two_years = [(year, level) for year in (2023, 2024) for level in GEO_LEVELS]
+    """Covers: ETL-110 -- a warehouse holding only the two-year SAIPE window fills the rest; a complete SAHIE is two years."""
+    window = SAIPE.years[-sae_plan.RECENT_YEARS :]
+    two_years = [(year, level) for year in window for level in GEO_LEVELS]
     answered = sae_plan.answered_years(_Connection(two_years), "saipe")
-    assert answered == {2023, 2024}
+    assert answered == set(window)
     assert sae_plan.years_to_capture("saipe", None, answered) == list(SAIPE.years)
 
     every = [(year, level) for year in SAHIE.years for level in GEO_LEVELS]

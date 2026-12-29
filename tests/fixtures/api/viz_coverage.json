@@ -1,5 +1,9 @@
 {
   "advertised_geo_grains": {
+    "AHRQ_MEPS_IC": [
+      "NATIONAL",
+      "STATE"
+    ],
     "BEA": [
       "COUNTY",
       "METRO",
@@ -14,6 +18,9 @@
       "NATIONAL",
       "PROVIDER_AREA",
       "STATE"
+    ],
+    "BLS_ATUS": [
+      "NATIONAL"
     ],
     "BLS_QCEW": [
       "COUNTY",
@@ -32,6 +39,11 @@
       "STATE"
     ],
     "CDC_ILINET": [
+      "NATIONAL",
+      "STATE"
+    ],
+    "CDC_INJURY_DEATHS": [
+      "COUNTY",
       "NATIONAL",
       "STATE"
     ],
@@ -80,6 +92,11 @@
       "STATE"
     ],
     "CMS_LTC": [
+      "COUNTY",
+      "NATIONAL",
+      "STATE"
+    ],
+    "CMS_MARKETPLACE": [
       "COUNTY",
       "NATIONAL",
       "STATE"
@@ -155,6 +172,10 @@
       "NATIONAL",
       "STATE"
     ],
+    "NYFED_HHDC": [
+      "NATIONAL",
+      "STATE"
+    ],
     "RELIGION_CENSUS": [
       "COUNTY",
       "STATE"
@@ -181,6 +202,129 @@
     ]
   },
   "capabilities": [
+    {
+      "datasets": [],
+      "display_name": "Employer health premiums (AHRQ, MEPS Insurance Component)",
+      "observation_dimensions": [
+        "footnote",
+        "measure_id",
+        "missing_reason",
+        "standard_error",
+        "value_source"
+      ],
+      "observation_filter_defaults": {},
+      "observation_filters": [
+        "geo_id",
+        "geo_level",
+        "state_fips",
+        "year_from",
+        "year_to"
+      ],
+      "observation_routes": [
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_code_a",
+            "metric_code_b",
+            "offset",
+            "state_fips"
+          ],
+          "path": "/api/v1/comparison"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "metric_code_a",
+            "metric_code_b",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/correlation"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_codes",
+            "offset",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/matrix"
+        },
+        {
+          "parameters": [
+            "metric_code_a",
+            "metric_code_b"
+          ],
+          "path": "/api/v1/comparison/preflight"
+        },
+        {
+          "parameters": [
+            "bin_count",
+            "geo_level",
+            "metric_code",
+            "period_start",
+            "state_fips"
+          ],
+          "path": "/api/v1/distribution/bins"
+        },
+        {
+          "parameters": [
+            "adjustment_status",
+            "county_fips",
+            "domain_desc",
+            "domaincat_desc",
+            "geo_id",
+            "geo_level",
+            "limit",
+            "metric_code",
+            "newest_per_geography",
+            "newest_release_per_period",
+            "offset",
+            "period_start",
+            "reference_period_desc",
+            "release",
+            "scope",
+            "state_fips",
+            "stratum_id",
+            "subject_code",
+            "subject_type",
+            "time_grain",
+            "window",
+            "year_from",
+            "year_to"
+          ],
+          "path": "/api/v1/observations"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset",
+            "scope"
+          ],
+          "path": "/api/v1/observations/periods"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset"
+          ],
+          "path": "/api/v1/observations/releases"
+        }
+      ],
+      "publishes_aligned_reduction": true,
+      "publishes_value_status": true,
+      "route_segment": null,
+      "served_by_neutral_routes": true,
+      "source_code": "AHRQ_MEPS_IC",
+      "time_grains": [
+        "native"
+      ]
+    },
     {
       "datasets": [],
       "display_name": "Bureau of Economic Analysis regional economic accounts",
@@ -468,6 +612,133 @@
         "native",
         "quarterly",
         "annual"
+      ]
+    },
+    {
+      "datasets": [],
+      "display_name": "How people spend the day (BLS, American Time Use Survey)",
+      "observation_dimensions": [
+        "activity",
+        "age",
+        "days",
+        "footnote",
+        "household_children",
+        "labor_force_status",
+        "measure_id",
+        "missing_reason",
+        "sex",
+        "value_source"
+      ],
+      "observation_filter_defaults": {},
+      "observation_filters": [
+        "geo_id",
+        "geo_level",
+        "year_from",
+        "year_to"
+      ],
+      "observation_routes": [
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_code_a",
+            "metric_code_b",
+            "offset",
+            "state_fips"
+          ],
+          "path": "/api/v1/comparison"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "metric_code_a",
+            "metric_code_b",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/correlation"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_codes",
+            "offset",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/matrix"
+        },
+        {
+          "parameters": [
+            "metric_code_a",
+            "metric_code_b"
+          ],
+          "path": "/api/v1/comparison/preflight"
+        },
+        {
+          "parameters": [
+            "bin_count",
+            "geo_level",
+            "metric_code",
+            "period_start",
+            "state_fips"
+          ],
+          "path": "/api/v1/distribution/bins"
+        },
+        {
+          "parameters": [
+            "adjustment_status",
+            "county_fips",
+            "domain_desc",
+            "domaincat_desc",
+            "geo_id",
+            "geo_level",
+            "limit",
+            "metric_code",
+            "newest_per_geography",
+            "newest_release_per_period",
+            "offset",
+            "period_start",
+            "reference_period_desc",
+            "release",
+            "scope",
+            "state_fips",
+            "stratum_id",
+            "subject_code",
+            "subject_type",
+            "time_grain",
+            "window",
+            "year_from",
+            "year_to"
+          ],
+          "path": "/api/v1/observations"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset",
+            "scope"
+          ],
+          "path": "/api/v1/observations/periods"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset"
+          ],
+          "path": "/api/v1/observations/releases"
+        }
+      ],
+      "publishes_aligned_reduction": true,
+      "publishes_value_status": true,
+      "route_segment": null,
+      "served_by_neutral_routes": true,
+      "source_code": "BLS_ATUS",
+      "time_grains": [
+        "native"
       ]
     },
     {
@@ -976,6 +1247,130 @@
       "route_segment": null,
       "served_by_neutral_routes": true,
       "source_code": "CDC_ILINET",
+      "time_grains": [
+        "native"
+      ]
+    },
+    {
+      "datasets": [],
+      "display_name": "Suicide, homicide and firearm injury deaths (CDC)",
+      "observation_dimensions": [
+        "data_as_of",
+        "measure_id",
+        "missing_reason",
+        "period_label",
+        "period_type",
+        "value_source"
+      ],
+      "observation_filter_defaults": {},
+      "observation_filters": [
+        "geo_id",
+        "geo_level",
+        "state_fips",
+        "year_from",
+        "year_to"
+      ],
+      "observation_routes": [
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_code_a",
+            "metric_code_b",
+            "offset",
+            "state_fips"
+          ],
+          "path": "/api/v1/comparison"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "metric_code_a",
+            "metric_code_b",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/correlation"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_codes",
+            "offset",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/matrix"
+        },
+        {
+          "parameters": [
+            "metric_code_a",
+            "metric_code_b"
+          ],
+          "path": "/api/v1/comparison/preflight"
+        },
+        {
+          "parameters": [
+            "bin_count",
+            "geo_level",
+            "metric_code",
+            "period_start",
+            "state_fips"
+          ],
+          "path": "/api/v1/distribution/bins"
+        },
+        {
+          "parameters": [
+            "adjustment_status",
+            "county_fips",
+            "domain_desc",
+            "domaincat_desc",
+            "geo_id",
+            "geo_level",
+            "limit",
+            "metric_code",
+            "newest_per_geography",
+            "newest_release_per_period",
+            "offset",
+            "period_start",
+            "reference_period_desc",
+            "release",
+            "scope",
+            "state_fips",
+            "stratum_id",
+            "subject_code",
+            "subject_type",
+            "time_grain",
+            "window",
+            "year_from",
+            "year_to"
+          ],
+          "path": "/api/v1/observations"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset",
+            "scope"
+          ],
+          "path": "/api/v1/observations/periods"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset"
+          ],
+          "path": "/api/v1/observations/releases"
+        }
+      ],
+      "publishes_aligned_reduction": true,
+      "publishes_value_status": true,
+      "route_segment": null,
+      "served_by_neutral_routes": true,
+      "source_code": "CDC_INJURY_DEATHS",
       "time_grains": [
         "native"
       ]
@@ -2163,6 +2558,134 @@
       "route_segment": null,
       "served_by_neutral_routes": true,
       "source_code": "CMS_LTC",
+      "time_grains": [
+        "native"
+      ]
+    },
+    {
+      "datasets": [],
+      "display_name": "Marketplace health plan premiums and enrollment (CMS)",
+      "observation_dimensions": [
+        "age",
+        "footnote",
+        "issuer_name",
+        "measure_id",
+        "metal_level",
+        "missing_reason",
+        "plan_id",
+        "plan_name",
+        "plan_year",
+        "value_source"
+      ],
+      "observation_filter_defaults": {},
+      "observation_filters": [
+        "geo_id",
+        "geo_level",
+        "state_fips",
+        "year_from",
+        "year_to"
+      ],
+      "observation_routes": [
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_code_a",
+            "metric_code_b",
+            "offset",
+            "state_fips"
+          ],
+          "path": "/api/v1/comparison"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "metric_code_a",
+            "metric_code_b",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/correlation"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_codes",
+            "offset",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/matrix"
+        },
+        {
+          "parameters": [
+            "metric_code_a",
+            "metric_code_b"
+          ],
+          "path": "/api/v1/comparison/preflight"
+        },
+        {
+          "parameters": [
+            "bin_count",
+            "geo_level",
+            "metric_code",
+            "period_start",
+            "state_fips"
+          ],
+          "path": "/api/v1/distribution/bins"
+        },
+        {
+          "parameters": [
+            "adjustment_status",
+            "county_fips",
+            "domain_desc",
+            "domaincat_desc",
+            "geo_id",
+            "geo_level",
+            "limit",
+            "metric_code",
+            "newest_per_geography",
+            "newest_release_per_period",
+            "offset",
+            "period_start",
+            "reference_period_desc",
+            "release",
+            "scope",
+            "state_fips",
+            "stratum_id",
+            "subject_code",
+            "subject_type",
+            "time_grain",
+            "window",
+            "year_from",
+            "year_to"
+          ],
+          "path": "/api/v1/observations"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset",
+            "scope"
+          ],
+          "path": "/api/v1/observations/periods"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset"
+          ],
+          "path": "/api/v1/observations/releases"
+        }
+      ],
+      "publishes_aligned_reduction": true,
+      "publishes_value_status": true,
+      "route_segment": null,
+      "served_by_neutral_routes": true,
+      "source_code": "CMS_MARKETPLACE",
       "time_grains": [
         "native"
       ]
@@ -4352,6 +4875,130 @@
       ]
     },
     {
+      "datasets": [],
+      "display_name": "Household debt and delinquency (New York Fed Consumer Credit Panel / Equifax)",
+      "observation_dimensions": [
+        "attribution",
+        "file_scope",
+        "measure_id",
+        "missing_reason",
+        "quarter",
+        "value_source"
+      ],
+      "observation_filter_defaults": {},
+      "observation_filters": [
+        "geo_id",
+        "geo_level",
+        "state_fips",
+        "year_from",
+        "year_to"
+      ],
+      "observation_routes": [
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_code_a",
+            "metric_code_b",
+            "offset",
+            "state_fips"
+          ],
+          "path": "/api/v1/comparison"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "metric_code_a",
+            "metric_code_b",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/correlation"
+        },
+        {
+          "parameters": [
+            "geo_level",
+            "limit",
+            "metric_codes",
+            "offset",
+            "state_fips",
+            "year"
+          ],
+          "path": "/api/v1/comparison/matrix"
+        },
+        {
+          "parameters": [
+            "metric_code_a",
+            "metric_code_b"
+          ],
+          "path": "/api/v1/comparison/preflight"
+        },
+        {
+          "parameters": [
+            "bin_count",
+            "geo_level",
+            "metric_code",
+            "period_start",
+            "state_fips"
+          ],
+          "path": "/api/v1/distribution/bins"
+        },
+        {
+          "parameters": [
+            "adjustment_status",
+            "county_fips",
+            "domain_desc",
+            "domaincat_desc",
+            "geo_id",
+            "geo_level",
+            "limit",
+            "metric_code",
+            "newest_per_geography",
+            "newest_release_per_period",
+            "offset",
+            "period_start",
+            "reference_period_desc",
+            "release",
+            "scope",
+            "state_fips",
+            "stratum_id",
+            "subject_code",
+            "subject_type",
+            "time_grain",
+            "window",
+            "year_from",
+            "year_to"
+          ],
+          "path": "/api/v1/observations"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset",
+            "scope"
+          ],
+          "path": "/api/v1/observations/periods"
+        },
+        {
+          "parameters": [
+            "limit",
+            "metric_code",
+            "offset"
+          ],
+          "path": "/api/v1/observations/releases"
+        }
+      ],
+      "publishes_aligned_reduction": true,
+      "publishes_value_status": true,
+      "route_segment": null,
+      "served_by_neutral_routes": true,
+      "source_code": "NYFED_HHDC",
+      "time_grains": [
+        "native"
+      ]
+    },
+    {
       "datasets": [
         "cms1952_county",
         "cms1952_state",
@@ -5001,6 +5648,7 @@
         ]
       ],
       "declined_sources": {
+        "BLS_ATUS": "source 'BLS_ATUS' publishes NATIONAL, and the tile boundary draws only COUNTY, STATE: it has no spatial presentation",
         "FRED": "source 'FRED' publishes NATIONAL, and the tile boundary draws only COUNTY, STATE: it has no spatial presentation",
         "TREASURY_MTS": "source 'TREASURY_MTS' publishes NATIONAL, and the tile boundary draws only COUNTY, STATE: it has no spatial presentation"
       },
@@ -5018,12 +5666,14 @@
       "requires_drawable_grain": true,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5033,6 +5683,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5050,6 +5701,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "USASPENDING",
         "USDA_ERS",
@@ -5086,12 +5738,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5101,6 +5756,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5119,6 +5775,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",
@@ -5154,12 +5811,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5169,6 +5829,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5187,6 +5848,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",
@@ -5221,12 +5883,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": true,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5236,6 +5901,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5254,6 +5920,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",
@@ -5283,12 +5950,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5298,6 +5968,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5316,6 +5987,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",
@@ -5359,11 +6031,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5373,6 +6048,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5389,6 +6065,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5425,12 +6102,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5440,6 +6120,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5458,6 +6139,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",
@@ -5502,11 +6184,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5516,6 +6201,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5532,6 +6218,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5575,11 +6262,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5589,6 +6279,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5605,6 +6296,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5637,12 +6329,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5652,6 +6347,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5670,6 +6366,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",
@@ -5715,11 +6412,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5729,6 +6429,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5745,6 +6446,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5787,11 +6489,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5801,6 +6506,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5817,6 +6523,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5861,11 +6568,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5875,6 +6585,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5891,6 +6602,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5929,11 +6641,14 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -5943,6 +6658,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -5959,6 +6675,7 @@
         "NCES_IPEDS",
         "NOAA_CLIMDIV",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "VEHICLE_REGISTRATIONS"
       ],
@@ -5994,12 +6711,15 @@
       "requires_drawable_grain": false,
       "requires_published_dimensions": false,
       "served_sources": [
+        "AHRQ_MEPS_IC",
         "BEA",
         "BLS",
+        "BLS_ATUS",
         "BLS_QCEW",
         "CDC",
         "CDC_COVID_CASES",
         "CDC_ILINET",
+        "CDC_INJURY_DEATHS",
         "CENSUS_ACS",
         "CENSUS_BPS",
         "CENSUS_CBP",
@@ -6009,6 +6729,7 @@
         "CENSUS_PEP",
         "CENSUS_SAIPE_SAHIE",
         "CMS_LTC",
+        "CMS_MARKETPLACE",
         "DOL_CHILDCARE",
         "EIA",
         "ELECTIONS",
@@ -6027,6 +6748,7 @@
         "NOAA_CLIMDIV",
         "NOAA_NORMALS",
         "NOAA_STORM_EVENTS",
+        "NYFED_HHDC",
         "RELIGION_CENSUS",
         "TREASURY_MTS",
         "USASPENDING",

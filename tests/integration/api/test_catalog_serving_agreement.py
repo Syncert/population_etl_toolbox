@@ -36,6 +36,11 @@ from tests.support import census_cbp as cbp_support
 from tests.support import bea as bea_support
 from tests.support import eia as eia_support
 from tests.support import irs_migration as irs_support
+from tests.support import ahrq_meps_ic as meps_support
+from tests.support import bls_atus as atus_support
+from tests.support import nyfed_hhdc as hhdc_support
+from tests.support import cdc_injury_deaths as injury_support
+from tests.support import cms_marketplace as marketplace_support
 from tests.support import dol_childcare as ndcp_support
 from tests.support import irs_soi as soi_support
 from tests.support import census_decennial as decennial_support
@@ -1093,6 +1098,70 @@ def published_irs_soi_metric(
 
 
 @pytest.fixture
+def published_atus_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish the newest window of the ATUS series for the nation."""
+    factory = atus_support.reviewed_warehouse(postgres_connection_factory, request)
+    atus_support.run_request(factory, 2023)
+    harvest_publisher(factory, Publisher("gold_bls_atus"))
+    return _one_published_code(factory, "BLS_ATUS")
+
+
+@pytest.fixture
+def published_meps_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish 2020 family premiums for the nation and the states."""
+    factory = meps_support.reviewed_warehouse(postgres_connection_factory, request)
+    meps_support.run_file(factory, "2020:tiid1")
+    harvest_publisher(factory, Publisher("gold_ahrq_meps_ic"))
+    return _one_published_code(factory, "AHRQ_MEPS_IC")
+
+
+@pytest.fixture
+def published_hhdc_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish the state workbook: every state's fourth quarter, 2003 on."""
+    factory = hhdc_support.reviewed_warehouse(postgres_connection_factory, request)
+    hhdc_support.run_file(factory, hhdc_support.STATE_WORKBOOK)
+    harvest_publisher(factory, Publisher("gold_nyfed_hhdc"))
+    return _one_published_code(factory, "NYFED_HHDC")
+
+
+@pytest.fixture
+def published_injury_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish the county, state and national injury death figures."""
+    factory = injury_support.reviewed_warehouse(postgres_connection_factory, request)
+    for level in ("county", "state", "nation"):
+        injury_support.run_dataset(factory, level)
+    harvest_publisher(factory, Publisher("gold_cdc_injury_deaths"))
+    return _one_published_code(factory, "CDC_INJURY_DEATHS")
+
+
+@pytest.fixture
+def published_marketplace_metric(
+    postgres_connection_factory: Callable[[], connection],
+    request: pytest.FixtureRequest,
+) -> str:
+    """Publish 2026 listed premiums, and what buyers paid by state and nation."""
+    factory = marketplace_support.reviewed_warehouse(
+        postgres_connection_factory, request
+    )
+    marketplace_support.run_file(factory, "2026:federal")
+    marketplace_support.run_file(factory, "2026:enrollment_state")
+    harvest_publisher(factory, Publisher("gold_cms_marketplace"))
+    return _one_published_code(factory, "CMS_MARKETPLACE")
+
+
+@pytest.fixture
 def published_ndcp_metric(
     postgres_connection_factory: Callable[[], connection],
     request: pytest.FixtureRequest,
@@ -1390,6 +1459,11 @@ def test_every_registered_source_answers_each_current_catalog_code(
     published_bea_metric: str,
     published_eia_metric: str,
     published_ndcp_metric: str,
+    published_marketplace_metric: str,
+    published_meps_metric: str,
+    published_atus_metric: str,
+    published_hhdc_metric: str,
+    published_injury_metric: str,
 ) -> None:
     """Covers: DB-025 — no registered source advertises a code it cannot serve.
 
@@ -1476,6 +1550,11 @@ def test_every_registered_source_answers_each_current_catalog_code(
         ("BEA", published_bea_metric),
         ("EIA", published_eia_metric),
         ("DOL_CHILDCARE", published_ndcp_metric),
+        ("CMS_MARKETPLACE", published_marketplace_metric),
+        ("AHRQ_MEPS_IC", published_meps_metric),
+        ("BLS_ATUS", published_atus_metric),
+        ("NYFED_HHDC", published_hhdc_metric),
+        ("CDC_INJURY_DEATHS", published_injury_metric),
         ("CENSUS_CBP", published_cbp_metric),
         ("CENSUS_LODES", published_lodes_metric),
         ("NOAA_NORMALS", published_normals_metric),
@@ -1657,6 +1736,11 @@ def test_every_source_fixture_corpus_reaches_every_grain_its_pipeline_publishes(
     published_ccd_metric: str,
     published_ers_metric: str,
     published_ndcp_metric: str,
+    published_marketplace_metric: str,
+    published_meps_metric: str,
+    published_atus_metric: str,
+    published_hhdc_metric: str,
+    published_injury_metric: str,
 ) -> None:
     """Covers: DB-044 — every grain a source can publish has a fixture row.
 

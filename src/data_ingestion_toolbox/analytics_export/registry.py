@@ -467,6 +467,59 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     *_measures("cms_ltc", "gold_cms_ltc"),
     _published(
+        "bls_atus",
+        "observations",
+        "gold_bls_atus.observation_latest",
+        sort_by=("metric_key", "year"),
+        period_column="period_end",
+    ),
+    *_measures("bls_atus", "gold_bls_atus"),
+    _published("bls_atus", "series_definitions", "gold_bls_atus.series_definition"),
+    _published(
+        "ahrq_meps_ic",
+        "observations",
+        "gold_ahrq_meps_ic.observation_latest",
+        sort_by=("metric_key", "geo_id", "year"),
+        period_column="period_end",
+    ),
+    *_measures("ahrq_meps_ic", "gold_ahrq_meps_ic", definitions=True),
+    _published(
+        "nyfed_hhdc",
+        "observations",
+        "gold_nyfed_hhdc.observation_latest",
+        sort_by=("metric_key", "geo_id", "year", "quarter"),
+        period_column="period_end",
+    ),
+    *_measures("nyfed_hhdc", "gold_nyfed_hhdc", definitions=True),
+    _published(
+        "cdc_injury_deaths",
+        "observations",
+        "gold_cdc_injury_deaths.observation_latest",
+        sort_by=("metric_key", "geo_id", "period_type", "period_start", "period_end"),
+        period_column="period_end",
+    ),
+    *_measures("cdc_injury_deaths", "gold_cdc_injury_deaths", definitions=True),
+    _published(
+        "cms_marketplace",
+        "observations",
+        "gold_cms_marketplace.observation_latest",
+        sort_by=("metric_key", "geo_id", "year"),
+        period_column="period_end",
+    ),
+    _published(
+        "cms_marketplace",
+        "county_rating_areas",
+        "gold_cms_marketplace.county_rating_area",
+        sort_by=("plan_year", "geo_id", "rating_area"),
+    ),
+    _published(
+        "cms_marketplace",
+        "state_coverage",
+        "gold_cms_marketplace.state_coverage",
+        sort_by=("plan_year", "geo_id"),
+    ),
+    *_measures("cms_marketplace", "gold_cms_marketplace", definitions=True),
+    _published(
         "dol_childcare",
         "observations",
         "gold_dol_childcare.observation_latest",
@@ -936,6 +989,15 @@ _REVISIONS: dict[str, str] = {
     "gold_census_sae.estimate_latest": "gold_census_sae.estimate_revision",
     "gold_cms_ltc.area_latest": "gold_cms_ltc.area_revision",
     "gold_cms_ltc.facility_latest": "gold_cms_ltc.facility_history",
+    "gold_ahrq_meps_ic.observation_latest": "gold_ahrq_meps_ic.observation_revision",
+    "gold_bls_atus.observation_latest": "gold_bls_atus.observation_revision",
+    "gold_nyfed_hhdc.observation_latest": "gold_nyfed_hhdc.observation_revision",
+    "gold_cdc_injury_deaths.observation_latest": (
+        "gold_cdc_injury_deaths.observation_revision"
+    ),
+    "gold_cms_marketplace.observation_latest": (
+        "gold_cms_marketplace.observation_revision"
+    ),
     "gold_cdc.latest_release_observation": "gold_cdc.health_observation",
     "gold_dol_childcare.observation_latest": "gold_dol_childcare.observation_revision",
     "gold_eia.observation_latest": "gold_eia.observation_revision",
@@ -1031,6 +1093,7 @@ EXCLUDED_PATTERNS: tuple[tuple[str, str], ...] = (
 
 #: Single gold relations not exported, with why.
 EXCLUDED: dict[str, str] = {
+    "gold_cms_marketplace.file_latest": "load bookkeeping",
     "gold_religion_census.study_coverage": (
         "lists every loaded study, the held 2000-2020 ones included, with their "
         "group counts; the held lock would refuse it on every run. Exported "
@@ -1062,6 +1125,9 @@ EXCLUDED: dict[str, str] = {
     "gold_fbi.agency_observation_area_filter": "a filter helper for the site",
     "gold_fbi.latest_release_fact": "release bookkeeping",
     "gold_fbi.release_fact_count": "release bookkeeping",
+    "gold_fbi.return_a_agency_usual": "the bar behind the low-report flag",
+    "gold_fbi.return_a_low_report_month": "the agency months behind the flag",
+    "gold_fbi.county_low_report_month": "read through county_agency_rate",
     "gold_fbi.product_refresh": "refresh bookkeeping",
     "gold_fbi.calendar_window_observation": "a reading of derived_calendar_rollup",
     "gold_fred.fact_fred_observation": "the same rows as rpt_fred_observations",

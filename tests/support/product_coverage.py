@@ -825,6 +825,156 @@ PRODUCTS: tuple[DataProductE2E, ...] = (
         ),
     ),
     DataProductE2E(
+        product_id="bls_atus.time_use",
+        source="BLS_ATUS",
+        publisher_schema="gold_bls_atus",
+        datasets=("2003:001", "2023:001"),
+        fixtures=(
+            "tests/fixtures/bls_atus/2003.json",
+            "tests/fixtures/bls_atus/2023.json",
+        ),
+        serving_relations=(
+            "gold_bls_atus.observation_revision",
+            "gold_bls_atus.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_bls_atus_pipeline.py::"
+            "test_time_use_estimates_reach_the_neutral_api_with_2020_not_published"
+        ),
+        api_absence_reason=(
+            "Time-use estimates publish no source-specific HTTP route: each is the "
+            "neutral observation shape with BLS's catalog fields as dimensions, so "
+            "`/api/v1/observations` serves them through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
+        product_id="ahrq_meps_ic.employer_premiums",
+        source="AHRQ_MEPS_IC",
+        publisher_schema="gold_ahrq_meps_ic",
+        datasets=("2002:tiif2", "2020:tiid1", "2025:US", "2025:WI"),
+        fixtures=(
+            "tests/fixtures/ahrq_meps_ic/2002/tiif2.htm",
+            "tests/fixtures/ahrq_meps_ic/2020/tiid1.htm",
+            "tests/fixtures/ahrq_meps_ic/2025/UnitedStates2025.xlsx",
+            "tests/fixtures/ahrq_meps_ic/2025/Wisconsin2025.xlsx",
+        ),
+        serving_relations=(
+            "gold_ahrq_meps_ic.observation_revision",
+            "gold_ahrq_meps_ic.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_ahrq_meps_ic_pipeline.py::"
+            "test_employer_premiums_reach_the_neutral_api_across_both_layouts"
+        ),
+        api_absence_reason=(
+            "Employer premiums publish no source-specific HTTP route: each figure "
+            "is the neutral observation shape with its standard error as a "
+            "dimension, so `/api/v1/observations` serves them through the "
+            "dispatch registry."
+        ),
+    ),
+    DataProductE2E(
+        product_id="nyfed_hhdc.household_debt",
+        source="NYFED_HHDC",
+        publisher_schema="gold_nyfed_hhdc",
+        datasets=("report:2026Q3", "state:current"),
+        fixtures=(
+            "tests/fixtures/nyfed_hhdc/hhd_c_report_2026q3.xlsx",
+            "tests/fixtures/nyfed_hhdc/area_report_by_year.xlsx",
+        ),
+        serving_relations=(
+            "gold_nyfed_hhdc.observation_revision",
+            "gold_nyfed_hhdc.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_nyfed_hhdc_pipeline.py::"
+            "test_household_debt_reaches_the_neutral_api_with_its_attribution"
+        ),
+        api_absence_reason=(
+            "Household debt publishes no source-specific HTTP route: each figure "
+            "is the neutral observation shape with the New York Fed's required "
+            "attribution as a dimension, so `/api/v1/observations` serves them "
+            "through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
+        product_id="cdc_injury_deaths.deaths",
+        source="CDC_INJURY_DEATHS",
+        publisher_schema="gold_cdc_injury_deaths",
+        datasets=("county", "state", "nation"),
+        fixtures=(
+            "tests/fixtures/cdc_injury_deaths/county_rows.json",
+            "tests/fixtures/cdc_injury_deaths/state_rows.json",
+            "tests/fixtures/cdc_injury_deaths/nation_rows.json",
+        ),
+        serving_relations=(
+            "gold_cdc_injury_deaths.observation_revision",
+            "gold_cdc_injury_deaths.observation_latest",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_cdc_injury_deaths_pipeline.py::"
+            "test_injury_deaths_reach_the_neutral_api_with_withheld_counts"
+        ),
+        api_absence_reason=(
+            "Injury deaths publish no source-specific HTTP route: each count and "
+            "rate is the neutral observation shape with its period type and "
+            "missing reason as dimensions, so `/api/v1/observations` serves them "
+            "through the dispatch registry."
+        ),
+    ),
+    DataProductE2E(
+        product_id="cms_marketplace.premiums",
+        source="CMS_MARKETPLACE",
+        publisher_schema="gold_cms_marketplace",
+        datasets=("2017:federal", "2019:federal", "2026:federal"),
+        fixtures=(
+            "tests/fixtures/cms_marketplace/PY2017_Medi-Indi-Land-08_11_2017.zip",
+            "tests/fixtures/cms_marketplace/Individual_Market_Medical_07_25_2019.xlsx",
+            "tests/fixtures/cms_marketplace/py2026/individual_market_medical.zip",
+        ),
+        serving_relations=(
+            "gold_cms_marketplace.observation_revision",
+            "gold_cms_marketplace.observation_latest",
+            "gold_cms_marketplace.county_rating_area",
+            "gold_cms_marketplace.state_coverage",
+        ),
+        source_api_routes=(),
+        neutral_api_routes=(
+            "/api/v1/catalog/capabilities",
+            "/api/v1/observations",
+        ),
+        owner=(
+            "tests/e2e/test_cms_marketplace_pipeline.py::"
+            "test_county_premiums_reach_the_neutral_api_with_the_plan_they_are_read_from"
+        ),
+        api_absence_reason=(
+            "HealthCare.gov premiums publish no source-specific HTTP route: each "
+            "figure is the neutral observation shape with its age and plan as "
+            "dimensions, so `/api/v1/observations` serves them through the "
+            "dispatch registry."
+        ),
+    ),
+    DataProductE2E(
         product_id="dol_childcare.prices",
         source="DOL_CHILDCARE",
         publisher_schema="gold_dol_childcare",
