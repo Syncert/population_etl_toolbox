@@ -19,7 +19,8 @@ Repository contracts that bound this work:
 - `docs/reference/ADDING_A_DATA_SOURCE.md` — required source-adapter contract.
 - `docs/reference/BETA_RESET_REINGESTION.md` — bootstrap, migration, and replay.
 
-Read the applicable contract in full before changing behavior under it.
+Before changing behavior under a contract, read the sections that govern it,
+following the reading rule in `AGENTS.md`. Do not load long contracts whole.
 """.strip()
 
 _CLAIM = """
