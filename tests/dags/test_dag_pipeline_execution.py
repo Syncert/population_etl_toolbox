@@ -474,6 +474,7 @@ def test_reread_at_the_same_watermark_emits_a_second_export_event(
     tmp_path,
 ):
     """Covers: ARC-004, DAG-025. Same facts and release, newer publication, real outlet."""
+    import copy
     import json
     from datetime import datetime, timezone
     from uuid import uuid4
@@ -490,7 +491,17 @@ def test_reread_at_the_same_watermark_emits_a_second_export_event(
     code = "REREAD_" + uuid4().hex[:10].upper()
     schema = "gold_" + code.lower()
     monkeypatch.setenv("ANALYTICS_EXPORT_ROOT", str(tmp_path))
-    dagbag.sync_to_db()
+    # Registers the dataset so the outlet's events are recorded. Only the
+    # two DAGs that share it, on a bag of their own: syncing the session's
+    # bag writes any DAG's serialization failure into `import_errors`, which
+    # every later test of that bag reads.
+    registered = copy.copy(dagbag)
+    registered.dags = {
+        name: dagbag.dags[name] for name in ("glossary_harvest", "analytics_export")
+    }
+    registered.import_errors = {}
+    registered.sync_to_db()
+    assert registered.import_errors == {}
 
     def signal_count():
         with create_session() as session:
