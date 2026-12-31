@@ -145,3 +145,25 @@ def test_failed_probe_cannot_report_ready_or_disclose_connection_details(
     output = capsys.readouterr().out
     assert "publisher" in output and "export DAG" in output
     assert "private" not in output
+
+
+def test_a_timeout_names_the_failed_events_and_where_to_look(
+    monkeypatch, tmp_path, capsys
+):
+    """Covers: DAG-026. A failed refresh holds the check; the message says
+    which source failed, with its stored error, and points to the guide."""
+
+    def busy(environment, prefix, query):
+        if prefix == "PUBLIC_DATA":
+            return True, "BLS (publisher not found for BLS)"
+        return False, ""
+
+    monkeypatch.setattr(readiness, "_busy", busy)
+    monkeypatch.setattr(
+        readiness, "status_report", lambda root: {"overall": {"status": "current"}}
+    )
+    assert readiness.wait_current(tmp_path, {}, 0) == 1
+    output = capsys.readouterr().out
+    assert "failed: BLS (publisher not found for BLS)" in output
+    assert "ANALYTICS_EXPORT_OPERATIONS.md" in output
+    assert "'failed'" in readiness._EVENTS and "last_error" in readiness._EVENTS

@@ -758,12 +758,9 @@ def _process_pending_events(
     with database_connection.cursor() as cursor:
         cursor.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (HARVEST_LOCK,))
         alone = bool(cursor.fetchone()[0])
-        # Shared from here to the end of the run. Waits only for another
-        # harvest's claim, which holds the lock exclusively for a moment.
+        # Shared from here to the end of the run. Another harvest's shared
+        # request waits while this one is alone and claiming.
         cursor.execute("SELECT pg_advisory_lock_shared(hashtext(%s))", (HARVEST_LOCK,))
-        if alone:
-            # The shared hold now keeps any other harvest from being alone.
-            cursor.execute("SELECT pg_advisory_unlock(hashtext(%s))", (HARVEST_LOCK,))
         cursor.execute(
             """
             SELECT event_id, source_code, publication_time
@@ -790,6 +787,14 @@ def _process_pending_events(
             )
     # Session-level locks outlive the commit.
     database_connection.commit()
+    if alone:
+        # Only now may another harvest start claiming: released any earlier,
+        # it could claim a pending event and commit before the query above
+        # ran, and that live claim would be taken as an abandoned one. The
+        # shared hold stays and keeps any later harvest from being alone.
+        with database_connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(hashtext(%s))", (HARVEST_LOCK,))
+        database_connection.commit()
 
     processed = 0
     # A reread can requeue the same row after the claim commits. Neither

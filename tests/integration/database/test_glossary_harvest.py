@@ -147,7 +147,7 @@ def test_arbitrary_fourth_source_is_harvested_idempotently(
 def test_a_claim_abandoned_by_a_killed_harvest_is_taken_up_again(
     postgres_connection_factory: Callable[[], connection],
 ) -> None:
-    """Covers: DB-020 — an event left `processing` is claimed again only once
+    """Covers: ARC-004 — an event left `processing` is claimed again only once
     no harvest is alive: never from under one that is still working on it."""
     code = f"ABANDONED_{uuid4().hex[:10].upper()}"
 

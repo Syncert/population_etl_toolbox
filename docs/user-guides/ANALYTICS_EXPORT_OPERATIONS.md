@@ -91,5 +91,18 @@ harvest that finds no other harvest alive, so it holds the check for at most
 one harvest interval. While `analytics_export` is paused, a load leaves the status
 `behind` and this check waits its whole timeout: use `--status` instead
 until the DAG is turned on.
+
+**A failed event.** A timeout caused by failed events names each one's
+source and stored error. Every harvest tries a failed event again, so fix
+the cause (most often a publisher the registry does not know) and let the
+next harvest pass. An event that can never succeed, for a source that no
+longer publishes, is retired by the warehouse owner, by hand and by name:
+
+```sql
+UPDATE control.publisher_ready_event
+   SET status = 'superseded'
+ WHERE status = 'failed' AND source_code = '<SOURCE_CODE>';
+```
+
 This is a point-in-time observation. It cannot prevent another load
 starting or detect a completed load absent from the publication list.
