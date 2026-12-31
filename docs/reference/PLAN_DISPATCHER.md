@@ -408,7 +408,8 @@ python -m tools.plan_dispatcher plan        # JSON decision for the next tick
 
 ## What the dispatcher does not do
 
-- It never moves a plan to `completed/`; human acceptance owns that transition.
+- It never moves a plan to `completed/`; acceptance is a separate step
+  under `Review by risk` in `AGENTS.md`.
 - It never approves its own review gates.
 - It never opens a pull request. The integration branch is left for review.
 - It does not replace `/batch` or dynamic workflows. Those decompose work

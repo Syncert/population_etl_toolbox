@@ -66,8 +66,8 @@ be edited on one branch while the dispatcher reads it on another.
 |---|---|---|
 | `to_do/` | Approved, unclaimed | Dispatchable |
 | `in_progress/` | Claimed, or paused at a documented blocker | Dispatchable, ranked first |
-| `needs_review/` | Implementation complete, awaiting human review | Satisfies dependents |
-| `completed/` | Accepted by a human reviewer | Satisfies dependents |
+| `needs_review/` | Implementation complete, awaiting acceptance | Satisfies dependents |
+| `completed/` | Accepted, by the owner or under `Review by risk` in `AGENTS.md` | Satisfies dependents |
 | `gates/` | A human checkpoint, not work | Never dispatched |
 
 Operational state for a run lives outside the plans entirely, in the untracked
@@ -477,7 +477,8 @@ Remove-Item .claude/plan-runner-state.json
 
 ## What the Dispatcher Never Does
 
-- It never moves a plan to `completed/`; human acceptance owns that transition.
+- It never moves a plan to `completed/`; acceptance is a separate step
+  under `Review by risk` in `AGENTS.md`.
 - It never approves its own review gates.
 - It never merges into your base branch, never pushes, and never opens a pull
   request.
