@@ -40,6 +40,14 @@ for all five states. Status checks sizes without re-hashing contents.
 A stale list can miss the last load. The list and checks cover the whole
 registry even when `ANALYTICS_EXPORT_SOURCES` limits the Airflow runs.
 
+### DuckDB UI
+
+For clients without `file_search_path`, run
+`python -m scripts.build_ui_catalog --root <folder>` after each export.
+Attach `workspace/warehouse_catalog.duckdb` read-only. The UI catalog
+uses absolute paths. Detach before rebuilding. A displaced write-ahead
+log is kept as `replaced-*.wal` beside it, as in ADR-0016.
+
 ## Weekly operator check
 
 A gold view correction without a publication requires a full check.
