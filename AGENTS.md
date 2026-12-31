@@ -53,8 +53,8 @@ Implementation plans live under `docs/plans/`:
 
 * `to_do/` — approved, unclaimed work.
 * `in_progress/` — currently active or interrupted work.
-* `needs_review/` — implementation complete and awaiting human review.
-* `completed/` — human-accepted work. Agents move plans here only when explicitly asked.
+* `needs_review/` — implementation complete and awaiting acceptance.
+* `completed/` — accepted work. The owner accepts high-risk plans. Agents may accept a low- or medium-risk plan as `Review by risk` allows.
 
 The folder containing a plan is its authoritative workflow state.
 
@@ -180,7 +180,39 @@ Integration, database, Redis, Martin, external-source, performance, browser, and
 * Avoid unrelated refactors.
 * Prefer small, reviewable changes with immediate validation.
 * Never delete or overwrite unrelated user work.
-* Do not commit, push, deploy, rotate credentials, or modify external systems unless explicitly requested.
+* Agents may commit, push their own branch and open a pull request for requested work, and merge it only as `Review by risk` allows.
+* Do not deploy, rotate credentials, or modify external systems unless explicitly requested.
+
+## Review by risk
+
+Set the tier before editing and check it again on the final diff. When unsure, use High. The highest tier that any part of the change reaches applies to the whole pull request.
+
+| Tier | What it covers | Before merging to `dev` |
+| --- | --- | --- |
+| **High** | Anything on the owner-review list below | Everything Medium requires, then the owner approves that pull request by number. A later commit that changes the diff needs approval again |
+| **Medium** | Every other code, test or configuration change, including fixes, new sources, dependencies and changed calculations | Required checks pass, plus a review in a fresh context that did not write the change |
+| **Low** | Documentation, copy, isolated cosmetic changes | Required checks pass, plus an agent review of the diff, proof and tier |
+
+**Owner-review list.** Always High, however small the change looks. Agents and reviewers cannot lower it:
+
+* a file under `sql/migrations/`, or any change to an existing table, view, function or constraint, wherever it is defined;
+* deleting or overwriting stored data, including `DELETE`, `TRUNCATE`, `DROP` and changes to retention or pruning, except the replay case below;
+* sign-in, sessions, accounts, or database roles and grants, except read access to a new source's own new objects;
+* money, privacy, public releases, and any merge into `main`;
+* anything a revert would not fully undo, such as breaking the `/api/v1` contract, changing database volumes, or changing backup and restore tools;
+* CI workflows, repository settings, and anything that sets what agents may do: this file, `.claude/`, `tools/plan_dispatcher/`, `tools/Invoke-ClaudePlans.ps1`, `docs/plans/README.md`, `docs/plans/gates/`, the pull request template, and any `docs/reference/` change that loosens a rule or safety step.
+
+**Replay case.** A loader or refresh that replaces only its own run, release or partition of silver or gold rows, in one transaction, from raw captures that are kept, is Medium. Deleting or changing raw captures, `control` evidence, account data or another source's rows is always High, and so is widening an existing delete.
+
+New tables and views for a new source that change nothing existing are Medium. A manifest entry that only registers them is Medium too.
+
+No current warehouse backup is guaranteed, so treat lost or overwritten warehouse data as unrecoverable. Say in the pull request what would be lost.
+
+**Pull requests.** Fill in `.github/pull_request_template.md`. The owner reads its summary instead of the code for Low and Medium changes, so write it in plain language. Required checks are every check GitHub requires plus every other workflow the pull request triggers. All must pass on the final commit; a workflow skipped by its path filter is not missing. Never weaken a check to pass.
+
+**Merging is not deploying.** A deploy is updating the OFFICE_LAB checkout, which the API and Airflow run from directly. Reverting code there does not undo a schema or data change. Unattended runs (the dispatcher and anything a schedule starts) stop at or before the pull request. They never merge or accept a plan.
+
+**Accepting plans.** A plan takes the highest tier of any pull request that delivered it. After the last one merges, a Low or Medium plan may move from `needs_review/` to `completed/` when its definition of done is met and the review above passed. Record the pull request numbers in the plan. Plans already in `needs_review/` on 2026-12-31 still wait for the owner.
 
 ## Terminal safety
 

@@ -93,8 +93,9 @@ to_do/ -> in_progress/ -> needs_review/ -> completed/
 
 - `to_do/`: approved, unclaimed plans.
 - `in_progress/`: claimed work or work paused at a documented blocker.
-- `needs_review/`: implementation-complete plans awaiting human review.
-- `completed/`: plans accepted by a human reviewer.
+- `needs_review/`: implementation-complete plans awaiting acceptance.
+- `completed/`: accepted plans. The owner accepts high-risk plans; `Review by
+  risk` in [`AGENTS.md`](../../AGENTS.md) says when an agent may accept the rest.
 
 Each of those folders, and `gates/` and `human_testing/`, carries a
 `.gitkeep`. Git does not track empty directories, so a folder whose last plan moves on vanishes from the next
@@ -105,8 +106,9 @@ dispatcher's own folder-is-the-state contract silently loses a state. Keep the
 filing the plan elsewhere.
 
 Agents may move plans through `to_do/`, `in_progress/`, and `needs_review/` as
-the conditions below are met. They must not move a plan to `completed/` unless
-the user explicitly asks them to record human acceptance.
+the conditions below are met. They may move a plan to `completed/` only when the
+user asks them to record the owner's acceptance, or when `Review by risk` in
+`AGENTS.md` lets them accept it.
 
 Do not infer plan state from a checklist, prose status, or existing code when
 it conflicts with the containing folder. Reconcile the plan's internal status
