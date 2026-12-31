@@ -8,7 +8,7 @@ import logging
 import os
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -723,55 +723,73 @@ def _publisher_of(
     return None
 
 
-#: A claim this old was abandoned: its harvest was killed (the stack is
-#: stopped after loads) and nothing else moves a `processing` event on. It is
-#: claimed again, so the publication reaches the glossary and
-#: `analytics_export --wait-current` does not wait on it for good. A harvest
-#: still running after this long would finish an event another run had taken
-#: up; both write the same rows.
-STALE_CLAIM = timedelta(minutes=30)
+#: Names the advisory lock that says a harvest of events is alive. Each
+#: `process_pending_events` holds it shared, on its claim connection, until
+#: it returns. A harvest that is killed loses that connection, and with it
+#: the lock.
+HARVEST_LOCK = "glossary.process_pending_events"
 
 
 def process_pending_events(
     connection_factory: Callable[[], Any], *, limit: int = 50
 ) -> int:
-    """Claim pending events, and claims abandoned for `STALE_CLAIM`, and
-    harvest only their named publishers."""
+    """Claim pending events and harvest only their named publishers.
+
+    An event left `processing` by a harvest that was killed is claimed again,
+    but only when no harvest is alive: nothing else would ever move it on,
+    and `analytics_export --wait-current` would wait on it for good. "No
+    harvest is alive" is a fact, not a guess from the claim's age (one
+    refresh has taken 40 minutes): every harvest holds `HARVEST_LOCK` shared
+    while it works, so the lock can be had exclusively only when none does.
+    """
     if limit < 1:
         raise ValueError("event limit must be positive")
     database_connection = connection_factory()
     try:
-        with database_connection.cursor() as cursor:
+        return _process_pending_events(database_connection, connection_factory, limit)
+    finally:
+        # Ends the session, and so releases the lock.
+        database_connection.close()
+
+
+def _process_pending_events(
+    database_connection: Any, connection_factory: Callable[[], Any], limit: int
+) -> int:
+    with database_connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (HARVEST_LOCK,))
+        alone = bool(cursor.fetchone()[0])
+        # Shared from here to the end of the run. Waits only for another
+        # harvest's claim, which holds the lock exclusively for a moment.
+        cursor.execute("SELECT pg_advisory_lock_shared(hashtext(%s))", (HARVEST_LOCK,))
+        if alone:
+            # The shared hold now keeps any other harvest from being alone.
+            cursor.execute("SELECT pg_advisory_unlock(hashtext(%s))", (HARVEST_LOCK,))
+        cursor.execute(
+            """
+            SELECT event_id, source_code, publication_time
+            FROM control.publisher_ready_event
+            WHERE (status IN ('pending', 'failed') OR (%s AND status = 'processing'))
+              AND available_at <= NOW()
+            ORDER BY created_at
+            FOR UPDATE SKIP LOCKED
+            LIMIT %s
+            """,
+            (alone, limit),
+        )
+        events = cursor.fetchall()
+        event_ids = [str(row[0]) for row in events]
+        if event_ids:
             cursor.execute(
                 """
-                SELECT event_id, source_code, publication_time
-                FROM control.publisher_ready_event
-                WHERE (
-                        status IN ('pending', 'failed')
-                        OR (status = 'processing' AND claimed_at < NOW() - %s)
-                      )
-                  AND available_at <= NOW()
-                ORDER BY created_at
-                FOR UPDATE SKIP LOCKED
-                LIMIT %s
+                UPDATE control.publisher_ready_event
+                   SET status = 'processing', claimed_at = NOW(),
+                       attempt_count = attempt_count + 1
+                 WHERE event_id = ANY(%s::UUID[])
                 """,
-                (STALE_CLAIM, limit),
+                (event_ids,),
             )
-            events = cursor.fetchall()
-            event_ids = [str(row[0]) for row in events]
-            if event_ids:
-                cursor.execute(
-                    """
-                    UPDATE control.publisher_ready_event
-                       SET status = 'processing', claimed_at = NOW(),
-                           attempt_count = attempt_count + 1
-                     WHERE event_id = ANY(%s::UUID[])
-                    """,
-                    (event_ids,),
-                )
-        database_connection.commit()
-    finally:
-        database_connection.close()
+    # Session-level locks outlive the commit.
+    database_connection.commit()
 
     processed = 0
     # A reread can requeue the same row after the claim commits. Neither

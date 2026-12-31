@@ -71,9 +71,14 @@ hygiene suites there as well. No service was enabled on Windows.
 
 - **Abandoned claims.** A harvest that is killed leaves its events `processing`,
   and nothing claimed them again (present on dev before this plan). With
-  `--wait-current` that would hold every later shutdown to its timeout, so
-  `process_pending_events` now also claims an event whose claim is older than
-  `STALE_CLAIM` (30 minutes). Checked against PostgreSQL 16.
+  `--wait-current` that would hold every later shutdown to its timeout. So
+  `process_pending_events` now also claims a `processing` event, but only
+  when no harvest is alive. That is checked, not guessed from the claim's
+  age (one Census refresh has taken about 40 minutes): every harvest holds a
+  PostgreSQL advisory lock shared, on its claim connection, for as long as it
+  works, and only a harvest that can take the lock exclusively may reclaim.
+  A killed harvest loses its connection and the lock with it. Checked against
+  PostgreSQL 16 with a live harvest, a killed one and two at once.
 - **`--wait-current` also waits on** a failed event (a publication the list
   does not hold) and on a queued or running `glossary_harvest` (the moment
   between the refresh and the list being written).

@@ -86,9 +86,9 @@ requires no pending, processing or failed event, neither export DAG nor
 `current_except_long_run`. Timeout names the blockers. Investigate a failed
 harvest or stale list before shutdown. A failed event is retried by every
 harvest, so it holds the check until its cause is fixed. An event left
-`processing` by a harvest that was killed is claimed again after 30 minutes
-(`STALE_CLAIM`), so it holds the check for at most that long plus one
-harvest. While `analytics_export` is paused, a load leaves the status
+`processing` by a harvest that was killed is claimed again by the next
+harvest that finds no other harvest alive, so it holds the check for at most
+one harvest interval. While `analytics_export` is paused, a load leaves the status
 `behind` and this check waits its whole timeout: use `--status` instead
 until the DAG is turned on.
 This is a point-in-time observation. It cannot prevent another load
