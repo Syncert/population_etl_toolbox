@@ -173,3 +173,10 @@ day the suite took 76 to 170 s from run to run on unchanged code. PERF-001 and
 the step's `timeout` now read 240 seconds, with the two reference documents.
 The coordinator chose this over cutting the reviewer's cases; it is one line to
 change back.
+
+On 2026-12-31 the suite was 4,308 tests. PR 460 (the export after each load)
+added 19 unit tests, about 7 s; its two hosted runs took 238.7 s (cut at exit)
+and more than 240 s, with every test passing, against 210.8 s for PR 459 the
+day before. PERF-001 and the step's `timeout` now read 300 seconds, with the
+two reference documents. The coordinator chose this. If the suite nears 300 s
+the next step is to split the job, not to raise the number again.
