@@ -120,6 +120,12 @@ docker compose --env-file infra/docker/stack.env -f infra/docker/docker-compose.
 `API_ORIGIN` and `TILES_ORIGIN` are baked into the rewrites at build time, so a
 change to either also needs a rebuild, not just a restart.
 
+## Parquet export
+
+All three Airflow init services create the one-slot `analytics_export_writer`
+pool. See the [operations guide](../../docs/user-guides/ANALYTICS_EXPORT_OPERATIONS.md)
+for the after-load trigger, manual full check and shutdown command.
+
 ## Smoke Checks
 
 ### Internal Mode

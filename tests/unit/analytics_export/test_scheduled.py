@@ -1,4 +1,4 @@
-"""The export as the hourly DAG runs it (DAG-025)."""
+"""The export in the after-load and manual DAGs (DAG-025, DAG-026)."""
 
 from __future__ import annotations
 
@@ -59,11 +59,19 @@ class _Export:
         return self.summary
 
 
-def _run(tmp_path: Path, export: _Export, now: datetime = NOW, **environment: str):
+def _run(
+    tmp_path: Path,
+    export: _Export,
+    now: datetime = NOW,
+    *,
+    full=False,
+    **environment: str,
+):
     built: list[Path] = []
     result = run_scheduled_export(
         {"ANALYTICS_EXPORT_ROOT": str(tmp_path), **environment},
         now=lambda: now,
+        full=full,
         export=export,
         catalog=built.append,
         connection_factory=lambda values: lambda: None,
@@ -92,14 +100,14 @@ def test_a_root_the_container_cannot_see_fails(tmp_path):
         )
 
 
-def test_the_first_run_is_full_and_records_it(tmp_path):
-    """Covers: DAG-025 — the first scheduled run reads every dataset."""
+def test_the_manual_full_run_records_it(tmp_path):
+    """Covers: DAG-025, DAG-026 — the manual run reads every dataset."""
     export = _Export(
         _Summary("20261212T141700Z", [_Outcome("bls.series", "changed")], 3)
     )
     leftover = tmp_path / f"{FULL_RECORD}.writing"
     leftover.write_bytes(b"private")
-    result, built = _run(tmp_path, export)
+    result, built = _run(tmp_path, export, full=True)
     assert leftover.read_bytes() == b"private"
     assert export.calls[0]["full"] is True
     assert result.status == "exported" and result.full
@@ -122,26 +130,35 @@ def test_within_a_week_only_published_sources_are_read(tmp_path):
     assert built == []  # no new snapshot, no new catalog
 
 
-def test_a_week_after_the_last_full_pass_the_next_run_is_full(tmp_path):
-    """Covers: DAG-025 — the weekly pass is counted from the last one, not a clock."""
+def test_a_week_after_the_last_full_pass_only_manual_runs_are_full(tmp_path):
+    """Covers: DAG-025, DAG-026 — the full check requires an explicit request."""
     (tmp_path / FULL_RECORD).write_text(
         json.dumps({"finished_at": (NOW - timedelta(days=9)).isoformat()}),
         encoding="utf-8",
     )
-    assert full_pass_due(tmp_path, NOW)
+    assert not full_pass_due(tmp_path, NOW)
+    record = tmp_path / FULL_RECORD
+    old = record.read_bytes()
     export = _Export(_Summary(None))
     _run(tmp_path, export)
-    assert export.calls[0]["full"] is True
+    assert export.calls[0]["full"] is False
+    assert record.read_bytes() == old
+    _run(tmp_path, export, full=True)
+    assert export.calls[1]["full"] is True
+    assert json.loads(record.read_text()) == {"finished_at": NOW.isoformat()}
     assert not full_pass_due(tmp_path, NOW + timedelta(hours=1))
+    _run(tmp_path, export, NOW + timedelta(hours=1))
+    assert export.calls[2]["full"] is False
 
 
 def test_a_failed_full_pass_is_not_recorded(tmp_path):
-    """Covers: DAG-025 — a full pass that stopped is tried again next hour."""
+    """Covers: DAG-025, DAG-026 — a stopped manual pass leaves no record."""
     export = _Export(AnalyticsExportError("a sum disagreed"))
     with pytest.raises(AnalyticsExportError):
-        _run(tmp_path, export)
+        _run(tmp_path, export, full=True)
     assert not (tmp_path / FULL_RECORD).exists()
-    assert full_pass_due(tmp_path, NOW)
+    assert not full_pass_due(tmp_path, NOW)
+    assert export.calls[0]["full"] is True
 
 
 def test_acs_observations_are_left_to_the_command_line(tmp_path):
@@ -201,10 +218,24 @@ def test_a_failed_dataset_fails_the_task_after_the_rest_finish(tmp_path):
                 "ANALYTICS_STATEMENT_TIMEOUT_MS": "60000",
             },
             now=lambda: NOW,
+            full=True,
             export=export,
             catalog=built.append,
             connection_factory=lambda values: lambda: None,
         )
     assert export.calls[0]["keep_going"] is True
     assert built == [tmp_path]  # what finished is usable
-    assert (tmp_path / FULL_RECORD).exists()  # the weekly pass is not repeated hourly
+    assert (tmp_path / FULL_RECORD).exists()  # manual pass attempted every dataset
+
+
+def test_no_record_does_not_force_after_load_and_both_dags_exclude_acs(tmp_path):
+    """Covers: DAG-025, DAG-026. A fresh root does not request a full check."""
+    export = _Export(_Summary(None))
+    _run(tmp_path, export)
+    assert not export.calls[0]["full"] and not (tmp_path / FULL_RECORD).exists()
+    _run(tmp_path, export, full=True)
+    assert export.calls[1]["full"]
+    for call in export.calls:
+        assert {e.key for e in call["datasets"]} == {e.key for e in DATASETS} - {
+            "census_acs.observations"
+        }

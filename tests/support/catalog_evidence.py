@@ -15,7 +15,7 @@ AUDITED_COUNTS = {
     "ARC": 8,
     "PLAN": 8,
     "DQ": 24,
-    "DAG": 25,
+    "DAG": 26,
     "ETL": 148,
     "DB": 73,
     "API": 196,

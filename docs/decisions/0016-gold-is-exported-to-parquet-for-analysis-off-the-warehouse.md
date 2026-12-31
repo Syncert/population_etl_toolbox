@@ -208,6 +208,49 @@ FROM meta.freshness ORDER BY gold_published_at;
 An analysis can state "as of" from the data itself, and a stale copy is
 visible before it is used.
 
+Use `python -m scripts.analytics_export --root <folder> --status` with the
+stack off. It reads the current manifest, even before the first catalog
+install. In the catalog, set `file_search_path` as in rule 9 and query
+`meta.export_status` and `meta.export_status_overall`. These views check
+the catalog's snapshot. A held or alternate catalog can be older than
+`current.json`. Rebuild an old-format catalog once to get the views.
+Even one registered dataset enables both views for the whole registry.
+Custom exports containing only unregistered datasets retain their own
+view inventory.
+
+The publisher-ready event retains its release identity. A newer
+publication time at the same watermark makes it pending again, even if
+the metric definitions are unchanged. An older delivery cannot turn back
+the clock. An explicit requeue remains available for a content change.
+
+The ten-minute `glossary_harvest` DAG commits its events first. When it
+processes any, a separate task reads all publisher states with one query
+using the same glossary connection settings and replaces `published.json`
+atomically. Only success emits `warehouse://gold-glossary/published.json`.
+A failed write retries that task alone. Zero events or an unset root skip
+the outlet. An inaccessible configured folder fails. The dataset replaces
+the hourly schedule for `analytics_export`, paused on creation with one
+active run allowed. Verify coalescing on Airflow 2.9.3 before enabling.
+
+The registry and expected paths and sizes are catalog tables. Each query
+reads `published.json` (the dictionary's latest list by publisher schema)
+and checks the named files. A missing list makes every row unknown. A
+missing publisher or a list demonstrably older than the exported
+publication is unknown too. Otherwise an absent manifest entry is never
+exported, a missing or wrong-size file is file missing, and a partial
+copy or a changed publication is behind. A complete, matching copy is
+current. The four shared glossary lookups have no publisher. The exporter
+reads them on every pass, so they must have been copied since the list
+was read. The overall row counts all five states, names the oldest export
+among the behind rows, and gives whole days since `scheduled_full.json`
+(null until recorded). Only current and current_except_long_run (only
+excluded datasets outstanding) exit zero.
+
+Size checks do not re-hash contents. A same-size edit is invisible. A
+corrected gold view without a publication needs a full check. A list
+older than the last load can still agree with an old export. Check
+`read_at` before relying on it.
+
 ### 8. Where the files live is configuration, and the layout is the same everywhere
 
 `ANALYTICS_EXPORT_ROOT` names the home of the files as the export sees it.
@@ -249,7 +292,7 @@ share and on any mirror of it. It holds views and small metadata tables
 and can be rebuilt from the manifest at any time.
 
 **Catalog reuse (2026-12-29).** At startup, after a replacement and at
-final install, the command and the hourly export compare the manifest's
+final install, the command and the after-load export compare the manifest's
 SHA-256 and the reader root with `meta.catalog_build`. Both must match.
 Several datasets can publish under one snapshot ID, so the final install
 reads the current manifest again. A mismatch or a missing catalog requires
@@ -315,7 +358,7 @@ finished first, whether or not the catalog can be built, so that no later
 pass resumes from it. A missing checkpointed file is rebuilt. A different
 occupant stays in place and fails the dataset. If the catalog cannot be
 built, no file moves and the run exits non-zero, even when it skipped every
-dataset. The command and the hourly run end with the same step, so a
+dataset. The command and the after-load run end with the same step, so a
 catalog that could only be put in place at the last try still leaves the
 folder settled.
 
@@ -391,12 +434,22 @@ never be edited, because an edit would change that file too. Only metadata uses
 atomic replacement. Staging and publishing refuse to overwrite a file,
 adopt identical bytes and fail the dataset on a mismatch.
 
-**One export at a time per root.** Nothing in the code enforces it. A
-second export, even one that skips every dataset, started while another is
-writing can move the first one's unpublished files or publish a pointer
-that drops the other's dataset; the next single run repairs the folder but
-not a lost publication. The hourly task runs one at a time by itself; before
-a command-line export, pause that task and wait for its run to end. A lock
+**One export at a time per root.** The after-load DAG always passes
+`full=False`. A week passing changes nothing. For the weekly check an
+operator triggers `analytics_export_full` in the UI or CLI. It has no
+schedule, passes `full=True` and applies the same exclusions and configured
+source filter. Both leave `census_acs.observations` to the command line.
+Its status stays behind when gold advances until its own complete export.
+A finished full pass records its time even if a dataset failed after
+all were attempted. The task still fails. A stopped pass leaves no new
+record. Check the task result as well as the age.
+
+Compose init creates the one-slot `analytics_export_writer` pool shared
+by both tasks. A per-DAG limit alone cannot serialize them. The command
+line remains unguarded. Two writers can move each other's unpublished files
+or lose a publication. Pause both DAGs and wait for both to finish before
+a command-line export. See the [operations guide](../user-guides/ANALYTICS_EXPORT_OPERATIONS.md)
+for setup and the read-only shutdown check. A lock
 file was considered and left out: a run that is killed leaves it behind, so
 every later run would refuse until a person removed it, and an
 operating-system lock is not shared between the export's container and the
@@ -451,8 +504,8 @@ the first version of this rule was mounting it on the scheduler, where a
 server reboot would stop every load. A separate container removes that: the
 export is the only thing that depends on the share.
 
-The `analytics-export` service runs the export on a timer of its own (an
-hourly check that ends in seconds when no source has published, rule 5),
+The proposed `analytics-export` service would need the same after-load signal,
+rather than a separate timer. It
 restarts itself when the share comes back, and mounts nothing but the share
 and a scratch volume. Use an account on the server that can write only that
 folder; its password sits in `stack.env` beside the database passwords and
@@ -611,8 +664,8 @@ is **not known** and is measured the same way.
 - One more container (`analytics-export`) and, for an SMB share, one more
   secret in `stack.env`.
 - Analysis speed is the network's, and analysis needs the server on.
-- The export is not an Airflow DAG, so its runs do not appear in the Airflow
-  UI. Its log and `meta.freshness` are where to look.
+- The current local deployment runs the export in Airflow. See its task
+  log and the live status views in rule 7.
 - The first full export reads all of gold once. That is a heavy read on a
   machine whose warehouse is normally off. It needs the owner's go-ahead and
   runs per partition, so it can stop and resume.

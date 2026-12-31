@@ -30,6 +30,8 @@ from data_ingestion_toolbox.analytics_export.manifest import (
     manifest_digest,
     read_current_manifest,
 )
+from data_ingestion_toolbox.analytics_export.registry import DATASETS
+from data_ingestion_toolbox.analytics_export.status import create_status_views
 from data_ingestion_toolbox.analytics_export.target import (
     DirectoryTarget,
     _redirected,
@@ -165,7 +167,7 @@ def _put_in_place(built: Path, destination: Path) -> None:
     `PermissionError` (Windows: the catalog or its log is held open) puts
     the log back for the caller's alternate. If it cannot be put back, or
     the swap fails some other way, it stays under its kept name and that
-    name is logged before the error is raised.
+    name is logged and included in the raised error.
     """
     log = _log_beside(destination)
     if log is None:
@@ -200,6 +202,13 @@ def _put_in_place(built: Path, destination: Path) -> None:
                     f"{destination} is held open and its log could not be "
                     f"put back; the log is kept as {kept}"
                 ) from error
+            if isinstance(error, Exception):
+                raise OSError(
+                    f"Could not replace {destination}: {error}. "
+                    f"The log is kept as {kept}"
+                ) from error
+            # Preserve interrupts and process exits.
+            error.add_note(f"The log is kept as {kept}")
         raise
     LOGGER.warning(
         "%s was beside the catalog that was just replaced: a program had "
@@ -371,8 +380,15 @@ def _populate(
     catalog = duckdb.connect(str(built))
     try:
         if not base:
-            catalog.execute(f"SET file_search_path = '{root.as_posix()}'")
+            catalog.execute("SET file_search_path = ?", [root.as_posix()])
         catalog.execute("CREATE SCHEMA meta")
+        # A custom export entirely outside the warehouse registry has its
+        # own view inventory. Even a single registered dataset, however,
+        # gets status for the whole warehouse, including missing datasets.
+        if not manifest.datasets or any(
+            entry.key in manifest.datasets for entry in DATASETS
+        ):
+            create_status_views(catalog, manifest, base)
         catalog.execute(FRESHNESS_DDL)
         catalog.execute(BUILD_DDL)
         catalog.execute(

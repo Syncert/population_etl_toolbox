@@ -211,7 +211,7 @@ services:
       CAPTURE_EXPORT_ROOT: ${CAPTURE_EXPORT_ROOT:-}
       # Where `analytics_export` writes Parquet (DAG-025, ADR-0016): a path
       # inside the analytics mount below, and deliberately no default; the
-      # hourly task skips while it is unset. It reads through the gold-only
+      # export task skips while it is unset. It reads through the gold-only
       # login, never the warehouse owner.
       ANALYTICS_EXPORT_ROOT: ${ANALYTICS_EXPORT_ROOT:-}
       ANALYTICS_SCRATCH_DIR: ${ANALYTICS_SCRATCH_DIR:-}
@@ -253,6 +253,7 @@ services:
       --role Admin
       --email admin@example.com || true;
       python /opt/data_ingestion_toolbox/scripts/airflow_upsert_connection.py public_data --conn-type postgres --host ${PUBLIC_DATA_DB_HOST:-${ANALYTICS_DB_HOST}} --port ${PUBLIC_DATA_DB_PORT:-${ANALYTICS_DB_PORT}} --login ${PUBLIC_DATA_DB_USER:-${ANALYTICS_DB_USER}} --password ${PUBLIC_DATA_DB_PASSWORD:-${ANALYTICS_DB_PASSWORD}} --schema ${PUBLIC_DATA_DB_NAME:-${ANALYTICS_DB_NAME}};
+      airflow pools set analytics_export_writer 1 'One Parquet writer per export root';
       airflow pools set census_api 6 'Census Bureau API limit';
       airflow pools set bls_api 4 'BLS API limit';
       airflow pools set fred_api 4 'FRED API limit';

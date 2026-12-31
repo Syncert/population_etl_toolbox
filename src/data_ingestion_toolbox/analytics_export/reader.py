@@ -67,6 +67,19 @@ ORDER BY physical_lineage ->> 'schema',
 """
 
 
+def read_catalog_states(connection: Any) -> dict[str, tuple[str | None, str | None]]:
+    with connection.cursor() as cursor:
+        cursor.execute(_CATALOG_STATES)
+        rows = cursor.fetchall()
+    return {
+        schema: (
+            None if watermark is None else str(watermark),
+            None if published is None else published.isoformat(),
+        )
+        for schema, watermark, published in rows
+    }
+
+
 class PostgresGoldReader:
     """Reads gold relations through one read-only connection."""
 
@@ -147,16 +160,9 @@ class PostgresGoldReader:
         its view. Either way the pair is the newest row's, so the two agree
         once the harvest has run.
 
-        Until then the copy is older than the view, and a reread can leave
-        it older for good. The FBI loader does emit a publisher-ready event,
-        from the command line as well (`return_a/load.py`), but the event is
-        keyed by watermark and inserted with `ON CONFLICT DO NOTHING`: a
-        reread of the same release (watermark 2026-12-15) queues nothing,
-        and a stack stopped after the load never runs the nightly
-        reconciliation either. On 2026-12-28 the reread published again (its
-        `publish` stamps the load's time) while the copy still said
-        2026-12-15, and a normal export skipped every FBI dataset as
-        unpublished. With
+        A reread with a newer publication time now requeues its event
+        even when the watermark is unchanged. The copy can still lag
+        until the harvest commits (the 2026-12-28 FBI case). With
         `live_publication_state` the view is read instead (one query per
         source, cached for the run), as the command line does by default.
         """
@@ -167,7 +173,7 @@ class PostgresGoldReader:
             self._publisher_states[schema] = state
             return state
         if self._catalog_states is None:
-            self._catalog_states = self._read_catalog_states()
+            self._catalog_states = read_catalog_states(self._connection)
         state = self._catalog_states.get(schema)
         if state is None:
             state = self._read_publisher_state(schema)
@@ -181,18 +187,6 @@ class PostgresGoldReader:
         if schema not in self._live_states:
             self._live_states[schema] = self._read_publisher_state(schema)
         return self._live_states[schema]
-
-    def _read_catalog_states(self) -> dict[str, tuple[str | None, str | None]]:
-        with self._connection.cursor() as cursor:
-            cursor.execute(_CATALOG_STATES)
-            rows = cursor.fetchall()
-        return {
-            schema: (
-                None if watermark is None else str(watermark),
-                None if published is None else published.isoformat(),
-            )
-            for schema, watermark, published in rows
-        }
 
     def _read_publisher_state(
         self, schema: str

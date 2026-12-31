@@ -33,7 +33,6 @@ pytestmark = pytest.mark.dag
 # because it consumes the publisher-ready events the sources emit.
 ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "silver_ref",
-    "glossary_harvest",
     "acs_ingest",
     "bls_ingest",
     "fred_ingest",
@@ -60,6 +59,8 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "census_cbp_ingest",
     "census_lodes_ingest",
     "census_pep_ingest",
+    # Run after publishers so the outlet task has real work to advertise.
+    "glossary_harvest",
     "glossary_reconciliation",
     "warehouse_data_quality",
     # Last, and a read: the export copies the captures every DAG above just
@@ -88,7 +89,7 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     # read the presidential vote and BEA, QCEW, SAIPE, LAUS, FRED and ERS.
     "elections_lean_groups",
     # Last of all, and a read: the Parquet export reads the gold every DAG
-    # above published, so its first run (a full pass) exports real rows
+    # above published, so its first run exports real rows
     # through the gold-only login (ADR-0016, DAG-025).
     "analytics_export",
 )
@@ -101,7 +102,12 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
 #: `tests/unit/shared/test_forced_full_reserve.py` and
 #: `tests/integration/database/test_forced_full_reserve.py` drive its plan
 #: selection, resumability and idempotence against real PostgreSQL.
-OPERATOR_TRIGGERED_DAGS: tuple[str, ...] = ("serving_full_reserve",)
+# The manual export is triggered explicitly below after inspecting the
+# first after-load run and checking that it left no full-pass record.
+OPERATOR_TRIGGERED_DAGS: tuple[str, ...] = (
+    "serving_full_reserve",
+    "analytics_export_full",
+)
 
 
 @pytest.fixture(scope="module")
@@ -434,14 +440,16 @@ def test_orchestrated_run_serves_acs_at_metro_grain_and_the_catalog_says_so(
 def test_orchestrated_run_exports_gold_to_parquet(
     orchestrated_execution: dict[str, dict[str, str]],
     analytics_export_settings: Path,
+    dagbag: Any,
 ) -> None:
-    """Covers: DAG-025 — the scheduled export's first run is a full pass that publishes."""
+    """Covers: DAG-025, DAG-026 — first publish incrementally, then explicitly check in full."""
     from data_ingestion_toolbox.analytics_export import read_current_manifest
     from data_ingestion_toolbox.analytics_export.scheduled import (
         FULL_RECORD,
         scheduled_datasets,
     )
 
+    assert (analytics_export_settings / "published.json").is_file()
     assert orchestrated_execution["analytics_export"]
     manifest = read_current_manifest(analytics_export_settings)
     assert manifest is not None
@@ -449,5 +457,97 @@ def test_orchestrated_run_exports_gold_to_parquet(
         entry.key for entry in scheduled_datasets("bls,religion_census,fred")
     }
     assert "bls.observations" in manifest.datasets
+    assert not (analytics_export_settings / FULL_RECORD).exists()
+    manual = dag_pipeline.run_dag(dagbag, "analytics_export_full")
+    dag_pipeline.assert_dag_run_succeeded(manual, "analytics_export_full")
     assert (analytics_export_settings / FULL_RECORD).exists()
     assert (analytics_export_settings / "catalog" / "warehouse.duckdb").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.database
+@pytest.mark.slow
+def test_reread_at_the_same_watermark_emits_a_second_export_event(
+    orchestrated_warehouse,
+    dagbag,
+    monkeypatch,
+    tmp_path,
+):
+    """Covers: ARC-004, DAG-025. Same facts and release, newer publication, real outlet."""
+    import copy
+    import json
+    from datetime import datetime, timezone
+    from uuid import uuid4
+
+    from airflow.models.dataset import DatasetEvent
+    from airflow.utils.session import create_session
+
+    from data_ingestion_toolbox.glossary.harvest import emit_latest_publisher_ready
+    from tests.integration.database import (
+        test_glossary_harvest_identity_change as fixture,
+    )
+
+    factory = orchestrated_warehouse.connect
+    code = "REREAD_" + uuid4().hex[:10].upper()
+    schema = "gold_" + code.lower()
+    monkeypatch.setenv("ANALYTICS_EXPORT_ROOT", str(tmp_path))
+    # Registers the dataset so the outlet's events are recorded. Only the
+    # two DAGs that share it, on a bag of their own: syncing the session's
+    # bag writes any DAG's serialization failure into `import_errors`, which
+    # every later test of that bag reads.
+    registered = copy.copy(dagbag)
+    registered.dags = {
+        name: dagbag.dags[name] for name in ("glossary_harvest", "analytics_export")
+    }
+    registered.import_errors = {}
+    registered.sync_to_db()
+    assert registered.import_errors == {}
+
+    def signal_count():
+        with create_session() as session:
+            return (
+                session.query(DatasetEvent)
+                .filter_by(
+                    source_dag_id="glossary_harvest",
+                    source_task_id="publish_export_states",
+                )
+                .count()
+            )
+
+    count = signal_count()
+    try:
+        for day in (1, 2):
+            published = datetime(2099, 1, day, tzinfo=timezone.utc)
+            monkeypatch.setattr(fixture, "FIXED_PUBLICATION", published.isoformat())
+            fixture._define_publisher(
+                factory,
+                schema,
+                code,
+                [("same-key", "Same label")],
+                create_schema=day == 1,
+            )
+            emit_latest_publisher_ready(factory, publisher_schema=schema)
+            run = dag_pipeline.run_dag(
+                dagbag,
+                "glossary_harvest",
+                logical_date=datetime(2025, 6, day, tzinfo=timezone.utc),
+            )
+            dag_pipeline.assert_dag_run_succeeded(run, "glossary_harvest")
+            assert signal_count() == count + day
+            doc = json.loads((tmp_path / "published.json").read_text(encoding="utf-8"))
+            state = doc["publishers"]["fixture"]
+            assert state["source_watermark"] == "watermark-1"
+            assert datetime.fromisoformat(state["publication_time"]) == published
+            db = factory()
+            try:
+                with db.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT status, attempt_count, publication_time "
+                        "FROM control.publisher_ready_event WHERE source_code = %s",
+                        (code,),
+                    )
+                    assert cursor.fetchall() == [("processed", day, published)]
+            finally:
+                db.close()
+    finally:
+        fixture._drop(factory, schema, code)

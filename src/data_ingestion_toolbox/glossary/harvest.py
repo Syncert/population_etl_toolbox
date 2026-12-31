@@ -619,6 +619,8 @@ def emit_publisher_ready(
 ) -> UUID:
     """Append an idempotent durable event after source-gold publication commits.
 
+    A later publication of the same release is fresh work. A duplicate
+    or older delivery leaves the event alone unless explicitly requeued.
     ``requeue`` sets an already processed event for this watermark pending
     again, as migration 029 does by hand: for a publication that changes
     what the publisher says (a newly loaded line) without moving its
@@ -626,25 +628,25 @@ def emit_publisher_ready(
     unchanged publisher is skipped as before.
     """
     event_id = uuid4()
-    conflict = (
-        """DO UPDATE SET status = 'pending', available_at = NOW(),
-                       claimed_at = NULL, processed_at = NULL, last_error = NULL"""
-        if requeue
-        else "DO NOTHING"
-    )
     database_connection = connection_factory()
     try:
         with database_connection.cursor() as cursor:
             cursor.execute(
                 """
-                INSERT INTO control.publisher_ready_event (
+                INSERT INTO control.publisher_ready_event AS prior (
                     event_id, source_code, publisher_contract_version,
                     source_watermark, source_run_id, publication_time
                 ) VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (
                     source_code, publisher_contract_version, source_watermark
-                ) """
-                + conflict,
+                ) DO UPDATE SET
+                    status = 'pending', available_at = NOW(),
+                    claimed_at = NULL, processed_at = NULL, last_error = NULL,
+                    publication_time = GREATEST(prior.publication_time, EXCLUDED.publication_time),
+                    source_run_id = CASE WHEN EXCLUDED.publication_time > prior.publication_time
+                                         THEN EXCLUDED.source_run_id ELSE prior.source_run_id END
+                WHERE EXCLUDED.publication_time > prior.publication_time OR %s
+                """,
                 (
                     str(event_id),
                     source_code.strip().upper(),
@@ -652,6 +654,7 @@ def emit_publisher_ready(
                     source_watermark,
                     str(source_run_id) if source_run_id else None,
                     publication_time,
+                    requeue,
                 ),
             )
         database_connection.commit()
@@ -720,44 +723,83 @@ def _publisher_of(
     return None
 
 
+#: Names the advisory lock that says a harvest of events is alive. Each
+#: `process_pending_events` holds it shared, on its claim connection, until
+#: it returns. A harvest that is killed loses that connection, and with it
+#: the lock.
+HARVEST_LOCK = "glossary.process_pending_events"
+
+
 def process_pending_events(
     connection_factory: Callable[[], Any], *, limit: int = 50
 ) -> int:
-    """Claim pending events and harvest only their named publishers."""
+    """Claim pending events and harvest only their named publishers.
+
+    An event left `processing` by a harvest that was killed is claimed again,
+    but only when no harvest is alive: nothing else would ever move it on,
+    and `analytics_export --wait-current` would wait on it for good. "No
+    harvest is alive" is a fact, not a guess from the claim's age (one
+    refresh has taken 40 minutes): every harvest holds `HARVEST_LOCK` shared
+    while it works, so the lock can be had exclusively only when none does.
+    """
     if limit < 1:
         raise ValueError("event limit must be positive")
     database_connection = connection_factory()
     try:
-        with database_connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT event_id, source_code
-                FROM control.publisher_ready_event
-                WHERE status IN ('pending', 'failed') AND available_at <= NOW()
-                ORDER BY created_at
-                FOR UPDATE SKIP LOCKED
-                LIMIT %s
-                """,
-                (limit,),
-            )
-            events = cursor.fetchall()
-            event_ids = [str(row[0]) for row in events]
-            if event_ids:
-                cursor.execute(
-                    """
-                    UPDATE control.publisher_ready_event
-                       SET status = 'processing', claimed_at = NOW(),
-                           attempt_count = attempt_count + 1
-                     WHERE event_id = ANY(%s::UUID[])
-                    """,
-                    (event_ids,),
-                )
-        database_connection.commit()
+        return _process_pending_events(database_connection, connection_factory, limit)
     finally:
+        # Ends the session, and so releases the lock.
         database_connection.close()
 
+
+def _process_pending_events(
+    database_connection: Any, connection_factory: Callable[[], Any], limit: int
+) -> int:
+    with database_connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (HARVEST_LOCK,))
+        alone = bool(cursor.fetchone()[0])
+        # Shared from here to the end of the run. Another harvest's shared
+        # request waits while this one is alone and claiming.
+        cursor.execute("SELECT pg_advisory_lock_shared(hashtext(%s))", (HARVEST_LOCK,))
+        cursor.execute(
+            """
+            SELECT event_id, source_code, publication_time
+            FROM control.publisher_ready_event
+            WHERE (status IN ('pending', 'failed') OR (%s AND status = 'processing'))
+              AND available_at <= NOW()
+            ORDER BY created_at
+            FOR UPDATE SKIP LOCKED
+            LIMIT %s
+            """,
+            (alone, limit),
+        )
+        events = cursor.fetchall()
+        event_ids = [str(row[0]) for row in events]
+        if event_ids:
+            cursor.execute(
+                """
+                UPDATE control.publisher_ready_event
+                   SET status = 'processing', claimed_at = NOW(),
+                       attempt_count = attempt_count + 1
+                 WHERE event_id = ANY(%s::UUID[])
+                """,
+                (event_ids,),
+            )
+    # Session-level locks outlive the commit.
+    database_connection.commit()
+    if alone:
+        # Only now may another harvest start claiming: released any earlier,
+        # it could claim a pending event and commit before the query above
+        # ran, and that live claim would be taken as an abandoned one. The
+        # shared hold stays and keeps any later harvest from being alone.
+        with database_connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(hashtext(%s))", (HARVEST_LOCK,))
+        database_connection.commit()
+
     processed = 0
-    for event_id, source_code in events:
+    # A reread can requeue the same row after the claim commits. Neither
+    # completion nor failure of that old claim may consume the new work.
+    for event_id, source_code, claimed_publication in events:
         lookup = connection_factory()
         try:
             with lookup.cursor() as cursor:
@@ -803,9 +845,10 @@ def process_pending_events(
                     """
                     UPDATE control.publisher_ready_event
                        SET status = 'processed', processed_at = NOW(), last_error = NULL
-                     WHERE event_id = %s
+                     WHERE event_id = %s AND status = 'processing'
+                       AND publication_time = %s
                     """,
-                    (str(event_id),),
+                    (str(event_id), claimed_publication),
                 )
             event_connection.commit()
             processed += 1
@@ -816,9 +859,10 @@ def process_pending_events(
                     """
                     UPDATE control.publisher_ready_event
                        SET status = 'failed', last_error = %s
-                     WHERE event_id = %s
+                     WHERE event_id = %s AND status = 'processing'
+                       AND publication_time = %s
                     """,
-                    (sanitize_error_message(error), str(event_id)),
+                    (sanitize_error_message(error), str(event_id), claimed_publication),
                 )
             event_connection.commit()
         finally:
