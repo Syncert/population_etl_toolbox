@@ -66,3 +66,19 @@ Next pickup on Linux with Airflow 2.9.3 and the disposable PostGIS service:
 pool and reread proofs before activation. If the overlap proof fails,
 stop and review the scheduling design. Run the full export and repository
 hygiene suites there as well. No service was enabled on Windows.
+
+## Review on Linux (2026-12-31)
+
+- **Abandoned claims.** A harvest that is killed leaves its events `processing`,
+  and nothing claimed them again (present on dev before this plan). With
+  `--wait-current` that would hold every later shutdown to its timeout, so
+  `process_pending_events` now also claims an event whose claim is older than
+  `STALE_CLAIM` (30 minutes). Checked against PostgreSQL 16.
+- **`--wait-current` also waits on** a failed event (a publication the list
+  does not hold) and on a queued or running `glossary_harvest` (the moment
+  between the refresh and the list being written).
+- **Scheduler proofs run** on Airflow 2.9.3: three signals during a run give
+  one following run, never two at once, and the two export DAGs share the
+  one-slot pool. The overlap proof counted scheduler turns; on SQLite a run
+  made from a dataset event can wait up to a second before the scheduler
+  starts it, so the proof now turns until the expected state, bounded at 5 s.

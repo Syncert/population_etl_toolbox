@@ -10,6 +10,7 @@ from psycopg2 import sql
 from psycopg2.extensions import connection
 
 from data_ingestion_toolbox.glossary.harvest import (
+    STALE_CLAIM,
     Publisher,
     emit_latest_publisher_ready,
     harvest_publisher,
@@ -137,6 +138,66 @@ def test_arbitrary_fourth_source_is_harvested_idempotently(
                 )
                 cursor.execute(
                     sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema))
+                )
+            cleanup.commit()
+        finally:
+            cleanup.close()
+
+
+def test_a_claim_abandoned_by_a_killed_harvest_is_taken_up_again(
+    postgres_connection_factory: Callable[[], connection],
+) -> None:
+    """Covers: DB-020 — an event left `processing` by a harvest that was
+    killed is claimed again once the claim is stale; a fresh claim is not."""
+    token = uuid4().hex[:10].upper()
+    stale, fresh = f"ABANDONED_{token}", f"CLAIMED_{token}"
+
+    def rows() -> dict[str, tuple[str, int]]:
+        reader = postgres_connection_factory()
+        try:
+            with reader.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT source_code, status, attempt_count
+                    FROM control.publisher_ready_event
+                    WHERE source_code IN (%s, %s)
+                    """,
+                    (stale, fresh),
+                )
+                return {code: (status, tries) for code, status, tries in cursor}
+        finally:
+            reader.close()
+
+    writer = postgres_connection_factory()
+    try:
+        with writer.cursor() as cursor:
+            for code, age in ((stale, STALE_CLAIM * 2), (fresh, STALE_CLAIM / 2)):
+                cursor.execute(
+                    """
+                    INSERT INTO control.publisher_ready_event (
+                        event_id, source_code, publisher_contract_version,
+                        source_watermark, publication_time, status,
+                        attempt_count, claimed_at
+                    ) VALUES (%s, %s, '1.0', 'w', NOW(), 'processing', 1, NOW() - %s)
+                    """,
+                    (str(uuid4()), code, age),
+                )
+        writer.commit()
+    finally:
+        writer.close()
+    try:
+        process_pending_events(postgres_connection_factory)
+        # No publisher answers to the made-up source, so the claim that was
+        # taken up ends as failed: it was tried again. The fresh one waits.
+        assert rows() == {stale: ("failed", 2), fresh: ("processing", 1)}
+    finally:
+        cleanup = postgres_connection_factory()
+        try:
+            with cleanup.cursor() as cursor:
+                cursor.execute(
+                    "DELETE FROM control.publisher_ready_event "
+                    "WHERE source_code IN (%s, %s)",
+                    (stale, fresh),
                 )
             cleanup.commit()
         finally:

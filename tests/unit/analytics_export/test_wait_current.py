@@ -27,10 +27,15 @@ def _observe(monkeypatch, tmp_path, events, runs, statuses, timeout):
             if settings["user"] == "dictionary":
                 assert "control.publisher_ready_event" in sql
                 assert "'pending'" in sql and "'processing'" in sql
+                # A failed refresh is a publication the list does not hold.
+                assert "'failed'" in sql
                 return (events.pop(0),)
             assert settings["user"] == "scheduler"
             assert "dag_run" in sql and "'queued'" in sql and "'running'" in sql
             assert "'analytics_export'" in sql and "'analytics_export_full'" in sql
+            # Between the refresh and the list being written, only the
+            # dictionary's own run says that work is still on its way.
+            assert "'glossary_harvest'" in sql
             return (runs.pop(0),)
 
         cursor.execute.side_effect = lambda sql: setattr(

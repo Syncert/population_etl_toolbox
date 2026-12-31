@@ -81,8 +81,15 @@ settings (falling back to `ANALYTICS_DB_*`) to read event state and
 `AIRFLOW_METADATA_DB_*` for DAG runs in read-only sessions. It never
 uses the gold reader for control tables. The 900-second default allows
 the ten-minute harvest to run. Use zero for a single check. Exit zero
-requires no pending or processing event, neither export DAG queued or
-running, and overall `current` or `current_except_long_run`. Timeout names
-the blockers. Investigate a failed harvest or stale list before shutdown.
+requires no pending, processing or failed event, neither export DAG nor
+`glossary_harvest` queued or running, and overall `current` or
+`current_except_long_run`. Timeout names the blockers. Investigate a failed
+harvest or stale list before shutdown. A failed event is retried by every
+harvest, so it holds the check until its cause is fixed. An event left
+`processing` by a harvest that was killed is claimed again after 30 minutes
+(`STALE_CLAIM`), so it holds the check for at most that long plus one
+harvest. While `analytics_export` is paused, a load leaves the status
+`behind` and this check waits its whole timeout: use `--status` instead
+until the DAG is turned on.
 This is a point-in-time observation. It cannot prevent another load
 starting or detect a completed load absent from the publication list.

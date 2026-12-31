@@ -11,6 +11,7 @@ import os
 import sys
 from datetime import timedelta
 from pathlib import Path
+from time import monotonic, sleep
 from unittest.mock import patch
 
 from airflow.executors.sequential_executor import SequentialExecutor
@@ -44,6 +45,24 @@ def _turn(runner):
         ]
         assert states.count(DagRunState.RUNNING) <= 1, states
         return states
+
+
+def _until(runner, expected):
+    """Turn the scheduler until the export's runs are `expected`.
+
+    A run made from a dataset event is dated now, to the microsecond, and
+    the scheduler starts a queued run only once that date has passed. On
+    SQLite "now" has whole seconds, so the run can wait up to a second
+    however many turns are taken. Every turn still checks that no two
+    export runs are running at once.
+    """
+    deadline = monotonic() + 5
+    while True:
+        states = _turn(runner)
+        if states == expected:
+            return
+        assert monotonic() < deadline, (states, expected)
+        sleep(0.2)
 
 
 def _worker(dag_id, before, after):
@@ -83,21 +102,21 @@ def _overlap(runner, bag):
     signal(0, processed=0)
     assert not _turn(runner)
     signal(1)
-    _turn(runner)
-    assert _turn(runner) == [DagRunState.RUNNING]
+    _until(runner, [DagRunState.RUNNING])
     _worker(EXPORT, TaskInstanceState.QUEUED, TaskInstanceState.RUNNING)
     for sequence in (2, 3, 4):
         signal(sequence)
         _turn(runner)
     _worker(EXPORT, TaskInstanceState.RUNNING, TaskInstanceState.SUCCESS)
-    for _ in range(3):
-        states = _turn(runner)
-    assert states == [DagRunState.SUCCESS, DagRunState.RUNNING]
+    _until(runner, [DagRunState.SUCCESS, DagRunState.RUNNING])
     _worker(EXPORT, TaskInstanceState.QUEUED, TaskInstanceState.RUNNING)
     _worker(EXPORT, TaskInstanceState.RUNNING, TaskInstanceState.SUCCESS)
+    _until(runner, [DagRunState.SUCCESS, DagRunState.SUCCESS])
+    # Three signals arrived during the first run: one following run, and
+    # no third however long the scheduler goes on.
+    sleep(1.2)
     for _ in range(4):
-        states = _turn(runner)
-    assert states == [DagRunState.SUCCESS, DagRunState.SUCCESS]
+        assert _turn(runner) == [DagRunState.SUCCESS, DagRunState.SUCCESS]
 
 
 def _pool(runner, bag):

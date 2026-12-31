@@ -8,7 +8,7 @@ import logging
 import os
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -723,10 +723,20 @@ def _publisher_of(
     return None
 
 
+#: A claim this old was abandoned: its harvest was killed (the stack is
+#: stopped after loads) and nothing else moves a `processing` event on. It is
+#: claimed again, so the publication reaches the glossary and
+#: `analytics_export --wait-current` does not wait on it for good. A harvest
+#: still running after this long would finish an event another run had taken
+#: up; both write the same rows.
+STALE_CLAIM = timedelta(minutes=30)
+
+
 def process_pending_events(
     connection_factory: Callable[[], Any], *, limit: int = 50
 ) -> int:
-    """Claim pending events and harvest only their named publishers."""
+    """Claim pending events, and claims abandoned for `STALE_CLAIM`, and
+    harvest only their named publishers."""
     if limit < 1:
         raise ValueError("event limit must be positive")
     database_connection = connection_factory()
@@ -736,12 +746,16 @@ def process_pending_events(
                 """
                 SELECT event_id, source_code, publication_time
                 FROM control.publisher_ready_event
-                WHERE status IN ('pending', 'failed') AND available_at <= NOW()
+                WHERE (
+                        status IN ('pending', 'failed')
+                        OR (status = 'processing' AND claimed_at < NOW() - %s)
+                      )
+                  AND available_at <= NOW()
                 ORDER BY created_at
                 FOR UPDATE SKIP LOCKED
                 LIMIT %s
                 """,
-                (limit,),
+                (STALE_CLAIM, limit),
             )
             events = cursor.fetchall()
             event_ids = [str(row[0]) for row in events]

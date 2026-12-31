@@ -18,13 +18,13 @@ from data_ingestion_toolbox.analytics_export.status import status_report
 _EVENTS = """
 SELECT EXISTS (
     SELECT 1 FROM control.publisher_ready_event
-    WHERE status IN ('pending', 'processing')
+    WHERE status IN ('pending', 'processing', 'failed')
 )
 """
 _RUNS = """
 SELECT EXISTS (
     SELECT 1 FROM dag_run
-    WHERE dag_id IN ('analytics_export', 'analytics_export_full')
+    WHERE dag_id IN ('analytics_export', 'analytics_export_full', 'glossary_harvest')
       AND state IN ('queued', 'running')
 )
 """
@@ -70,8 +70,12 @@ def wait_current(root: Path, environment: Mapping[str, str], timeout: int) -> in
     while True:
         blockers = []
         for prefix, query, label in (
-            ("PUBLIC_DATA", _EVENTS, "publisher event pending or processing"),
-            ("AIRFLOW_METADATA", _RUNS, "export DAG running or queued"),
+            ("PUBLIC_DATA", _EVENTS, "publisher event pending, processing or failed"),
+            (
+                "AIRFLOW_METADATA",
+                _RUNS,
+                "export DAG or dictionary refresh running or queued",
+            ),
         ):
             try:
                 if _busy(environment, prefix, query):
