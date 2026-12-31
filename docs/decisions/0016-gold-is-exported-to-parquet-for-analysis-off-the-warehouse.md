@@ -348,8 +348,27 @@ name and SHA-256 are on its own list, `catalog/alternates.json`; while one
 cannot be removed (a reader holds it open), the files it names wait in
 `data/`. Anything else (an analyst's database, a backup, an edited copy, a
 note, a link) is left where it is. Nothing is deleted except those
-alternates. Older manifests remain as a record of what was exported when;
-only the current one is promised to be readable.
+alternates and one more file: the write-ahead log of a catalog the export
+replaces or retires. Older manifests remain as a record of what was
+exported when; only the current one is promised to be readable.
+
+**A catalog's write-ahead log goes with the catalog.** A program that opens
+`catalog/warehouse.duckdb` for writing and is killed leaves
+`warehouse.duckdb.wal` beside it. DuckDB replays that log only into the file
+it was written for; beside any other file it refuses to open the database,
+for readers too ("WAL does not match database file"). So when the export
+replaces a catalog it first moves that log into the build's private folder,
+then swaps the catalog in, and the folder's removal takes the log. A cut
+between the two steps leaves the old catalog without its log, as it was last
+checkpointed. If the catalog or the log is held open (Windows), both stay
+and the new catalog is an alternate, as above. A run that replaces no
+catalog leaves the log where it is: it matches the catalog in place and
+readers replay it. Whatever the log held is lost with the catalog it
+changed; the catalog is the export's file and is replaced whole, so tables
+an analyst adds to it never survived a publishing run. Something with the
+log's name that is not a plain file is never moved: the build stops and says
+so. Not covered: a writer killed in the instant between the export's look
+for a log and its swap.
 
 Scans skip symlinks and junctions. Do not move folders by hand. Each copy
 or JSON update uses a fresh, exclusively created `.writing` file. A retry
