@@ -2,11 +2,9 @@
 
 Testable without Airflow; `dags/analytics_export_dag.py` only calls this.
 
-- Hourly, every registered dataset is offered. A source that has published
-  nothing since the current snapshot costs one small query and is skipped,
-  so the hourly run is how the files follow each load without anyone
-  remembering a command.
-- Once a week, the hourly run is a full pass (`full=True`): every dataset is
+- A successful publication list from glossary_harvest signals the export.
+  Each registered dataset is offered. Sources with no new publication can skip.
+- Once a week, the run is a full pass (`full=True`): every dataset is
   read even when its source has not published, which catches a corrected
   gold view. An unchanged partition still keeps its file. "Once a week" is
   counted from the last full pass that finished (`scheduled_full.json` in the
@@ -22,7 +20,7 @@ Testable without Airflow; `dags/analytics_export_dag.py` only calls this.
   reads the views (`scripts/analytics_export.py`).
 - Not configured is not a failure: with `ANALYTICS_EXPORT_ROOT` unset the run
   says so and writes nothing, so a stack without the export folder does not
-  fail a task every hour.
+  fail an export task.
 """
 
 from __future__ import annotations
@@ -117,6 +115,23 @@ def _record_full_pass(root: Path, now: datetime) -> None:
     )
 
 
+def configured_root(
+    environment: Mapping[str, str], variable_reader: Callable[[str], str] | None
+) -> Path | None:
+    try:
+        root = resolve_export_root(variable_reader, environment)
+    except AnalyticsExportError:
+        return None
+    if not root.is_dir():
+        # The setting names a folder the container cannot see: the mount is
+        # missing. That is a fault in a configured deployment, not a skip.
+        raise AnalyticsExportError(
+            f"{EXPORT_ROOT_SETTING}={root} is not a folder in this container. "
+            "Is ANALYTICS_HOST_DIR mounted?"
+        )
+    return root
+
+
 def run_scheduled_export(
     environment: Mapping[str, str],
     variable_reader: Callable[[str], str] | None = None,
@@ -128,17 +143,9 @@ def run_scheduled_export(
         gold_only_connection_factory
     ),
 ) -> ScheduledRun:
-    try:
-        root = resolve_export_root(variable_reader, environment)
-    except AnalyticsExportError as error:
-        return ScheduledRun("not_configured", str(error))
-    if not root.is_dir():
-        # The setting names a folder the container cannot see: the mount is
-        # missing. That is a fault in a configured deployment, not a skip.
-        raise AnalyticsExportError(
-            f"{EXPORT_ROOT_SETTING}={root} is not a folder in this container. "
-            "Is ANALYTICS_HOST_DIR mounted?"
-        )
+    root = configured_root(environment, variable_reader)
+    if root is None:
+        return ScheduledRun("not_configured", f"{EXPORT_ROOT_SETTING} is not set")
     full = full_pass_due(root, now())
     timeout = str(environment.get(TIMEOUT_SETTING) or "").strip()
     reader = PostgresGoldReader(

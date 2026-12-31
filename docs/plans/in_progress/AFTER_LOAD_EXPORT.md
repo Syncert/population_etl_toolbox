@@ -37,3 +37,8 @@ lookups use the list read time. A catalog exclusively for custom datasets
 keeps its own views. An old-format catalog is reusable and gets the new
 views at its next rebuild. Four status tests and the fixed-cost and
 2026-12-28 fault suites passed (27 tests). Next verify harvest signalling.
+
+Part 2. Split the outlet task from the committed harvest. Publication,
+scheduled and single-query checks passed (14). DAG-004/015/016 also apply.
+The disposable Airflow scheduler proof is written and unrun. Next exercise
+the same-watermark conflict and count through the signal.

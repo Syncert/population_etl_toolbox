@@ -218,6 +218,15 @@ Even one registered dataset enables both views for the whole registry.
 Custom exports containing only unregistered datasets retain their own
 view inventory.
 
+The ten-minute `glossary_harvest` DAG commits its events first. When it
+processes any, a separate task reads all publisher states with one query
+using the same glossary connection settings and replaces `published.json`
+atomically. Only success emits `warehouse://gold-glossary/published.json`.
+A failed write retries that task alone. Zero events or an unset root skip
+the outlet. An inaccessible configured folder fails. The dataset replaces
+the hourly schedule for `analytics_export`, paused on creation with one
+active run allowed. Verify coalescing on Airflow 2.9.3 before enabling.
+
 The registry and expected paths and sizes are catalog tables. Each query
 reads `published.json` (the dictionary's latest list by publisher schema)
 and checks the named files. A missing list makes every row unknown. A
@@ -278,7 +287,7 @@ share and on any mirror of it. It holds views and small metadata tables
 and can be rebuilt from the manifest at any time.
 
 **Catalog reuse (2026-12-29).** At startup, after a replacement and at
-final install, the command and the hourly export compare the manifest's
+final install, the command and the after-load export compare the manifest's
 SHA-256 and the reader root with `meta.catalog_build`. Both must match.
 Several datasets can publish under one snapshot ID, so the final install
 reads the current manifest again. A mismatch or a missing catalog requires
@@ -344,7 +353,7 @@ finished first, whether or not the catalog can be built, so that no later
 pass resumes from it. A missing checkpointed file is rebuilt. A different
 occupant stays in place and fails the dataset. If the catalog cannot be
 built, no file moves and the run exits non-zero, even when it skipped every
-dataset. The command and the hourly run end with the same step, so a
+dataset. The command and the after-load run end with the same step, so a
 catalog that could only be put in place at the last try still leaves the
 folder settled.
 
@@ -424,7 +433,7 @@ adopt identical bytes and fail the dataset on a mismatch.
 second export, even one that skips every dataset, started while another is
 writing can move the first one's unpublished files or publish a pointer
 that drops the other's dataset; the next single run repairs the folder but
-not a lost publication. The hourly task runs one at a time by itself; before
+not a lost publication. The after-load task runs one at a time by itself; before
 a command-line export, pause that task and wait for its run to end. A lock
 file was considered and left out: a run that is killed leaves it behind, so
 every later run would refuse until a person removed it, and an
@@ -480,8 +489,8 @@ the first version of this rule was mounting it on the scheduler, where a
 server reboot would stop every load. A separate container removes that: the
 export is the only thing that depends on the share.
 
-The `analytics-export` service runs the export on a timer of its own (an
-hourly check that ends in seconds when no source has published, rule 5),
+The proposed `analytics-export` service would need the same after-load signal,
+rather than a separate timer. It
 restarts itself when the share comes back, and mounts nothing but the share
 and a scratch volume. Use an account on the server that can write only that
 folder; its password sits in `stack.env` beside the database passwords and
@@ -640,8 +649,8 @@ is **not known** and is measured the same way.
 - One more container (`analytics-export`) and, for an SMB share, one more
   secret in `stack.env`.
 - Analysis speed is the network's, and analysis needs the server on.
-- The export is not an Airflow DAG, so its runs do not appear in the Airflow
-  UI. Its log and `meta.freshness` are where to look.
+- The current local deployment runs the export in Airflow. See its task
+  log and the live status views in rule 7.
 - The first full export reads all of gold once. That is a heavy read on a
   machine whose warehouse is normally off. It needs the owner's go-ahead and
   runs per partition, so it can stop and resume.

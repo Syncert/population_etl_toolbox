@@ -33,7 +33,6 @@ pytestmark = pytest.mark.dag
 # because it consumes the publisher-ready events the sources emit.
 ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "silver_ref",
-    "glossary_harvest",
     "acs_ingest",
     "bls_ingest",
     "fred_ingest",
@@ -60,6 +59,8 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     "census_cbp_ingest",
     "census_lodes_ingest",
     "census_pep_ingest",
+    # Run after publishers so the outlet task has real work to advertise.
+    "glossary_harvest",
     "glossary_reconciliation",
     "warehouse_data_quality",
     # Last, and a read: the export copies the captures every DAG above just
@@ -442,6 +443,7 @@ def test_orchestrated_run_exports_gold_to_parquet(
         scheduled_datasets,
     )
 
+    assert (analytics_export_settings / "published.json").is_file()
     assert orchestrated_execution["analytics_export"]
     manifest = read_current_manifest(analytics_export_settings)
     assert manifest is not None

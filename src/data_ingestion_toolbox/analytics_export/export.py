@@ -260,7 +260,7 @@ def export_datasets(
 
     def engine() -> Any:
         """DuckDB, started for the first dataset that is read: a run that
-        skips every dataset (most hourly runs) does not start it."""
+        skips every dataset (an unchanged publication) does not start it."""
         if not engines:
             engines.append(duckdb.connect())
             engines[0].execute(f"SET memory_limit = '{memory_limit}'")
@@ -593,7 +593,7 @@ def skip_decision(
         else None
     )
     if published is not None and prior is not None and _older(published, prior):
-        # A copy older than what this dataset was exported at (the hourly
+        # A copy older than what this dataset was exported at (the scheduled
         # run reads the glossary's copy, which can lag a command-line
         # export of the live view). Ask the source's own view; only it may
         # take the state back, as a real correction would.
@@ -636,7 +636,7 @@ def _export_dataset(
     if skip:
         assert prior is not None
         # Gold has published nothing since: a pass that stopped part way
-        # (a --full, or one the hourly copy has not caught up with) is
+        # (a --full, or one the glossary copy has not caught up with) is
         # abandoned, so no later pass resumes from rows read before today.
         if _unfinished(target, dataset.key):
             _finish_progress(target, dataset.key)

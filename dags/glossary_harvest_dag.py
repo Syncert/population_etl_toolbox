@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta
 
+from airflow.datasets import Dataset
+from airflow.exceptions import AirflowSkipException
+from airflow.models import Variable
 from airflow.decorators import dag, task
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 
+from data_ingestion_toolbox.analytics_export.publication import (
+    PUBLICATION_URI,
+    publish_after_harvest,
+)
 from data_ingestion_toolbox.glossary.harvest import (
     harvest_all_publishers,
     process_pending_events,
@@ -38,7 +46,19 @@ def glossary_harvest():
     def harvest_pending_events() -> int:
         return process_pending_events(_connection_factory)
 
-    harvest_pending_events()
+    @task(outlets=[Dataset(PUBLICATION_URI)])
+    def publish_export_states(processed: int) -> None:
+        # A retry repeats only the read and atomic write. Airflow emits
+        # the outlet on success, never on a skip or a failed write.
+        if not publish_after_harvest(
+            processed,
+            _connection_factory,
+            os.environ,
+            lambda name: Variable.get(name, default_var=""),
+        ):
+            raise AirflowSkipException("No harvested events or no export root")
+
+    publish_export_states(harvest_pending_events())
 
 
 @dag(

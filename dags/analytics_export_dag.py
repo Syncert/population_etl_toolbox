@@ -2,10 +2,10 @@
 
 Operator notes:
 
-- **What it does.** Hourly, it offers every registered dataset to the export
+- **What it does.** When the glossary updates published.json it offers every dataset to the export
   (`data_ingestion_toolbox.analytics_export.scheduled`). A source that has
   published nothing since the last snapshot costs one small query, so the
-  files follow each load within the hour. Once a week (counted from the last
+  files follow each refresh. Once a week (counted from the last
   full pass that finished, because the stack is often off) the run reads
   every dataset in full, which catches a corrected gold view. Only partitions
   whose rows changed get a new file.
@@ -31,13 +31,16 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from airflow import DAG
+from airflow.datasets import Dataset
 from airflow.exceptions import AirflowSkipException
 from airflow.operators.python import PythonOperator
+
+from data_ingestion_toolbox.analytics_export.publication import PUBLICATION_URI
 
 DEFAULT_ARGS = {
     "owner": "data-eng",
     "depends_on_past": False,
-    # A stopped run resumes from its checkpoints on the next hourly run;
+    # A stopped run resumes from its checkpoints on the next export;
     # retrying at once would only repeat the cause.
     "retries": 0,
 }
@@ -86,7 +89,8 @@ with DAG(
         "pass (ADR-0016)"
     ),
     default_args=DEFAULT_ARGS,
-    schedule="17 * * * *",
+    schedule=[Dataset(PUBLICATION_URI)],
+    is_paused_upon_creation=True,
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
     catchup=False,
     max_active_runs=1,

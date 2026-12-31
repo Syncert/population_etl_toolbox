@@ -67,6 +67,19 @@ ORDER BY physical_lineage ->> 'schema',
 """
 
 
+def read_catalog_states(connection: Any) -> dict[str, tuple[str | None, str | None]]:
+    with connection.cursor() as cursor:
+        cursor.execute(_CATALOG_STATES)
+        rows = cursor.fetchall()
+    return {
+        schema: (
+            None if watermark is None else str(watermark),
+            None if published is None else published.isoformat(),
+        )
+        for schema, watermark, published in rows
+    }
+
+
 class PostgresGoldReader:
     """Reads gold relations through one read-only connection."""
 
@@ -167,7 +180,7 @@ class PostgresGoldReader:
             self._publisher_states[schema] = state
             return state
         if self._catalog_states is None:
-            self._catalog_states = self._read_catalog_states()
+            self._catalog_states = read_catalog_states(self._connection)
         state = self._catalog_states.get(schema)
         if state is None:
             state = self._read_publisher_state(schema)
@@ -181,18 +194,6 @@ class PostgresGoldReader:
         if schema not in self._live_states:
             self._live_states[schema] = self._read_publisher_state(schema)
         return self._live_states[schema]
-
-    def _read_catalog_states(self) -> dict[str, tuple[str | None, str | None]]:
-        with self._connection.cursor() as cursor:
-            cursor.execute(_CATALOG_STATES)
-            rows = cursor.fetchall()
-        return {
-            schema: (
-                None if watermark is None else str(watermark),
-                None if published is None else published.isoformat(),
-            )
-            for schema, watermark, published in rows
-        }
 
     def _read_publisher_state(
         self, schema: str

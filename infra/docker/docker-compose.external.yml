@@ -211,7 +211,7 @@ services:
       CAPTURE_EXPORT_ROOT: ${CAPTURE_EXPORT_ROOT:-}
       # Where `analytics_export` writes Parquet (DAG-025, ADR-0016): a path
       # inside the analytics mount below, and deliberately no default; the
-      # hourly task skips while it is unset. It reads through the gold-only
+      # export task skips while it is unset. It reads through the gold-only
       # login, never the warehouse owner.
       ANALYTICS_EXPORT_ROOT: ${ANALYTICS_EXPORT_ROOT:-}
       ANALYTICS_SCRATCH_DIR: ${ANALYTICS_SCRATCH_DIR:-}

@@ -102,9 +102,7 @@ EXPECTED_SCHEDULES = {
     # Nightly, and early: the export must be finishable before a working day
     # starts, and it is the largest thing this repository writes (ADR-0006).
     "raw_capture_export": "0 3 * * *",
-    # Hourly: the files follow each publication; a source that published
-    # nothing costs one small query (DAG-025).
-    "analytics_export": "17 * * * *",
+    "analytics_export": "warehouse://gold-glossary/published.json",
     # Operator-triggered only: a full re-serve must never happen on a schedule.
     "serving_full_reserve": None,
     # Weekly: county income lands in November and county GDP in December.
@@ -386,6 +384,19 @@ def test_dag_schedule_contract(dagbag, dag_id: str, expected_cron: str | None) -
     on it would be a recurring multi-hour job nobody asked for.
     """
     dag = dagbag.dags[dag_id]
+    if expected_cron and expected_cron.startswith("warehouse://"):
+        from airflow import DAG
+        from airflow.datasets import Dataset
+        from airflow.timetables.simple import DatasetTriggeredTimetable
+
+        assert isinstance(dag.timetable, DatasetTriggeredTimetable)
+        expected = DAG(
+            "expected_schedule",
+            start_date=dag.start_date,
+            schedule=[Dataset(expected_cron)],
+        )
+        assert dag.timetable.serialize() == expected.timetable.serialize()
+        return
     if expected_cron is None:
         assert dag.schedule_interval is None, (
             f"DAG {dag_id} must be operator-triggered, "
