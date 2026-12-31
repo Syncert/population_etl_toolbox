@@ -1,17 +1,12 @@
-"""Gold to Parquet after each load, and a full pass once a week (ADR-0016).
+"""Export gold to Parquet after harvest or check it in full on demand (ADR-0016).
 
-Operator notes:
+The dataset triggers an incremental pass. Trigger analytics_export_full
+manually for the weekly check of corrected views. Both require the same
+one-slot pool and gold-only login. Unchanged partitions keep their files.
 
-- **What it does.** When the glossary updates published.json it offers every dataset to the export
-  (`data_ingestion_toolbox.analytics_export.scheduled`). A source that has
-  published nothing since the last snapshot costs one small query, so the
-  files follow each refresh. Once a week (counted from the last
-  full pass that finished, because the stack is often off) the run reads
-  every dataset in full, which catches a corrected gold view. Only partitions
-  whose rows changed get a new file.
 - **ACS observations are not scheduled.** Reading them takes about 19 hours;
   run `python -m scripts.analytics_export --dataset census_acs.observations`
-  with this DAG paused (two writers must not share the folder). A newly
+  with both DAGs paused and idle (two writers must not share the folder). A newly
   loaded census or ACS release alone: add `--only dataset_code=<code>`
   (and `--only vintage_year=<year>` for an ACS year); every other partition
   keeps its file.
@@ -37,6 +32,8 @@ from airflow.operators.python import PythonOperator
 
 from data_ingestion_toolbox.analytics_export.publication import PUBLICATION_URI
 
+EXPORT_POOL = "analytics_export_writer"
+
 DEFAULT_ARGS = {
     "owner": "data-eng",
     "depends_on_past": False,
@@ -56,13 +53,13 @@ def _airflow_variable(name: str) -> str:
         return ""
 
 
-def _export(**_: Any) -> dict[str, Any]:
+def _export(*, full: bool, **_: Any) -> dict[str, Any]:
     from data_ingestion_toolbox.analytics_export.scheduled import (
         run_scheduled_export,
     )
 
     logger = logging.getLogger("airflow.task")
-    result = run_scheduled_export(dict(os.environ), _airflow_variable)
+    result = run_scheduled_export(dict(os.environ), _airflow_variable, full=full)
     if result.status == "not_configured":
         raise AirflowSkipException(result.message)
     for key, status in sorted(result.datasets.items()):
@@ -71,7 +68,7 @@ def _export(**_: Any) -> dict[str, Any]:
     logger.info(
         "%s%s; %d new files",
         result.message,
-        " (weekly full pass)" if result.full else "",
+        " (manual full pass)" if result.full else "",
         result.files_written,
     )
     return {
@@ -82,22 +79,32 @@ def _export(**_: Any) -> dict[str, Any]:
     }
 
 
-with DAG(
-    dag_id="analytics_export",
-    description=(
-        "Export gold to Parquet after each publication, with a weekly full "
-        "pass (ADR-0016)"
-    ),
-    default_args=DEFAULT_ARGS,
-    schedule=[Dataset(PUBLICATION_URI)],
-    is_paused_upon_creation=True,
-    start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
-    catchup=False,
-    max_active_runs=1,
-    dagrun_timeout=timedelta(hours=36),
-    tags=["maintenance", "analytics_export"],
-) as dag:
-    PythonOperator(
-        task_id="export_gold_to_parquet",
-        python_callable=_export,
-    )
+def _export_dag(dag_id: str, *, full: bool) -> DAG:
+    with DAG(
+        dag_id=dag_id,
+        description=(
+            "Manual full check of gold against Parquet (ADR-0016)"
+            if full
+            else "Export gold to Parquet after glossary harvest (ADR-0016)"
+        ),
+        default_args=DEFAULT_ARGS,
+        schedule=None if full else [Dataset(PUBLICATION_URI)],
+        is_paused_upon_creation=True,
+        start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        catchup=False,
+        max_active_runs=1,
+        dagrun_timeout=timedelta(hours=36),
+        tags=["maintenance", "analytics_export"],
+    ) as export_dag:
+        PythonOperator(
+            task_id="export_gold_to_parquet",
+            python_callable=_export,
+            op_kwargs={"full": full},
+            pool=EXPORT_POOL,
+            pool_slots=1,
+        )
+    return export_dag
+
+
+dag = _export_dag("analytics_export", full=False)
+full_dag = _export_dag("analytics_export_full", full=True)

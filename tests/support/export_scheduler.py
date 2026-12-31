@@ -16,10 +16,11 @@ from unittest.mock import patch
 from airflow.executors.sequential_executor import SequentialExecutor
 from airflow.jobs.job import Job
 from airflow.jobs.scheduler_job_runner import SchedulerJobRunner
-from airflow.models import DagBag, DagModel, DagRun, TaskInstance
+from airflow.models import DagBag, DagModel, DagRun, Pool, TaskInstance
 from airflow.models.dataset import DatasetEvent
 from airflow.utils import timezone
 from airflow.utils.db import initdb
+from airflow.utils.types import DagRunType
 from airflow.utils.session import create_session
 from airflow.utils.state import DagRunState, TaskInstanceState
 
@@ -27,6 +28,7 @@ from tests.support.dag_pipeline import assert_dag_run_succeeded
 from tests.unit.analytics_export.test_export_faults_20261228 import _Connection
 
 EXPORT = "analytics_export"
+FULL = "analytics_export_full"
 HARVEST = "glossary_harvest"
 
 
@@ -98,6 +100,47 @@ def _overlap(runner, bag):
     assert states == [DagRunState.SUCCESS, DagRunState.SUCCESS]
 
 
+def _pool(runner, bag):
+    # Trigger both DAGs using ordinary manual DagRuns. Hold the first task
+    # in a worker for multiple scheduling turns while the second is ready.
+    def trigger(dag_id):
+        dag = bag.dags[dag_id]
+        when = timezone.utcnow() - timedelta(hours=1)
+        with create_session() as session:
+            dag.create_dagrun(
+                run_type=DagRunType.MANUAL,
+                execution_date=when,
+                data_interval=dag.timetable.infer_manual_data_interval(run_after=when),
+                state=DagRunState.QUEUED,
+                external_trigger=True,
+                session=session,
+            )
+
+    trigger(FULL)
+    _turn(runner)
+    _turn(runner)
+    _worker(FULL, TaskInstanceState.QUEUED, TaskInstanceState.RUNNING)
+    trigger(EXPORT)
+    for _ in range(3):
+        assert _turn(runner) == [DagRunState.RUNNING]
+        assert runner.job.executor.slots_available > 0
+        with create_session() as session:
+            assert (
+                session.query(DagRun).filter_by(dag_id=FULL).one().state
+                == DagRunState.RUNNING
+            )
+            assert (
+                session.query(TaskInstance).filter_by(dag_id=EXPORT).one().state
+                == TaskInstanceState.SCHEDULED
+            )
+    _worker(FULL, TaskInstanceState.RUNNING, TaskInstanceState.SUCCESS)
+    _turn(runner)
+    _turn(runner)
+    _worker(EXPORT, TaskInstanceState.QUEUED, TaskInstanceState.RUNNING)
+    _worker(EXPORT, TaskInstanceState.RUNNING, TaskInstanceState.SUCCESS)
+    assert _turn(runner) == [DagRunState.SUCCESS]
+
+
 def main():
     root = Path(os.environ["AIRFLOW_HOME"])
     os.environ["ANALYTICS_EXPORT_ROOT"] = str(root)
@@ -107,16 +150,26 @@ def main():
         include_examples=False,
     )
     assert not bag.import_errors, bag.import_errors
-    bag.dags = {name: bag.dags[name] for name in (HARVEST, EXPORT)}
+    bag.dags = {name: bag.dags[name] for name in (HARVEST, EXPORT, FULL)}
     bag.sync_to_db()
     with create_session() as session:
         for row in session.query(DagModel):
-            row.is_paused = row.dag_id != EXPORT
-    job = Job(executor=SequentialExecutor())
+            row.is_paused = row.dag_id == HARVEST
+        session.add(
+            Pool(
+                pool="analytics_export_writer",
+                slots=1,
+                description="one writer",
+                include_deferred=False,
+            )
+        )
+    executor = SequentialExecutor()
+    executor.parallelism = 4  # the executor must not serialize the two writers
+    job = Job(executor=executor)
     runner = SchedulerJobRunner(job=job)
     job.prepare_for_execution()
     try:
-        {"overlap": _overlap}[sys.argv[1]](runner, bag)
+        {"overlap": _overlap, "pool": _pool}[sys.argv[1]](runner, bag)
     finally:
         job.complete_execution()
 

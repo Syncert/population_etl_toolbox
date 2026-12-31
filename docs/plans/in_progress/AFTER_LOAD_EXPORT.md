@@ -48,3 +48,21 @@ upsert, duplicate and forced replay, identical fingerprints, processed
 count and outlet decision covered by 51 passing offline tests including
 the glossary suites. PostgreSQL plus DagRun proof unrun. Next separate
 the full check and verify shutdown readiness and one-slot scheduling.
+
+Part 4. DAG-026, DEPLOY-007. Both writers use the one-slot pool.
+The manual pass keeps the previous record semantics (attempted all,
+task still fails for a refused dataset). The read-only shutdown command
+defaults to 900 seconds. Scheduled, publication, wait, deployment and
+hygiene checks passed (39 tests). The extra probe failure, deployment
+and catalog evidence checks passed (12 including repeated cases). The
+register contains 791 rows. Six recovery and replay cases also use the
+existing full_pass_due policy function. Retained its interface with
+automatic full passes disabled. Both DAGs pass their mode explicitly.
+All 18 scheduling and affected recovery cases passed together. Optional
+parts 5 and 6 are independent of this checkpoint.
+
+Next pickup on Linux with Airflow 2.9.3 and the disposable PostGIS service:
+`RUN_DAG_TESTS=1 python -m pytest -m dag tests/dags`. Inspect the overlap,
+pool and reread proofs before activation. If the overlap proof fails,
+stop and review the scheduling design. Run the full export and repository
+hygiene suites there as well. No service was enabled on Windows.

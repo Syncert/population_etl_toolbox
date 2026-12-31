@@ -43,6 +43,7 @@ EXPECTED_DAG_IDS = {
     "serving_full_reserve",
     "raw_capture_export",
     "analytics_export",
+    "analytics_export_full",
     "bea_regional_ingest",
     "bls_qcew_ingest",
     "census_building_permits_ingest",
@@ -103,6 +104,7 @@ EXPECTED_SCHEDULES = {
     # starts, and it is the largest thing this repository writes (ADR-0006).
     "raw_capture_export": "0 3 * * *",
     "analytics_export": "warehouse://gold-glossary/published.json",
+    "analytics_export_full": None,
     # Operator-triggered only: a full re-serve must never happen on a schedule.
     "serving_full_reserve": None,
     # Weekly: county income lands in November and county GDP in December.
@@ -219,6 +221,7 @@ EXPECTED_DEFAULT_RETRIES = {
     "raw_capture_export": 1,
     # None: a stopped run resumes from its checkpoints on the next hour.
     "analytics_export": 0,
+    "analytics_export_full": 0,
     # Three, not one, because this task runs for hours and resumes: a
     # restart picks up at the year it stopped on. One retry was
     # consumed by the same scheduler sweep that killed the task, and a

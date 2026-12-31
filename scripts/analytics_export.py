@@ -4,7 +4,13 @@
     python -m scripts.analytics_export --env-file infra/docker/stack.env --dry-run
     python -m scripts.analytics_export --env-file infra/docker/stack.env --dataset bls.observations
 
-Connects as the gold-only login (`ANALYTICS_EXPORT_DB_USER`, falling back to
+    python -m scripts.analytics_export --root <folder> --status
+    python -m scripts.analytics_export --wait-current --timeout 900
+
+--status is offline. --wait-current observes event and DAG state through
+the existing dictionary and metadata logins in read-only sessions.
+
+The export connects as the gold-only login (`ANALYTICS_EXPORT_DB_USER`, falling back to
 the serving login `ANALYTICS_API_DB_USER`), never as the warehouse owner. It
 writes nothing to the database.
 """
@@ -155,7 +161,19 @@ def main() -> int:
         action="store_true",
         help="read only each source's publication state and say what would be read",
     )
+    checks = parser.add_mutually_exclusive_group()
+    checks.add_argument(
+        "--wait-current",
+        action="store_true",
+        help="wait for events, both export DAGs and file freshness",
+    )
     parser.add_argument(
+        "--timeout",
+        type=int,
+        metavar="SECONDS",
+        help="shutdown wait limit (default 900 seconds)",
+    )
+    checks.add_argument(
         "--status", action="store_true", help="check every dataset offline"
     )
     args = parser.parse_args()
@@ -167,6 +185,19 @@ def main() -> int:
     root = (
         Path(args.root) if args.root else resolve_export_root(environment=environment)
     )
+    if args.timeout is not None and (args.timeout < 0 or not args.wait_current):
+        parser.error(
+            "--timeout requires --wait-current and a non-negative number of seconds"
+        )
+    if args.wait_current:
+        from data_ingestion_toolbox.analytics_export.readiness import wait_current
+
+        try:
+            return wait_current(
+                root, environment, 900 if args.timeout is None else args.timeout
+            )
+        except ValueError as error:
+            parser.error(str(error))
     if args.status:
         report = status_report(root)
         print(json.dumps(report, indent=2))

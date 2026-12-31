@@ -429,12 +429,12 @@ def register_airflow_runtime(config: PostgresTestConfig) -> None:
                 schema=config.database,
             )
         )
-        for pool in PROVIDER_POOLS:
+        for pool in (*PROVIDER_POOLS, "analytics_export_writer"):
             if session.query(Pool).filter(Pool.pool == pool).one_or_none() is None:
                 session.add(
                     Pool(
                         pool=pool,
-                        slots=4,
+                        slots=1 if pool == "analytics_export_writer" else 4,
                         description="disposable DAG execution",
                         include_deferred=False,
                     )

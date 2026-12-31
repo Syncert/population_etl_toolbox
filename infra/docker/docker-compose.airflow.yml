@@ -77,6 +77,7 @@ services:
       --role Admin
       --email admin@example.com || true;
       python /opt/data_ingestion_toolbox/scripts/airflow_upsert_connection.py public_data --conn-type postgres --host postgres --port 5432 --login airflow --password airflow --schema ${PUBLIC_DATA_DB_NAME:-population_etl};
+      airflow pools set analytics_export_writer 1 'One Parquet writer per export root';
       airflow pools set census_api 6 'Census Bureau API limit';
       airflow pools set bls_api 4 'BLS API limit';
       airflow pools set fred_api 4 'FRED API limit';

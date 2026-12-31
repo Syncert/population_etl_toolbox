@@ -1,26 +1,8 @@
-"""The export as Airflow runs it: after each publication, and weekly in full.
+"""The after-load export and the operator-triggered full check (ADR-0016).
 
-Testable without Airflow; `dags/analytics_export_dag.py` only calls this.
-
-- A successful publication list from glossary_harvest signals the export.
-  Each registered dataset is offered. Sources with no new publication can skip.
-- Once a week, the run is a full pass (`full=True`): every dataset is
-  read even when its source has not published, which catches a corrected
-  gold view. An unchanged partition still keeps its file. "Once a week" is
-  counted from the last full pass that finished (`scheduled_full.json` in the
-  export folder), not from a clock time, because the stack is often off: the
-  first run after a week has passed does it, whenever the stack is up. One
-  DAG does both so that two scheduled runs never write the same folder.
-- ACS observations are left to the command line in both (see
-  `SCHEDULED_EXCLUSIONS`).
-- Publication states come from the glossary's copy (one query), not from
-  each source's view (358 s for all of them, 2026-12-12). The copy lags a
-  load until `glossary_harvest` runs, so a load made outside its DAG is
-  seen after the next harvest or the weekly full pass. The command line
-  reads the views (`scripts/analytics_export.py`).
-- Not configured is not a failure: with `ANALYTICS_EXPORT_ROOT` unset the run
-  says so and writes nothing, so a stack without the export folder does not
-  fail an export task.
+Both use the glossary copy, skip an unset root and leave the long ACS
+observations read to the command line. Only the manual DAG asks for a full
+pass. Unchanged partitions keep their files in either mode.
 """
 
 from __future__ import annotations
@@ -28,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -68,8 +50,6 @@ SOURCES_SETTING = "ANALYTICS_EXPORT_SOURCES"
 #: that dataset fails; empty is `reader.DEFAULT_STATEMENT_TIMEOUT_MS`.
 TIMEOUT_SETTING = "ANALYTICS_STATEMENT_TIMEOUT_MS"
 
-FULL_EVERY = timedelta(days=7)
-
 
 @dataclass
 class ScheduledRun:
@@ -100,13 +80,12 @@ def scheduled_datasets(sources: str = "") -> list[Dataset]:
 
 
 def full_pass_due(root: Path, now: datetime) -> bool:
-    """True when no full pass has finished in the last `FULL_EVERY`."""
-    try:
-        record = json.loads((root / FULL_RECORD).read_text(encoding="utf-8"))
-        finished = datetime.fromisoformat(record["finished_at"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return True
-    return now - finished >= FULL_EVERY
+    """Keep the scheduling policy callable for existing direct callers.
+
+    No automatic full check is due, regardless of the clock or the record.
+    Both Airflow tasks specify their mode explicitly.
+    """
+    return False
 
 
 def _record_full_pass(root: Path, now: datetime) -> None:
@@ -136,6 +115,7 @@ def run_scheduled_export(
     environment: Mapping[str, str],
     variable_reader: Callable[[str], str] | None = None,
     *,
+    full: bool | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     export: Callable[..., Any] = export_datasets,
     catalog: Callable[..., Any] = build_catalog,
@@ -146,7 +126,8 @@ def run_scheduled_export(
     root = configured_root(environment, variable_reader)
     if root is None:
         return ScheduledRun("not_configured", f"{EXPORT_ROOT_SETTING} is not set")
-    full = full_pass_due(root, now())
+    if full is None:
+        full = full_pass_due(root, now())
     timeout = str(environment.get(TIMEOUT_SETTING) or "").strip()
     reader = PostgresGoldReader(
         connection_factory(environment),
@@ -166,9 +147,8 @@ def run_scheduled_export(
     )
     statuses = {outcome.key: outcome.status for outcome in summary.outcomes}
     if full:
-        # Every dataset was attempted. One that failed is read again next
-        # hour anyway (its source still reads as unpublished to it), so the
-        # weekly pass is not repeated for it.
+        # A finished pass records that every selected dataset was
+        # attempted. Individual refusals still fail the task below.
         _record_full_pass(root, now())
     listing = getattr(summary, "listing", None)
     if summary.snapshot_id:

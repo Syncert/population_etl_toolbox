@@ -89,7 +89,7 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
     # read the presidential vote and BEA, QCEW, SAIPE, LAUS, FRED and ERS.
     "elections_lean_groups",
     # Last of all, and a read: the Parquet export reads the gold every DAG
-    # above published, so its first run (a full pass) exports real rows
+    # above published, so its first run exports real rows
     # through the gold-only login (ADR-0016, DAG-025).
     "analytics_export",
 )
@@ -102,7 +102,12 @@ ORDERED_PIPELINE_DAGS: tuple[str, ...] = (
 #: `tests/unit/shared/test_forced_full_reserve.py` and
 #: `tests/integration/database/test_forced_full_reserve.py` drive its plan
 #: selection, resumability and idempotence against real PostgreSQL.
-OPERATOR_TRIGGERED_DAGS: tuple[str, ...] = ("serving_full_reserve",)
+# The manual export is triggered explicitly below after inspecting the
+# first after-load run and checking that it left no full-pass record.
+OPERATOR_TRIGGERED_DAGS: tuple[str, ...] = (
+    "serving_full_reserve",
+    "analytics_export_full",
+)
 
 
 @pytest.fixture(scope="module")
@@ -435,8 +440,9 @@ def test_orchestrated_run_serves_acs_at_metro_grain_and_the_catalog_says_so(
 def test_orchestrated_run_exports_gold_to_parquet(
     orchestrated_execution: dict[str, dict[str, str]],
     analytics_export_settings: Path,
+    dagbag: Any,
 ) -> None:
-    """Covers: DAG-025 — the scheduled export's first run is a full pass that publishes."""
+    """Covers: DAG-025, DAG-026 — first publish incrementally, then explicitly check in full."""
     from data_ingestion_toolbox.analytics_export import read_current_manifest
     from data_ingestion_toolbox.analytics_export.scheduled import (
         FULL_RECORD,
@@ -451,6 +457,9 @@ def test_orchestrated_run_exports_gold_to_parquet(
         entry.key for entry in scheduled_datasets("bls,religion_census,fred")
     }
     assert "bls.observations" in manifest.datasets
+    assert not (analytics_export_settings / FULL_RECORD).exists()
+    manual = dag_pipeline.run_dag(dagbag, "analytics_export_full")
+    dag_pipeline.assert_dag_run_succeeded(manual, "analytics_export_full")
     assert (analytics_export_settings / FULL_RECORD).exists()
     assert (analytics_export_settings / "catalog" / "warehouse.duckdb").exists()
 

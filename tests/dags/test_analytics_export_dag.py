@@ -87,3 +87,21 @@ def _scheduler_proof(tmp_path, scenario):
 def test_three_harvest_signals_during_a_run_give_one_following_run(dagbag, tmp_path):
     """Covers: DAG-025. Real outlet events, scheduler, run states and queue."""
     _scheduler_proof(tmp_path, "overlap")
+
+
+def test_manual_full_check_and_after_load_use_one_writer_pool(dagbag):
+    """Covers: DAG-025, DAG-026. The two single writers share a slot across DAGs."""
+    manual = dagbag.dags["analytics_export_full"]
+    assert manual.schedule_interval is None
+    assert manual.is_paused_upon_creation is True
+    for dag, full in ((manual, True), (dagbag.dags[DAG_ID], False)):
+        assert dag.max_active_runs == 1 and not dag.catchup
+        (task,) = dag.tasks
+        assert task.pool == "analytics_export_writer" and task.pool_slots == 1
+        assert task.op_kwargs["full"] is full
+        assert task.retries == 0
+
+
+def test_real_scheduler_holds_the_other_writer_until_pool_release(dagbag, tmp_path):
+    """Covers: DAG-025, DAG-026. Both DagRuns active, only one task admitted."""
+    _scheduler_proof(tmp_path, "pool")

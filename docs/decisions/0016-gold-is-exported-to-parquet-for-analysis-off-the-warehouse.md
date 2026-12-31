@@ -434,12 +434,22 @@ never be edited, because an edit would change that file too. Only metadata uses
 atomic replacement. Staging and publishing refuse to overwrite a file,
 adopt identical bytes and fail the dataset on a mismatch.
 
-**One export at a time per root.** Nothing in the code enforces it. A
-second export, even one that skips every dataset, started while another is
-writing can move the first one's unpublished files or publish a pointer
-that drops the other's dataset; the next single run repairs the folder but
-not a lost publication. The after-load task runs one at a time by itself; before
-a command-line export, pause that task and wait for its run to end. A lock
+**One export at a time per root.** The after-load DAG always passes
+`full=False`. A week passing changes nothing. For the weekly check an
+operator triggers `analytics_export_full` in the UI or CLI. It has no
+schedule, passes `full=True` and applies the same exclusions and configured
+source filter. Both leave `census_acs.observations` to the command line.
+Its status stays behind when gold advances until its own complete export.
+A finished full pass records its time even if a dataset failed after
+all were attempted. The task still fails. A stopped pass leaves no new
+record. Check the task result as well as the age.
+
+Compose init creates the one-slot `analytics_export_writer` pool shared
+by both tasks. A per-DAG limit alone cannot serialize them. The command
+line remains unguarded. Two writers can move each other's unpublished files
+or lose a publication. Pause both DAGs and wait for both to finish before
+a command-line export. See the [operations guide](../user-guides/ANALYTICS_EXPORT_OPERATIONS.md)
+for setup and the read-only shutdown check. A lock
 file was considered and left out: a run that is killed leaves it behind, so
 every later run would refuse until a person removed it, and an
 operating-system lock is not shared between the export's container and the
