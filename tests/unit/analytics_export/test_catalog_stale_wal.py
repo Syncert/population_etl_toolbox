@@ -61,6 +61,10 @@ def is_current(root):
     )
 
 
+def kept_logs(root):
+    return sorted((root / "catalog").glob("replaced-*.wal"))
+
+
 def temporary_folders(root):
     return sorted(p.name for p in (root / "catalog").iterdir() if p.is_dir())
 
@@ -71,12 +75,17 @@ def test_a_log_left_by_a_killed_writer_does_not_break_the_next_catalog(window, c
     root, gold, run = window
     killed_writer(root / MAIN)
     assert "analyst_notes" in tables(root / MAIN)  # the old pair is readable
+    before = wal_of(root / MAIN).read_bytes()
     with caplog.at_level(logging.WARNING):
         run()
     assert is_current(root) and rows(root, MAIN) == NEW
     assert not wal_of(root / MAIN).exists()
     assert "analyst_notes" not in tables(root / MAIN)
-    assert "warehouse.duckdb.wal" in caplog.text
+    (kept,) = kept_logs(root)  # moved out of the way, not deleted, and said
+    assert kept.read_bytes() == before
+    assert "warehouse.duckdb.wal" in caplog.text and kept.name in caplog.text
+    run()  # a later run leaves the kept log alone
+    assert kept_logs(root) == [kept] and is_current(root)
     assert not temporary_folders(root)
 
 
@@ -133,9 +142,11 @@ def test_a_cut_between_setting_the_log_aside_and_the_swap(window, monkeypatch):
             run()
     assert rows(root, MAIN) == OLD  # the old catalog, without the log
     assert not wal_of(root / MAIN).exists()
+    (kept,) = kept_logs(root)  # the log outlives the cut under its kept name
     run()
     assert is_current(root) and rows(root, MAIN) == NEW
     assert not wal_of(root / MAIN).exists()
+    assert kept_logs(root) == [kept]
 
 
 def test_a_held_catalog_keeps_its_log(window, monkeypatch):
@@ -155,6 +166,7 @@ def test_a_held_catalog_keeps_its_log(window, monkeypatch):
         patch.setattr(os, "replace", swap)
         run()
     assert wal_of(root / MAIN).read_bytes() == before
+    assert not kept_logs(root)  # put back under its own name
     assert "analyst_notes" in tables(root / MAIN)
     (alternate,) = catalog.alternates(root)
     assert rows(root, alternate.relative_to(root)) == NEW
@@ -171,17 +183,18 @@ def test_a_log_held_by_a_live_writer_leaves_the_catalog_alone(window, monkeypatc
     root, gold, run = window
     killed_writer(root / MAIN)
     before = (root / MAIN).read_bytes()
-    replace = os.replace
+    rename = os.rename
 
-    def swap(src, dst):
+    def move(src, dst):
         if Path(src) == wal_of(root / MAIN):
             raise PermissionError("held open by its writer")
-        replace(src, dst)
+        rename(src, dst)
 
     with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", swap)
+        patch.setattr(os, "rename", move)
         run()
     assert (root / MAIN).read_bytes() == before and wal_of(root / MAIN).exists()
+    assert not kept_logs(root)
     assert "analyst_notes" in tables(root / MAIN)
     (alternate,) = catalog.alternates(root)
     assert rows(root, alternate.relative_to(root)) == NEW
@@ -205,9 +218,9 @@ def test_something_else_named_like_the_log_is_never_removed(window):
     assert rows(root, MAIN) == OLD  # readable again once the folder is gone
 
 
-def test_an_alternate_takes_its_log_with_it(window, monkeypatch):
+def test_a_retired_alternate_leaves_its_log_under_a_kept_name(window, monkeypatch):
     """Covers: ETL-141. An alternate that a killed writer left a log beside
-    is retired with that log, so none is left under catalog/."""
+    is retired; its log is kept under a name no database answers to."""
     root, gold, run = window
     replace = os.replace
 
@@ -221,8 +234,86 @@ def test_an_alternate_takes_its_log_with_it(window, monkeypatch):
         run()
     (alternate,) = catalog.alternates(root)
     killed_writer(alternate)
+    before = wal_of(alternate).read_bytes()
     gold.db.execute("UPDATE gold SET value = value + 100")
     gold.state = ("2023", "t3")
     run()
+    assert is_current(root) and not catalog.alternates(root)
+    (kept,) = kept_logs(root)
+    assert kept.read_bytes() == before
+    assert sorted((root / "catalog").glob("*.wal")) == [kept]
+
+
+def test_a_failed_look_for_the_log_stops_the_build(window, monkeypatch):
+    """Covers: ETL-141. Only "not found" means there is no log. A look that
+    fails any other way must not let a catalog be put beside a log that may
+    be there: the build stops and the old pair stays as it was."""
+    root, gold, run = window
+    killed_writer(root / MAIN)
+    main, log = (root / MAIN).read_bytes(), wal_of(root / MAIN).read_bytes()
+    lstat = Path.lstat
+
+    def look(self, *args, **kwargs):
+        if self == wal_of(root / MAIN):
+            raise OSError(5, "Input/output error")
+        return lstat(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "lstat", look)
+        with pytest.raises(OSError, match="Input/output error"):
+            catalog.build_catalog(root)
+    assert (root / MAIN).read_bytes() == main
+    assert wal_of(root / MAIN).read_bytes() == log and not kept_logs(root)
+    assert "analyst_notes" in tables(root / MAIN)
+    run()
+    assert is_current(root) and rows(root, MAIN) == NEW
+
+
+@pytest.mark.parametrize(
+    "failure", [OSError(5, "Input/output error"), PermissionError("held")]
+)
+def test_a_log_that_cannot_be_put_back_is_kept_and_named(
+    window, monkeypatch, caplog, failure
+):
+    """Covers: ETL-141. The swap fails and the log is not back beside its
+    catalog (another kind of error, or the way back is refused): the log
+    stays under its kept name, the name is logged, and the build fails
+    rather than report an alternate over a pair it has changed."""
+    root, gold, run = window
+    killed_writer(root / MAIN)
+    main, log = (root / MAIN).read_bytes(), wal_of(root / MAIN).read_bytes()
+    replace, rename = os.replace, os.rename
+
+    def swap(src, dst):
+        if Path(dst) == root / MAIN:
+            raise failure
+        replace(src, dst)
+
+    def move(src, dst):
+        if Path(dst) == wal_of(root / MAIN):
+            raise PermissionError("the way back is refused")
+        rename(src, dst)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", swap)
+        patch.setattr(os, "rename", move)
+        with caplog.at_level(logging.ERROR), pytest.raises(OSError):
+            catalog.build_catalog(root)
+    (kept,) = kept_logs(root)
+    assert kept.read_bytes() == log and kept.name in caplog.text
+    assert (root / MAIN).read_bytes() == main and rows(root, MAIN) == OLD
+    assert not catalog.alternates(root)
+    run()
+    assert is_current(root) and rows(root, MAIN) == NEW
+    assert kept_logs(root) == [kept]
+
+
+def test_a_text_file_named_like_the_log_is_kept_too(window):
+    """Covers: ETL-141. The export cannot prove a file with the log's name
+    is DuckDB's, so it never deletes one: it is renamed and kept."""
+    root, gold, run = window
+    wal_of(root / MAIN).write_text("a note, not a log")
+    run()
     assert is_current(root)
-    assert sorted(p.name for p in (root / "catalog").glob("*.wal")) == []
+    (kept,) = kept_logs(root)
+    assert kept.read_text() == "a note, not a log"

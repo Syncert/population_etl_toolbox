@@ -16,6 +16,8 @@ import re
 import shutil
 import stat
 import tempfile
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from data_ingestion_toolbox.analytics_export.guide import (
@@ -28,7 +30,11 @@ from data_ingestion_toolbox.analytics_export.manifest import (
     manifest_digest,
     read_current_manifest,
 )
-from data_ingestion_toolbox.analytics_export.target import DirectoryTarget, sha256_of
+from data_ingestion_toolbox.analytics_export.target import (
+    DirectoryTarget,
+    _redirected,
+    sha256_of,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -113,52 +119,95 @@ def _log_of(path: Path) -> Path:
     return path.with_name(path.name + ".wal")
 
 
-def _is_plain_file(path: Path) -> bool:
+def _log_beside(database: Path) -> Path | None:
+    """The write-ahead log beside `database`, or `None` when there is none.
+
+    One look, as `target.py` looks at a destination: only "not found" means
+    there is no log. Any other failure of the look is raised, because a log
+    that is there but was not seen would be left beside a catalog it does not
+    belong to. Something with the log's name that is not a plain file (a
+    folder, a link, a reparse point) is refused and left as it is.
+    """
+    log = _log_of(database)
     try:
-        return stat.S_ISREG(path.lstat().st_mode)
+        info = log.lstat()
     except FileNotFoundError:
-        return False
+        return None
+    if _redirected(info) or not stat.S_ISREG(info.st_mode):
+        raise FileExistsError(
+            f"{log} is not a file, so it is not DuckDB's log of {database}; "
+            "it was left as it is and the catalog was not replaced"
+        )
+    return log
 
 
-def _put_in_place(built: Path, destination: Path, work: Path) -> None:
-    """Replace the catalog at `destination` with `built`, and take the old
-    one's write-ahead log away with it.
+def _kept_name(log: Path) -> Path:
+    """Where a displaced log is kept: a new name in the catalog's own folder
+    that no DuckDB file answers to, so nothing replays it by accident."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return log.with_name(f"replaced-{stamp}-{uuid.uuid4().hex[:8]}.wal")
+
+
+def _put_in_place(built: Path, destination: Path) -> None:
+    """Replace the catalog at `destination` with `built`, and move the old
+    one's write-ahead log out of its way.
 
     A program that opens a catalog for writing and is killed leaves
     `<catalog>.wal`. That log belongs to the file it was written for: beside
     any other file DuckDB refuses to open the database at all ("WAL does not
-    match database file"), for readers too. So the log is set aside into this
-    build's private folder first, then the catalog is replaced, and the
-    folder's removal takes the log. Cut between the two steps, the old
-    catalog stands without its log, as it was last checkpointed.
+    match database file"), for readers too. So the log is first renamed to
+    `replaced-<UTC time>-<id>.wal` in the same folder, then the catalog is
+    replaced. The renamed log is kept and reported, never deleted: the export
+    cannot prove whose bytes it holds. Cut between the two steps, the old
+    catalog stands without its log, as it was last checkpointed, and the log
+    is beside it under its kept name.
 
-    Whatever the log held is discarded: it changed a catalog that is being
-    replaced whole. `PermissionError` (Windows: the catalog or its log is
-    held open) leaves the pair as it was, for the caller's alternate.
+    `PermissionError` (Windows: the catalog or its log is held open) puts
+    the log back for the caller's alternate. If it cannot be put back, or
+    the swap fails some other way, it stays under its kept name and that
+    name is logged before the error is raised.
     """
-    log = _log_of(destination)
-    aside = Path(work) / "replaced.wal"
-    present = os.path.lexists(log)
-    if present and not _is_plain_file(log):
-        raise FileExistsError(
-            f"{log} is not a file, so it is not DuckDB's log of {destination}; "
-            "it was left as it is and the catalog was not replaced"
-        )
-    if present:
-        os.replace(log, aside)
+    log = _log_beside(destination)
+    if log is None:
+        os.replace(built, destination)
+        return
+    kept = _kept_name(log)
+    os.rename(log, kept)
     try:
         os.replace(built, destination)
-    except PermissionError:
-        if present:
-            os.replace(aside, log)
+    except BaseException as error:
+        restored = False
+        if isinstance(error, PermissionError):
+            try:
+                # Not over a log that arrived meanwhile: that one is live.
+                if not os.path.lexists(log):
+                    os.rename(kept, log)
+                    restored = True
+            except OSError as failure:
+                LOGGER.error("%s could not be put back: %s", log, failure)
+        if not restored:
+            LOGGER.error(
+                "%s was not replaced, and its write-ahead log is now %s. "
+                "To use that log again, rename it back to %s",
+                destination,
+                kept,
+                log.name,
+            )
+            if isinstance(error, PermissionError):
+                # The pair is no longer as it was, so this is not the plain
+                # "held open" case the caller answers with an alternate.
+                raise OSError(
+                    f"{destination} is held open and its log could not be "
+                    f"put back; the log is kept as {kept}"
+                ) from error
         raise
-    if present:
-        LOGGER.warning(
-            "%s was left by a program that had the catalog open for writing "
-            "and did not close it. It belonged to the catalog that was just "
-            "replaced and was discarded with it",
-            log,
-        )
+    LOGGER.warning(
+        "%s was beside the catalog that was just replaced: a program had "
+        "that catalog open for writing and did not close it. The log is "
+        "kept as %s; delete it if you do not need what it held",
+        log,
+        kept,
+    )
 
 
 def _retire_alternates(directory: Path) -> None:
@@ -182,13 +231,17 @@ def _retire_alternates(directory: Path) -> None:
                 "%s is out of date and could not be removed: %s", path, error
             )
             continue
-        log = _log_of(path)
-        if _is_plain_file(log):
-            # Its own log, left by a killed writer: useless without it.
-            try:
-                os.remove(log)
-            except OSError as error:
-                LOGGER.warning("%s could not be removed: %s", log, error)
+        try:
+            log = _log_beside(path)
+            if log is not None:
+                # Its own log, left by a killed writer. Kept, not deleted.
+                moved = _kept_name(log)
+                os.rename(log, moved)
+                LOGGER.warning("%s of a removed alternate is kept as %s", log, moved)
+        except OSError as error:
+            LOGGER.warning(
+                "%s was left beside a removed alternate: %s", _log_of(path), error
+            )
     if kept != listed:
         _write_alternate_list(directory, kept)
 
@@ -235,10 +288,11 @@ def build_catalog(
     old one is held open (Windows), the new one is left as
     `warehouse-<snapshot>.duckdb` and its path returned. That file is
     temporary: the next build that is put in place removes it, and nothing
-    else in the folder (`_alternate_list`) but its own write-ahead log.
+    else in the folder (`_alternate_list`).
 
-    A write-ahead log beside a catalog that is replaced goes with it
-    (`_put_in_place`).
+    A write-ahead log beside a catalog that is replaced or retired is renamed
+    to `replaced-<UTC time>-<id>.wal` in the same folder and kept
+    (`_put_in_place`): the export deletes no log.
 
     A catalog records the manifest it was built from (`meta.catalog_build`).
     The export supplies the manifest at startup, after replacements and at
@@ -284,7 +338,7 @@ def build_catalog(
         else:
             _populate(built, root, manifest, digest, base)
         try:
-            _put_in_place(built, target, Path(work))
+            _put_in_place(built, target)
         except PermissionError:
             name = f"warehouse-{manifest.snapshot_id}.duckdb"
             alternate = files._resolve(f"{CATALOG_DIRECTORY}/{name}")
@@ -296,7 +350,7 @@ def build_catalog(
                     "not a catalog this export built; it was left as it is"
                 ) from None
             checksum = sha256_of(built)
-            _put_in_place(built, alternate, Path(work))
+            _put_in_place(built, alternate)
             _write_alternate_list(directory, {**listed, name: checksum})
             LOGGER.warning(
                 "%s is open in another program; the new catalog is %s. It is "

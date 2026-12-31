@@ -348,27 +348,35 @@ name and SHA-256 are on its own list, `catalog/alternates.json`; while one
 cannot be removed (a reader holds it open), the files it names wait in
 `data/`. Anything else (an analyst's database, a backup, an edited copy, a
 note, a link) is left where it is. Nothing is deleted except those
-alternates and one more file: the write-ahead log of a catalog the export
-replaces or retires. Older manifests remain as a record of what was
+alternates. Older manifests remain as a record of what was
 exported when; only the current one is promised to be readable.
 
-**A catalog's write-ahead log goes with the catalog.** A program that opens
-`catalog/warehouse.duckdb` for writing and is killed leaves
+**A catalog's write-ahead log is moved out of the way and kept.** A program
+that opens `catalog/warehouse.duckdb` for writing and is killed leaves
 `warehouse.duckdb.wal` beside it. DuckDB replays that log only into the file
 it was written for; beside any other file it refuses to open the database,
 for readers too ("WAL does not match database file"). So when the export
-replaces a catalog it first moves that log into the build's private folder,
-then swaps the catalog in, and the folder's removal takes the log. A cut
-between the two steps leaves the old catalog without its log, as it was last
-checkpointed. If the catalog or the log is held open (Windows), both stay
-and the new catalog is an alternate, as above. A run that replaces no
-catalog leaves the log where it is: it matches the catalog in place and
-readers replay it. Whatever the log held is lost with the catalog it
-changed; the catalog is the export's file and is replaced whole, so tables
-an analyst adds to it never survived a publishing run. Something with the
-log's name that is not a plain file is never moved: the build stops and says
-so. Not covered: a writer killed in the instant between the export's look
-for a log and its swap.
+replaces a catalog it first renames that log to
+`catalog/replaced-<UTC time>-<id>.wal`, then swaps the catalog in. The
+renamed log is never deleted by the export and every move is logged with
+both names: the export cannot prove whose bytes a file with that name holds,
+so a person removes it. The same is done with the log of an alternate that is
+retired. A cut between the two steps leaves the old catalog without its log,
+as it was last checkpointed, and the log under its kept name. If the catalog
+or the log is held open (Windows), the log is put back and the new catalog is
+an alternate, as above; if it cannot be put back, or a log of the same name
+has appeared meanwhile, the build fails and names the kept file. A run that
+replaces no catalog leaves the log where it is: it matches the catalog in
+place and readers replay it. What the log held is no longer in the catalog
+after the swap; the catalog is the export's file and is replaced whole, so
+tables an analyst adds to it never survived a publishing run. The look for
+the log treats only "not found" as no log: any other failure stops the
+build before the swap. Something with the log's name that is not a plain
+file (a folder, a link, a reparse point) is never moved: the build stops and
+says so. Not covered: a writer killed in the instant between the export's
+look for a log and its swap, and a writer that is alive on Windows while its
+log is renamed and is killed before the log is put back (its changes since
+the last checkpoint are then in the kept file, not in the catalog).
 
 Scans skip symlinks and junctions. Do not move folders by hand. Each copy
 or JSON update uses a fresh, exclusively created `.writing` file. A retry
