@@ -218,6 +218,11 @@ Even one registered dataset enables both views for the whole registry.
 Custom exports containing only unregistered datasets retain their own
 view inventory.
 
+The publisher-ready event retains its release identity. A newer
+publication time at the same watermark makes it pending again, even if
+the metric definitions are unchanged. An older delivery cannot turn back
+the clock. An explicit requeue remains available for a content change.
+
 The ten-minute `glossary_harvest` DAG commits its events first. When it
 processes any, a separate task reads all publisher states with one query
 using the same glossary connection settings and replaces `published.json`

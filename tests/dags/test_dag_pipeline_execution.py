@@ -453,3 +453,81 @@ def test_orchestrated_run_exports_gold_to_parquet(
     assert "bls.observations" in manifest.datasets
     assert (analytics_export_settings / FULL_RECORD).exists()
     assert (analytics_export_settings / "catalog" / "warehouse.duckdb").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.database
+@pytest.mark.slow
+def test_reread_at_the_same_watermark_emits_a_second_export_event(
+    orchestrated_warehouse,
+    dagbag,
+    monkeypatch,
+    tmp_path,
+):
+    """Covers: ARC-004, DAG-025. Same facts and release, newer publication, real outlet."""
+    import json
+    from datetime import datetime, timezone
+    from uuid import uuid4
+
+    from airflow.models.dataset import DatasetEvent
+    from airflow.utils.session import create_session
+
+    from data_ingestion_toolbox.glossary.harvest import emit_latest_publisher_ready
+    from tests.integration.database import (
+        test_glossary_harvest_identity_change as fixture,
+    )
+
+    factory = orchestrated_warehouse.connect
+    code = "REREAD_" + uuid4().hex[:10].upper()
+    schema = "gold_" + code.lower()
+    monkeypatch.setenv("ANALYTICS_EXPORT_ROOT", str(tmp_path))
+    dagbag.sync_to_db()
+
+    def signal_count():
+        with create_session() as session:
+            return (
+                session.query(DatasetEvent)
+                .filter_by(
+                    source_dag_id="glossary_harvest",
+                    source_task_id="publish_export_states",
+                )
+                .count()
+            )
+
+    count = signal_count()
+    try:
+        for day in (1, 2):
+            published = datetime(2099, 1, day, tzinfo=timezone.utc)
+            monkeypatch.setattr(fixture, "FIXED_PUBLICATION", published.isoformat())
+            fixture._define_publisher(
+                factory,
+                schema,
+                code,
+                [("same-key", "Same label")],
+                create_schema=day == 1,
+            )
+            emit_latest_publisher_ready(factory, publisher_schema=schema)
+            run = dag_pipeline.run_dag(
+                dagbag,
+                "glossary_harvest",
+                logical_date=datetime(2025, 6, day, tzinfo=timezone.utc),
+            )
+            dag_pipeline.assert_dag_run_succeeded(run, "glossary_harvest")
+            assert signal_count() == count + day
+            doc = json.loads((tmp_path / "published.json").read_text(encoding="utf-8"))
+            state = doc["publishers"]["fixture"]
+            assert state["source_watermark"] == "watermark-1"
+            assert datetime.fromisoformat(state["publication_time"]) == published
+            db = factory()
+            try:
+                with db.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT status, attempt_count, publication_time "
+                        "FROM control.publisher_ready_event WHERE source_code = %s",
+                        (code,),
+                    )
+                    assert cursor.fetchall() == [("processed", day, published)]
+            finally:
+                db.close()
+    finally:
+        fixture._drop(factory, schema, code)

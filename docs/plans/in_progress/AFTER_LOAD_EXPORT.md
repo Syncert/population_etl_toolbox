@@ -42,3 +42,9 @@ Part 2. Split the outlet task from the committed harvest. Publication,
 scheduled and single-query checks passed (14). DAG-004/015/016 also apply.
 The disposable Airflow scheduler proof is written and unrun. Next exercise
 the same-watermark conflict and count through the signal.
+
+Part 3. The existing unique key and harvest guard suffice. Conditional
+upsert, duplicate and forced replay, identical fingerprints, processed
+count and outlet decision covered by 51 passing offline tests including
+the glossary suites. PostgreSQL plus DagRun proof unrun. Next separate
+the full check and verify shutdown readiness and one-slot scheduling.

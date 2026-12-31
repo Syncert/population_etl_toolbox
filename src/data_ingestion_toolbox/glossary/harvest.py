@@ -619,6 +619,8 @@ def emit_publisher_ready(
 ) -> UUID:
     """Append an idempotent durable event after source-gold publication commits.
 
+    A later publication of the same release is fresh work. A duplicate
+    or older delivery leaves the event alone unless explicitly requeued.
     ``requeue`` sets an already processed event for this watermark pending
     again, as migration 029 does by hand: for a publication that changes
     what the publisher says (a newly loaded line) without moving its
@@ -626,25 +628,25 @@ def emit_publisher_ready(
     unchanged publisher is skipped as before.
     """
     event_id = uuid4()
-    conflict = (
-        """DO UPDATE SET status = 'pending', available_at = NOW(),
-                       claimed_at = NULL, processed_at = NULL, last_error = NULL"""
-        if requeue
-        else "DO NOTHING"
-    )
     database_connection = connection_factory()
     try:
         with database_connection.cursor() as cursor:
             cursor.execute(
                 """
-                INSERT INTO control.publisher_ready_event (
+                INSERT INTO control.publisher_ready_event AS prior (
                     event_id, source_code, publisher_contract_version,
                     source_watermark, source_run_id, publication_time
                 ) VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (
                     source_code, publisher_contract_version, source_watermark
-                ) """
-                + conflict,
+                ) DO UPDATE SET
+                    status = 'pending', available_at = NOW(),
+                    claimed_at = NULL, processed_at = NULL, last_error = NULL,
+                    publication_time = GREATEST(prior.publication_time, EXCLUDED.publication_time),
+                    source_run_id = CASE WHEN EXCLUDED.publication_time > prior.publication_time
+                                         THEN EXCLUDED.source_run_id ELSE prior.source_run_id END
+                WHERE EXCLUDED.publication_time > prior.publication_time OR %s
+                """,
                 (
                     str(event_id),
                     source_code.strip().upper(),
@@ -652,6 +654,7 @@ def emit_publisher_ready(
                     source_watermark,
                     str(source_run_id) if source_run_id else None,
                     publication_time,
+                    requeue,
                 ),
             )
         database_connection.commit()
@@ -731,7 +734,7 @@ def process_pending_events(
         with database_connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT event_id, source_code
+                SELECT event_id, source_code, publication_time
                 FROM control.publisher_ready_event
                 WHERE status IN ('pending', 'failed') AND available_at <= NOW()
                 ORDER BY created_at
@@ -757,7 +760,9 @@ def process_pending_events(
         database_connection.close()
 
     processed = 0
-    for event_id, source_code in events:
+    # A reread can requeue the same row after the claim commits. Neither
+    # completion nor failure of that old claim may consume the new work.
+    for event_id, source_code, claimed_publication in events:
         lookup = connection_factory()
         try:
             with lookup.cursor() as cursor:
@@ -803,9 +808,10 @@ def process_pending_events(
                     """
                     UPDATE control.publisher_ready_event
                        SET status = 'processed', processed_at = NOW(), last_error = NULL
-                     WHERE event_id = %s
+                     WHERE event_id = %s AND status = 'processing'
+                       AND publication_time = %s
                     """,
-                    (str(event_id),),
+                    (str(event_id), claimed_publication),
                 )
             event_connection.commit()
             processed += 1
@@ -816,9 +822,10 @@ def process_pending_events(
                     """
                     UPDATE control.publisher_ready_event
                        SET status = 'failed', last_error = %s
-                     WHERE event_id = %s
+                     WHERE event_id = %s AND status = 'processing'
+                       AND publication_time = %s
                     """,
-                    (sanitize_error_message(error), str(event_id)),
+                    (sanitize_error_message(error), str(event_id), claimed_publication),
                 )
             event_connection.commit()
         finally:
