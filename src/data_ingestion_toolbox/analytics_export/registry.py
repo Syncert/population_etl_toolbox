@@ -1157,3 +1157,15 @@ def dataset(key: str) -> Dataset:
         if entry.key == key:
             return entry
     raise KeyError(f"no exported dataset is named {key!r}")
+
+
+#: Datasets the schedule does not read, with why. Each is still exported by
+#: `scripts/analytics_export.py --dataset <key>`.
+SCHEDULED_EXCLUSIONS: dict[str, str] = {
+    "census_acs.observations": (
+        "about 2.6 billion rows: any ACS publication marks the whole source "
+        "as published, and reading all of it takes about 19 hours. Run it by "
+        "command until the export can tell which ACS partitions a "
+        "publication changed."
+    ),
+}

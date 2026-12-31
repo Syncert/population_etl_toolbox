@@ -52,20 +52,13 @@ from data_ingestion_toolbox.analytics_export.export import (
     unrecorded_files,
 )
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
-from data_ingestion_toolbox.analytics_export.registry import DATASETS, Dataset
+from data_ingestion_toolbox.analytics_export.registry import (
+    DATASETS,
+    SCHEDULED_EXCLUSIONS,
+    Dataset,
+)
+from data_ingestion_toolbox.analytics_export.status import FULL_RECORD
 from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
-
-#: Datasets the schedule does not read, with why. Each is still exported by
-#: `scripts/analytics_export.py --dataset <key>`.
-SCHEDULED_EXCLUSIONS: dict[str, str] = {
-    "census_acs.observations": (
-        "about 2.6 billion rows: any ACS publication marks the whole source "
-        "as published, and reading all of it takes about 19 hours. Run it by "
-        "command until the export can tell which ACS partitions a "
-        "publication changed."
-    ),
-}
-
 
 #: Optional comma-separated sources to limit the scheduled run to; empty
 #: means every registered source. For a deployment that wants only some
@@ -78,7 +71,6 @@ SOURCES_SETTING = "ANALYTICS_EXPORT_SOURCES"
 TIMEOUT_SETTING = "ANALYTICS_STATEMENT_TIMEOUT_MS"
 
 FULL_EVERY = timedelta(days=7)
-FULL_RECORD = "scheduled_full.json"
 
 
 @dataclass

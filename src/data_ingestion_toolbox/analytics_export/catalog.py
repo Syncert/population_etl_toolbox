@@ -30,6 +30,8 @@ from data_ingestion_toolbox.analytics_export.manifest import (
     manifest_digest,
     read_current_manifest,
 )
+from data_ingestion_toolbox.analytics_export.registry import DATASETS
+from data_ingestion_toolbox.analytics_export.status import create_status_views
 from data_ingestion_toolbox.analytics_export.target import (
     DirectoryTarget,
     _redirected,
@@ -371,8 +373,15 @@ def _populate(
     catalog = duckdb.connect(str(built))
     try:
         if not base:
-            catalog.execute(f"SET file_search_path = '{root.as_posix()}'")
+            catalog.execute("SET file_search_path = ?", [root.as_posix()])
         catalog.execute("CREATE SCHEMA meta")
+        # A custom export entirely outside the warehouse registry has its
+        # own view inventory. Even a single registered dataset, however,
+        # gets status for the whole warehouse, including missing datasets.
+        if not manifest.datasets or any(
+            entry.key in manifest.datasets for entry in DATASETS
+        ):
+            create_status_views(catalog, manifest, base)
         catalog.execute(FRESHNESS_DDL)
         catalog.execute(BUILD_DDL)
         catalog.execute(

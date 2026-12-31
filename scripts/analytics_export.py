@@ -12,6 +12,7 @@ writes nothing to the database.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -37,6 +38,7 @@ from data_ingestion_toolbox.analytics_export.export import (
     skip_decision,
     unrecorded_files,
 )
+from data_ingestion_toolbox.analytics_export.status import status_report
 from data_ingestion_toolbox.analytics_export.target import DirectoryTarget
 from data_ingestion_toolbox.analytics_export.reader import PostgresGoldReader
 from data_ingestion_toolbox.analytics_export.registry import dataset
@@ -153,6 +155,9 @@ def main() -> int:
         action="store_true",
         help="read only each source's publication state and say what would be read",
     )
+    parser.add_argument(
+        "--status", action="store_true", help="check every dataset offline"
+    )
     args = parser.parse_args()
     if any("=" not in item for item in args.only):
         parser.error("--only takes KEY=VALUE")
@@ -162,6 +167,10 @@ def main() -> int:
     root = (
         Path(args.root) if args.root else resolve_export_root(environment=environment)
     )
+    if args.status:
+        report = status_report(root)
+        print(json.dumps(report, indent=2))
+        return int(report["overall"]["status"] == "behind")
     chosen = [dataset(key) for key in args.dataset or []]
     if args.source:
         unknown = set(args.source) - {entry.source for entry in DATASETS}

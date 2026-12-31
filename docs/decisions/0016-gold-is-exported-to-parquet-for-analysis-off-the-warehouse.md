@@ -208,6 +208,35 @@ FROM meta.freshness ORDER BY gold_published_at;
 An analysis can state "as of" from the data itself, and a stale copy is
 visible before it is used.
 
+Use `python -m scripts.analytics_export --root <folder> --status` with the
+stack off. It reads the current manifest, even before the first catalog
+install. In the catalog, set `file_search_path` as in rule 9 and query
+`meta.export_status` and `meta.export_status_overall`. These views check
+the catalog's snapshot. A held or alternate catalog can be older than
+`current.json`. Rebuild an old-format catalog once to get the views.
+Even one registered dataset enables both views for the whole registry.
+Custom exports containing only unregistered datasets retain their own
+view inventory.
+
+The registry and expected paths and sizes are catalog tables. Each query
+reads `published.json` (the dictionary's latest list by publisher schema)
+and checks the named files. A missing list makes every row unknown. A
+missing publisher or a list demonstrably older than the exported
+publication is unknown too. Otherwise an absent manifest entry is never
+exported, a missing or wrong-size file is file missing, and a partial
+copy or a changed publication is behind. A complete, matching copy is
+current. The four shared glossary lookups have no publisher. The exporter
+reads them on every pass, so they must have been copied since the list
+was read. The overall row counts all five states, names the oldest export
+among the behind rows, and gives whole days since `scheduled_full.json`
+(null until recorded). Only current and current_except_long_run (only
+excluded datasets outstanding) exit zero.
+
+Size checks do not re-hash contents. A same-size edit is invisible. A
+corrected gold view without a publication needs a full check. A list
+older than the last load can still agree with an old export. Check
+`read_at` before relying on it.
+
 ### 8. Where the files live is configuration, and the layout is the same everywhere
 
 `ANALYTICS_EXPORT_ROOT` names the home of the files as the export sees it.

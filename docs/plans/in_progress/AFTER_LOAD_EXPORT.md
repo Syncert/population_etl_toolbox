@@ -1,0 +1,39 @@
+# Export after a dictionary refresh
+
+In progress, 2026-12-31. Base 1438c5ac includes the recovery, ownership,
+catalog reuse and log preservation changes. No deployment or installation.
+
+## Acceptance and dependencies
+
+1. Query every registered dataset and the overall status offline from the
+   current manifest, publication list and file sizes. Keep the catalog reusable.
+2. After committed harvest work, atomically publish the list and emit a
+   dataset event. Verify coalescing with the Airflow 2.9.3 scheduler.
+3. Requeue newer publications at the same watermark. Exercise the path
+   through harvest to the signal, preserving explicit requeue.
+4. Separate the manual full check, serialize both writers in one pool and
+   observe shutdown readiness without launching work. Depends on 1–3.
+5. Independently bring the UI catalog builder into scripts with safe swaps.
+6. Independently include the kept WAL path on a failed swap.
+
+## Checkpoint
+
+Read AGENTS.md, the plan workflow, testing contract prose (including
+Implementation Status, fixtures, DAG and database tiers, gates and evidence),
+ETL-141, DAG-002/005/025, ENV-007, ARC-001/004/008 and DB-020. DB-020's
+payload row does not describe the harvest despite the existing attribution.
+Read the CI evidence map (etl-unit, dag-parse, scheduler-image and
+postgres-integration), adapter checklist, beta reset §7 harvest guard and
+ADR-0016 rules 5, 7, 9 and 10. No new adapter, role, DDL or API contract.
+
+Windows validation uses the supplied venv and
+`python -m pytest tests/unit/analytics_export tests/dags tests/unit/shared/test_repository_hygiene.py -q -p no:cacheprovider -rfs`.
+Four known Windows path and line-ending failures are outside this change.
+Keep this plan active until the real scheduler and database proofs run on
+Linux with the pinned dependencies. No Airflow, PostGIS or Docker here.
+
+Part 1. The views share SQL with the in-memory CLI. Shared glossary
+lookups use the list read time. A catalog exclusively for custom datasets
+keeps its own views. An old-format catalog is reusable and gets the new
+views at its next rebuild. Four status tests and the fixed-cost and
+2026-12-28 fault suites passed (27 tests). Next verify harvest signalling.
